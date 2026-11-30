@@ -33,6 +33,15 @@ abstract class MediaExtract {
     int? durationMs,
   });
 
+  /// The platform's own speech recognition over a sound file, where it can
+  /// take one (Apple's Speech framework): `text`, `onDevice`, and `words`
+  /// with `start`, `end` (seconds) and `confidence`. Elsewhere it throws
+  /// [MissingPluginException] or a [PlatformException] naming the reason.
+  Future<Map<String, Object?>> transcribe(
+    String source, {
+    required String locale,
+  });
+
   /// One frame as a JPEG: `jpeg`, `width`, `height`, and `timeMs` where the
   /// platform reports the time of the frame it returned.
   ///
@@ -92,6 +101,17 @@ class _ChannelMediaExtract extends MediaExtract {
         'startMs': startMs,
         'durationMs': durationMs,
       }))!;
+
+  @override
+  Future<Map<String, Object?>> transcribe(
+    String source, {
+    required String locale,
+  }) async => _map(
+    await _channel.invokeMethod<Object?>('transcribe', <String, Object?>{
+      'path': source,
+      'locale': locale,
+    }),
+  );
 
   @override
   Future<Map<String, Object?>> frame(

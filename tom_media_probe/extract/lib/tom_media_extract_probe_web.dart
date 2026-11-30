@@ -168,6 +168,15 @@ class TomMediaExtractProbeWeb extends MediaExtract {
     );
   }
 
+  /// The Web Speech API listens to a microphone only; it takes no file.
+  @override
+  Future<Map<String, Object?>> transcribe(
+    String source, {
+    required String locale,
+  }) async => throw UnsupportedError(
+    'the browser\'s speech recognition takes no file, only a microphone',
+  );
+
   @override
   Future<Map<String, Object?>> frame(
     String source, {

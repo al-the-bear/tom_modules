@@ -1,5 +1,6 @@
 import AVFoundation
 import ImageIO
+import Speech
 
 #if os(iOS)
   import Flutter
@@ -36,6 +37,10 @@ public class TomMediaExtractProbePlugin: NSObject, FlutterPlugin {
       return
     }
     let url = path.hasPrefix("file:") ? URL(string: path)! : URL(fileURLWithPath: path)
+    if call.method == "transcribe" {
+      transcribe(url, locale: args["locale"] as? String ?? "en-US", result: result)
+      return
+    }
     let rate = args["sampleRate"] as? Int ?? 16000
     let channels = args["channels"] as? Int ?? 1
     queue.async {
@@ -233,5 +238,101 @@ public class TomMediaExtractProbePlugin: NSObject, FlutterPlugin {
       "width": image.width,
       "height": image.height,
     ]
+  }
+
+  /// The platform's own recognizer (Speech framework) over a file, on the
+  /// device when it can be. Answers `text`, `onDevice`, and `words` with
+  /// their times and confidence.
+  private func transcribe(_ url: URL, locale: String, result: @escaping FlutterResult) {
+    SFSpeechRecognizer.requestAuthorization { status in
+      guard status == .authorized else {
+        DispatchQueue.main.async {
+          result(
+            FlutterError(
+              code: "permission",
+              message: "speech recognition is not allowed (status \(status.rawValue))",
+              details: nil))
+        }
+        return
+      }
+      DispatchQueue.main.async {
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: locale)) else {
+          result(
+            FlutterError(code: "locale", message: "no recognizer for \(locale)", details: nil))
+          return
+        }
+        guard recognizer.isAvailable else {
+          result(
+            FlutterError(
+              code: "unavailable", message: "the recognizer for \(locale) is not available",
+              details: nil))
+          return
+        }
+        let request = SFSpeechURLRecognitionRequest(url: url)
+        request.shouldReportPartialResults = false
+        let onDevice = recognizer.supportsOnDeviceRecognition
+        request.requiresOnDeviceRecognition = onDevice
+        if #available(iOS 16.0, macOS 13.0, *) {
+          request.addsPunctuation = true
+        }
+        let collector = RecognitionCollector(onDevice: onDevice, result: result)
+        activeCollectors.append(collector)
+        collector.task = recognizer.recognitionTask(with: request, delegate: collector)
+      }
+    }
+  }
+}
+
+/// The collectors of tasks still running: the task does not keep its
+/// delegate alive.
+private var activeCollectors: [RecognitionCollector] = []
+
+/// Collects every utterance of a file: the recognizer finishes one
+/// transcription per stretch of speech and the whole task at the end.
+private class RecognitionCollector: NSObject, SFSpeechRecognitionTaskDelegate {
+  init(onDevice: Bool, result: @escaping FlutterResult) {
+    self.onDevice = onDevice
+    self.result = result
+  }
+
+  let onDevice: Bool
+  let result: FlutterResult
+  var task: SFSpeechRecognitionTask?
+  private var texts: [String] = []
+  private var words: [[String: Any]] = []
+  private var answered = false
+
+  func speechRecognitionTask(
+    _ task: SFSpeechRecognitionTask, didFinishRecognition recognitionResult: SFSpeechRecognitionResult
+  ) {
+    texts.append(recognitionResult.bestTranscription.formattedString)
+    for segment in recognitionResult.bestTranscription.segments {
+      words.append([
+        "text": segment.substring, "start": segment.timestamp,
+        "end": segment.timestamp + segment.duration, "confidence": Double(segment.confidence),
+      ])
+    }
+  }
+
+  func speechRecognitionTask(
+    _ task: SFSpeechRecognitionTask, didFinishSuccessfully successfully: Bool
+  ) {
+    if answered { return }
+    answered = true
+    let error = task.error
+    DispatchQueue.main.async {
+      if !successfully && self.texts.isEmpty {
+        self.result(
+          FlutterError(
+            code: "recognition", message: "\(String(describing: error))", details: nil))
+      } else {
+        self.result([
+          "text": self.texts.joined(separator: " "), "onDevice": self.onDevice,
+          "utterances": self.texts.count, "words": self.words,
+        ])
+      }
+      self.task = nil
+      activeCollectors.removeAll { $0 === self }
+    }
   }
 }

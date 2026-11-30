@@ -7,6 +7,10 @@ import 'package:record/record.dart';
 import 'level_meter.dart';
 import 'probe_out.dart';
 
+/// The sound the recording screen saved last, for the transcript screen:
+/// a file path, on the web a blob URL.
+String? lastRecordedAudio;
+
 /// The video the recording screen saved last, for the extraction screen: a
 /// file path, on the web a blob URL.
 String? lastRecordedVideo;
@@ -155,6 +159,7 @@ class _AudioRecordingPaneState extends State<AudioRecordingPane> {
       int? size;
       if (path != null) {
         size = await XFile(path).length();
+        lastRecordedAudio = path;
       }
       if (mounted) {
         setState(() => _level = null);

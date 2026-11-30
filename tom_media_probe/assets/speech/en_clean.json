@@ -1,0 +1,46 @@
+{
+  "source": "FLEURS en_us dev (google/fleurs, CC-BY-4.0)",
+  "seconds": 41.92,
+  "sentences": [
+    {
+      "start": 0.0,
+      "end": 7.08,
+      "speaker": "female",
+      "fleursId": 1510,
+      "file": "2031944424456517788.wav",
+      "text": "The U.N. also hopes to finalize a fund to help countries affected by global warming to cope with the impacts."
+    },
+    {
+      "start": 7.78,
+      "end": 12.94,
+      "speaker": "female",
+      "fleursId": 1511,
+      "file": "17566024285835266239.wav",
+      "text": "Soon, officers equipped with riot gear entered the yard and cornered the inmates with tear gas."
+    },
+    {
+      "start": 13.64,
+      "end": 24.44,
+      "speaker": "female",
+      "fleursId": 1512,
+      "file": "14943482914786149710.wav",
+      "text": "This new environment has different resources and different competitors, so the new population will need different features or adaptations to be a strong competitor than what they had needed before."
+    },
+    {
+      "start": 25.14,
+      "end": 30.96,
+      "speaker": "female",
+      "fleursId": 1513,
+      "file": "12541283768447528582.wav",
+      "text": "Argentina is well known for having one of the best polo teams and players in the world."
+    },
+    {
+      "start": 31.66,
+      "end": 41.92,
+      "speaker": "female",
+      "fleursId": 1514,
+      "file": "1250175024747413359.wav",
+      "text": "When the fighting ceased after the wounded were transported to the hospital, about 40 of the other remaining inmates stayed in the yard and refused to return to their cells."
+    }
+  ]
+}

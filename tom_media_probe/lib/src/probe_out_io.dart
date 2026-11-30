@@ -11,10 +11,18 @@ Future<String> probeFolder() async {
   return dir.path;
 }
 
-/// Writes the report where the caller of an automated run finds it.
+/// Writes the report where the caller of an automated run finds it; on
+/// Android a copy goes to the application's external folder, where
+/// `adb pull` reaches it (the log drops lines when many come at once).
 Future<String?> writeReport(String name, String json) async {
   final File file = File('${await probeFolder()}/$name');
   await file.writeAsString(json);
+  if (Platform.isAndroid) {
+    final Directory? external = await getExternalStorageDirectory();
+    if (external != null) {
+      await File('${external.path}/$name').writeAsString(json);
+    }
+  }
   return file.path;
 }
 
@@ -56,3 +64,61 @@ bool fileExists(String path) => File(path).existsSync();
 Future<void> keepBytes(String name, List<int> bytes) async {
   await File('${await probeFolder()}/$name').writeAsBytes(bytes);
 }
+
+/// The folder the speech models lie in: `--dart-define=PROBE_MODELS=<dir>`,
+/// else `models/` in the application's support folder.
+Future<String> modelFolder() async {
+  const String given = String.fromEnvironment('PROBE_MODELS');
+  if (given.isNotEmpty) {
+    return given;
+  }
+  return '${(await getApplicationSupportDirectory()).path}/models';
+}
+
+/// Milliseconds spent downloading model files in this run.
+int modelDownloadMs = 0;
+
+/// Bytes of model files downloaded in this run.
+int modelDownloadBytes = 0;
+
+/// A model file as a path the engine opens; null when it is not there.
+///
+/// With `--dart-define=PROBE_MODEL_URL=<url>` a missing file is downloaded
+/// from `<url>/<relative>` first (`tool/serve_models.py` serves a folder; an
+/// Android emulator reaches the host as `10.0.2.2`).
+Future<String?> modelFile(String relative) async {
+  final String path = '${await modelFolder()}/$relative';
+  final File file = File(path);
+  if (file.existsSync()) {
+    return path;
+  }
+  const String url = String.fromEnvironment('PROBE_MODEL_URL');
+  if (url.isEmpty) {
+    return null;
+  }
+  final Stopwatch clock = Stopwatch()..start();
+  final HttpClient client = HttpClient();
+  try {
+    final HttpClientRequest request = await client.getUrl(
+      Uri.parse('$url/$relative'),
+    );
+    final HttpClientResponse response = await request.close();
+    if (response.statusCode != 200) {
+      await response.drain<void>();
+      return null;
+    }
+    await file.parent.create(recursive: true);
+    final File partial = File('$path.part');
+    final IOSink sink = partial.openWrite();
+    await response.pipe(sink);
+    await partial.rename(path);
+    modelDownloadBytes += await file.length();
+    return path;
+  } finally {
+    client.close();
+    modelDownloadMs += clock.elapsedMilliseconds;
+  }
+}
+
+/// Nothing to repair outside the browser.
+Future<void> afterSherpaInit() async {}

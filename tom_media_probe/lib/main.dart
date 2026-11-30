@@ -4,8 +4,10 @@ import 'src/auto_run.dart';
 import 'src/extraction_auto_run.dart';
 import 'src/extraction_screen.dart';
 import 'src/recording_screen.dart';
+import 'src/transcript_auto_run.dart';
+import 'src/transcript_screen.dart';
 
-/// `--dart-define=PROBE_AUTO=recording` (or `extraction`) starts the
+/// `--dart-define=PROBE_AUTO=recording` (or `extraction`, `transcript`) starts the
 /// automated run of a capability instead of the menu.
 const String _auto = String.fromEnvironment('PROBE_AUTO');
 
@@ -25,6 +27,7 @@ class MediaProbeApp extends StatelessWidget {
       home: switch (_auto) {
         'recording' => const RecordingAutoRun(),
         'extraction' => const ExtractionAutoRun(),
+        'transcript' => const TranscriptAutoRun(),
         _ => const CapabilityMenu(),
       },
     );
@@ -74,6 +77,24 @@ class CapabilityMenu extends StatelessWidget {
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const ExtractionAutoRun(),
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.subtitles),
+            title: const Text('Transcript'),
+            subtitle: const Text('What is said in a sound file or a video'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const TranscriptScreen()),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.speed),
+            title: const Text('Transcript: automated run'),
+            subtitle: const Text('Every engine over every speech fixture'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const TranscriptAutoRun(),
               ),
             ),
           ),

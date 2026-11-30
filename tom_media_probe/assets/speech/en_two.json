@@ -1,0 +1,54 @@
+{
+  "source": "FLEURS en_us dev (google/fleurs, CC-BY-4.0)",
+  "seconds": 61.16,
+  "sentences": [
+    {
+      "start": 0.0,
+      "end": 6.86,
+      "speaker": "male",
+      "fleursId": 1515,
+      "file": "1317055409880056194.wav",
+      "text": "It is Martelly's fifth CEP in four years."
+    },
+    {
+      "start": 7.56,
+      "end": 15.12,
+      "speaker": "female",
+      "fleursId": 1516,
+      "file": "4749248313097377688.wav",
+      "text": "Please treat the site with all of the dignity, solemnity and respect it deserves. Do not make jokes about the Holocaust or Nazis."
+    },
+    {
+      "start": 15.82,
+      "end": 24.16,
+      "speaker": "male",
+      "fleursId": 1517,
+      "file": "6983458379047535092.wav",
+      "text": "Research in AI involves making machines to automate tasks that require intelligent behavior."
+    },
+    {
+      "start": 24.86,
+      "end": 32.9,
+      "speaker": "female",
+      "fleursId": 1518,
+      "file": "3051387636483776445.wav",
+      "text": "A former Filipino policeman has kept Hong Kong tourists hostage by hijacking their bus in Manila, the capital of the Philippines."
+    },
+    {
+      "start": 33.6,
+      "end": 46.78,
+      "speaker": "male",
+      "fleursId": 1519,
+      "file": "1329002535244170064.wav",
+      "text": "In many cases, enrolling on a gap-year course abroad can actually improve your chances of moving into higher education back in your home country."
+    },
+    {
+      "start": 47.48,
+      "end": 61.16,
+      "speaker": "female",
+      "fleursId": 1520,
+      "file": "14159953987327027140.wav",
+      "text": "Out of 1,400 people polled prior to the 2010 federal election, those who oppose Australia becoming a republic grew by 8 per cent since 2008."
+    }
+  ]
+}

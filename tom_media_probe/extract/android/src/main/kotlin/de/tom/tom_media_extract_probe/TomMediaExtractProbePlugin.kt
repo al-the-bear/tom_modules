@@ -1,11 +1,20 @@
 package de.tom.tom_media_extract_probe
 
+import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
+import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.os.Build
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import java.io.File
 import android.os.Handler
 import android.os.Looper
 import io.flutter.embedding.engine.plugins.FlutterPlugin
@@ -27,10 +36,12 @@ import java.util.concurrent.Executors
  */
 class TomMediaExtractProbePlugin : FlutterPlugin, MethodCallHandler {
     private lateinit var channel: MethodChannel
+    private lateinit var context: Context
     private val executor = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        context = binding.applicationContext
         channel = MethodChannel(binding.binaryMessenger, "tom_media_probe/extract")
         channel.setMethodCallHandler(this)
     }
@@ -43,6 +54,10 @@ class TomMediaExtractProbePlugin : FlutterPlugin, MethodCallHandler {
         val path = call.argument<String>("path")
         if (path == null) {
             result.error("arguments", "path is missing", null)
+            return
+        }
+        if (call.method == "transcribe") {
+            transcribe(path, call.argument<String>("locale") ?: "en-US", result)
             return
         }
         val rate = call.argument<Int>("sampleRate") ?: 16000
@@ -73,6 +88,20 @@ class TomMediaExtractProbePlugin : FlutterPlugin, MethodCallHandler {
                     }
                 }
                 main.post { result.success(value) }
+            } catch (error: Throwable) {
+                main.post { result.error("extract", error.toString(), null) }
+            }
+        }
+    }
+
+    private fun transcribe(path: String, locale: String, result: Result) {
+        executor.execute {
+            try {
+                val pcm = File(context.cacheDir, "transcribe.pcm")
+                pcm.outputStream().use { out ->
+                    decodeAudio(path, 16000, 1, 0, null) { out.write(it) }
+                }
+                transcribeWith(context, pcm, locale, main, result)
             } catch (error: Throwable) {
                 main.post { result.error("extract", error.toString(), null) }
             }
@@ -275,6 +304,84 @@ class TomMediaExtractProbePlugin : FlutterPlugin, MethodCallHandler {
         } finally {
             retriever.release()
         }
+    }
+}
+
+/**
+ * The platform's recognizer over a file (Android 13 and later, EXTRA_AUDIO_SOURCE):
+ * the sound is decoded to 16 kHz mono PCM and handed over as a file descriptor;
+ * the recognizer reports one result per segment of a segmented session.
+ */
+private fun TomMediaExtractProbePlugin.transcribeWith(
+    context: Context,
+    pcm: File,
+    locale: String,
+    main: Handler,
+    result: Result,
+) {
+    main.post {
+        if (Build.VERSION.SDK_INT < 33) {
+            result.error("unavailable", "a file as the source needs Android 13", null)
+            return@post
+        }
+        val onDevice = SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        if (!onDevice && !SpeechRecognizer.isRecognitionAvailable(context)) {
+            result.error("unavailable", "this device has no speech recognition service", null)
+            return@post
+        }
+        val recognizer = if (onDevice) {
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        } else {
+            SpeechRecognizer.createSpeechRecognizer(context)
+        }
+        val descriptor = ParcelFileDescriptor.open(pcm, ParcelFileDescriptor.MODE_READ_ONLY)
+        val texts = ArrayList<String>()
+        var answered = false
+        fun finish(error: String?) {
+            if (answered) return
+            answered = true
+            recognizer.destroy()
+            descriptor.close()
+            pcm.delete()
+            if (error != null && texts.isEmpty()) {
+                result.error("recognition", error, null)
+            } else {
+                result.success(
+                    mapOf("text" to texts.joinToString(" "), "onDevice" to onDevice),
+                )
+            }
+        }
+        recognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+            override fun onSegmentResults(segmentResults: Bundle) {
+                segmentResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()?.let { texts.add(it) }
+            }
+            override fun onEndOfSegmentedSession() = finish(null)
+            override fun onResults(results: Bundle?) {
+                results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()?.let { texts.add(it) }
+                finish(null)
+            }
+            override fun onError(error: Int) = finish("SpeechRecognizer error $error")
+        })
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale)
+            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, descriptor)
+            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, 16000)
+            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+            putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
+        }
+        recognizer.startListening(intent)
+        main.postDelayed({ finish("no answer within 5 minutes") }, 300_000)
     }
 }
 

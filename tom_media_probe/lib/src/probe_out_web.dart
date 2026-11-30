@@ -1,5 +1,8 @@
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:ui_web' as ui_web;
+
+import 'package:flutter/services.dart';
 
 import 'package:web/web.dart' as web;
 
@@ -41,3 +44,81 @@ Future<int?> fileLength(String path) async => null;
 bool fileExists(String path) => false;
 
 Future<void> keepBytes(String name, List<int> bytes) async {}
+
+/// Where the browser fetches the speech models from:
+/// `--dart-define=PROBE_MODELS=<url>`, else a local server on port 8765
+/// (`tool/serve_models.py`).
+Future<String> modelFolder() async {
+  const String given = String.fromEnvironment('PROBE_MODELS');
+  return given.isNotEmpty ? given : 'http://localhost:8765';
+}
+
+final Map<String, String> _written = <String, String>{};
+
+/// Fetches a model file and writes it into the engine's in-memory file
+/// system (Emscripten's `FS`), where the engine opens it. Null when the
+/// server does not have it.
+Future<String?> modelFile(String relative) async {
+  final String? known = _written[relative];
+  if (known != null) {
+    return known;
+  }
+  final Stopwatch clock = Stopwatch()..start();
+  final web.Response response = await web.window
+      .fetch('${await modelFolder()}/$relative'.toJS)
+      .toDart;
+  if (!response.ok) {
+    return null;
+  }
+  final JSArrayBuffer bytes = await response.arrayBuffer().toDart;
+  modelDownloadBytes += bytes.toDart.lengthInBytes;
+  final JSObject fs = (globalContext.getProperty<JSObject>('Module'.toJS))
+      .getProperty<JSObject>('FS'.toJS);
+  final String path = '/models/$relative';
+  final List<String> parts = path.split('/')..removeLast();
+  String folder = '';
+  for (final String part in parts.where((String p) => p.isNotEmpty)) {
+    folder = '$folder/$part';
+    try {
+      fs.callMethod('mkdir'.toJS, folder.toJS);
+    } on Object {
+      // There already.
+    }
+  }
+  fs.callMethod('writeFile'.toJS, path.toJS, JSUint8Array(bytes));
+  modelDownloadMs += clock.elapsedMilliseconds;
+  return _written[relative] = path;
+}
+
+int modelDownloadMs = 0;
+
+int modelDownloadBytes = 0;
+
+bool _repaired = false;
+
+/// sherpa_onnx_web 2.0.3 evaluates its JS wrappers with an indirect `eval`,
+/// where a `class` declaration stays local to that evaluation: its Dart
+/// side then finds no `OfflineRecognizer`, `OfflineStream`, `CircularBuffer`
+/// or `Vad` on `globalThis` and every recognizer fails. The probe evaluates
+/// the two wrappers it needs once more with each class assigned to
+/// `globalThis`.
+Future<void> afterSherpaInit() async {
+  if (_repaired) {
+    return;
+  }
+  final JSFunction eval = globalContext.getProperty<JSFunction>('eval'.toJS);
+  for (final String name in <String>[
+    'sherpa-onnx-asr.js',
+    'sherpa-onnx-vad.js',
+  ]) {
+    final String source = await rootBundle.loadString(
+      'packages/sherpa_onnx_web/assets/$name',
+    );
+    final String exported = source.replaceAllMapped(
+      RegExp(r'^class (\w+) ', multiLine: true),
+      (Match m) => 'globalThis.${m[1]} = class ${m[1]} ',
+    );
+    eval.callAsFunction(null, exported.toJS);
+  }
+  _repaired = true;
+}

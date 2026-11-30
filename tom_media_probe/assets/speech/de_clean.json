@@ -1,0 +1,46 @@
+{
+  "source": "FLEURS de_de train (google/fleurs, CC-BY-4.0)",
+  "seconds": 45.52,
+  "sentences": [
+    {
+      "start": 0.0,
+      "end": 7.56,
+      "speaker": "female",
+      "fleursId": 4,
+      "file": "5637966770038273861.wav",
+      "text": "Der Pilot wurde als Staffelführer Dilokrit Pattavee identifiziert."
+    },
+    {
+      "start": 8.26,
+      "end": 15.28,
+      "speaker": "female",
+      "fleursId": 5,
+      "file": "13083848003608611437.wav",
+      "text": "Lokale Medien berichten, dass ein Feuerwehrwagen während der Rettungsaktion umkippte."
+    },
+    {
+      "start": 15.98,
+      "end": 24.26,
+      "speaker": "female",
+      "fleursId": 6,
+      "file": "813234546222157648.wav",
+      "text": "Der 28-jährige Vidal war vor drei Spielzeiten von Sevilla zu Barça gekommen."
+    },
+    {
+      "start": 24.96,
+      "end": 32.94,
+      "speaker": "female",
+      "fleursId": 7,
+      "file": "13039218534706631566.wav",
+      "text": "Seit seinem Umzug in die katalanische Hauptstadt hatte Vidal für den Verein 49 Partien gespielt."
+    },
+    {
+      "start": 33.64,
+      "end": 45.52,
+      "speaker": "female",
+      "fleursId": 8,
+      "file": "4700436306770937095.wav",
+      "text": "Der Protest begann gegen 11:00 Uhr Ortszeit (UTC +1) in Whitehall gegenüber dem von der Polizei bewachten Eingang zur Downing Street, dem offiziellen Wohnsitz des Premierministers."
+    }
+  ]
+}

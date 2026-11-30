@@ -18,6 +18,7 @@ capability that measures and writes a report.
 | --- | --- | --- |
 | Recording | `lib/src/recording_screen.dart`: audio with device and format choice and a live level meter; video with camera choice and a preview | `lib/src/auto_run.dart`, started with `--dart-define=PROBE_AUTO=recording` |
 | Extraction | `lib/src/extraction_screen.dart`: the sound and still frames out of a fixture, of the video recorded last, or of a file named by its path | `lib/src/extraction_auto_run.dart`, started with `--dart-define=PROBE_AUTO=extraction` |
+| Transcript | `lib/src/transcript_screen.dart`: what is said in a speech fixture, in the sound or video recorded last, or in a file named by its path (a video's sound is extracted first); text, SRT and WebVTT | `lib/src/transcript_auto_run.dart`, started with `--dart-define=PROBE_AUTO=transcript` |
 
 ### Recording: the candidates
 
@@ -39,6 +40,29 @@ the browser Web Audio and a `<video>` drawn to a canvas.
 
 The fixtures are in [assets/fixtures/](assets/fixtures/README.md); every
 frame carries its own number, so a frame got back says which frame it is.
+
+### Transcript: the engines
+
+- **sherpa-onnx** (`sherpa_onnx`, Apache-2.0) with Whisper tiny, base and
+  small (MIT) and Parakeet TDT 0.6b v3 (CC-BY-4.0), the Silero voice
+  activity detector cutting long sound into stretches
+  (`lib/src/speech_engine.dart`). The transcript's shape and its exports
+  are `lib/src/transcript.dart`, the word error rate too.
+- **The platform's own recognizer over a file**, in the plugin's
+  `transcribe` call: Apple's Speech framework (macOS, iOS) and Android's
+  `SpeechRecognizer` with a file as its source (Android 13).
+
+The models are not bundled. `tool/fetch_speech_models.sh <folder>` downloads
+them (2.6 GB unpacked). The probe finds them in `PROBE_MODELS` (a folder;
+default `models/` in the application's support folder) or downloads a
+missing file from `PROBE_MODEL_URL` (`tool/serve_models.py <folder>` serves
+one; the Android emulator reaches the host as `10.0.2.2`). In the browser
+the files are fetched from `PROBE_MODELS` as a URL (default
+`http://localhost:8765`) into the engine's in-memory file system.
+
+The speech fixtures are in [assets/speech/](assets/speech/README.md), with
+their reference texts, written by `tool/make_speech_fixtures.py` from
+FLEURS (CC-BY-4.0).
 
 ## The automated recording run
 
@@ -84,6 +108,32 @@ It is run like the recording run (below), with `PROBE_AUTO=extraction`; on
 Linux `PROBE_RUN=extraction bash tool/linux_run.sh`. On macOS the
 application is sandboxed: a long video has to lie in its container
 (`~/Library/Containers/de.tom.tomMediaProbe/Data/tmp/`).
+
+## The automated transcript run
+
+Decodes every speech fixture to 16 kHz mono through the extraction plugin,
+then for every model found: its load time and memory, and per fixture the
+word error rate against the reference, the real-time factor, the segments,
+the detected language and the word times; then the platform's recognizer
+over the fixtures as WAV files; then five seconds recorded from the
+microphone and transcribed with Whisper tiny.
+
+| `--dart-define` | Meaning |
+| --- | --- |
+| `PROBE_AUTO=transcript` | start the run instead of the menu |
+| `PROBE_ENGINES=whisper-base,parakeet-v3,platform` | the engines to run; empty runs all |
+| `PROBE_THREADS=4` | threads of the on-device engine |
+| `PROBE_MODELS=<folder or url>` | where the models are |
+| `PROBE_MODEL_URL=<url>` | download missing model files from there |
+| `PROBE_SKIP=recorded,<fixture>` | parts to leave out |
+| `PROBE_EXIT=true` | end the application when the run is over (desktop) |
+
+On Android the report is also written to
+`/sdcard/Android/data/de.tom.tom_media_probe/files/` for `adb pull`. On
+macOS, Apple's recognizer is asked for permission only when the probe is
+started through Launch Services (`open -n -W --stdout <log>
+build/macos/Build/Products/Release/tom_media_probe.app`), and answers only
+while Dictation is switched on.
 
 ### Running it
 

@@ -1,0 +1,54 @@
+{
+  "source": "FLEURS de_de train (google/fleurs, CC-BY-4.0)",
+  "seconds": 61.82,
+  "sentences": [
+    {
+      "start": 0.0,
+      "end": 6.96,
+      "speaker": "male",
+      "fleursId": 9,
+      "file": "12047018548967092444.wav",
+      "text": "Kurz nach 11.00 Uhr blockierten die Demonstranten den Verkehr Richtung Norden in Whitehall."
+    },
+    {
+      "start": 7.66,
+      "end": 20.62,
+      "speaker": "female",
+      "fleursId": 10,
+      "file": "6869638345918353429.wav",
+      "text": "Um 11:20 Uhr forderte die Polizei die Demonstranten dazu auf, wieder auf die Bürgersteige zurückzukehren, und gab dazu an, dass man das Demonstrationsrecht mit dem Verkehrsaufkommen abwägen müsse."
+    },
+    {
+      "start": 21.32,
+      "end": 28.76,
+      "speaker": "male",
+      "fleursId": 13,
+      "file": "1979865583682092057.wav",
+      "text": "Vor kurzem verlor er bei den Brisbane Open gegen Raonic."
+    },
+    {
+      "start": 29.46,
+      "end": 37.98,
+      "speaker": "female",
+      "fleursId": 14,
+      "file": "11657295846654076734.wav",
+      "text": "Nadal sackte 88% der Netzpunkte im Spiel ein, womit er im ersten Aufschlag 76 Punkte gewann."
+    },
+    {
+      "start": 38.68,
+      "end": 52.6,
+      "speaker": "male",
+      "fleursId": 18,
+      "file": "2885574299620701931.wav",
+      "text": "Die britische Zeitung The Guardian deutete an, dass die Deutsche Bank etwa ein Drittel der 1200 Briefkastenfirmen kontrollierte, die genutzt wurden, um das zu erreichen."
+    },
+    {
+      "start": 53.3,
+      "end": 61.82,
+      "speaker": "female",
+      "fleursId": 19,
+      "file": "534211629027063908.wav",
+      "text": "Es kam weltweit zu Protesten, mehreren Strafverfolgungen, und die Regierungschefs von Island und Pakistan sind beide zurückgetreten."
+    }
+  ]
+}
