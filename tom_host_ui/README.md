@@ -64,6 +64,8 @@ in:
 | Windows (Win32) | `place` | `html` (a CF_HTML payload from `tomCfHtml`), `text` (CRLF) → `bool` | `TomRichClipboard` |
 | macOS | `placeConcealed` | `text` → the pasteboard's new `changeCount` | `TomDesktopClipboardPort` |
 | macOS | `clearIfUnchanged` | `changeCount` → `bool` | `TomDesktopClipboardPort` |
+| Windows (Win32) | `placeConcealed` | `text` → the clipboard sequence number (`GetClipboardSequenceNumber`), the text placed with `ExcludeClipboardContentFromMonitorProcessing`, `CanIncludeInClipboardHistory` (0) and `CanUploadToCloudClipboard` (0) | `TomDesktopClipboardPort` |
+| Windows (Win32) | `clearIfUnchanged` | `changeCount` (that sequence number) → `bool` | `TomDesktopClipboardPort` |
 
 macOS copy-with-formatting needs no runner code: one `osascript` statement
 sets both flavours. A runner that does not answer the channel is not an error:

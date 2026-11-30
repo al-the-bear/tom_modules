@@ -12,11 +12,15 @@
 ///   `placeConcealed` (`text` → the new change count) and `clearIfUnchanged`
 ///   (`changeCount` → a bool) — native code the host application provides
 ///   (README, "What a host application provides").
-/// * **Windows** — plain text through Flutter's clipboard. The
-///   `ExcludeClipboardContentFromMonitorProcessing` /
-///   `CanIncludeInClipboardHistory` formats that would keep it out of Win+V
-///   history and cloud clipboard are **not** set: the value can appear in
-///   clipboard history until the clear replaces it.
+/// * **Windows** — the host's runner places the text together with the
+///   registered formats `ExcludeClipboardContentFromMonitorProcessing`,
+///   `CanIncludeInClipboardHistory` (0) and `CanUploadToCloudClipboard` (0),
+///   which keep it out of the clipboard history (Win+V), the cloud clipboard
+///   and clipboard monitors, and answers the clipboard sequence number
+///   (`GetClipboardSequenceNumber`), which the clear compares. The same
+///   channel and methods as on macOS. A runner that does not answer leaves
+///   plain text through Flutter's clipboard, which Windows records in the
+///   clipboard history.
 /// * **Linux** — plain text through Flutter's clipboard. There is no
 ///   cross-desktop concealed flag (KDE's `x-kde-passwordManagerHint` is the
 ///   nearest); a clipboard manager may record the value.
@@ -36,7 +40,7 @@ import 'flutter_clipboard_port.dart';
 
 /// [TomClipboardPort] for desktop hosts.
 class TomDesktopClipboardPort implements TomClipboardPort {
-  /// The channel the host's macOS runner answers.
+  /// The channel the host's macOS or Windows runner answers.
   final MethodChannel channel;
 
   /// `Platform.operatingSystem` unless a test says otherwise.
@@ -52,11 +56,16 @@ class TomDesktopClipboardPort implements TomClipboardPort {
     this.fallback = const TomFlutterClipboardPort(),
   });
 
-  bool get _macOS => (platform ?? Platform.operatingSystem) == 'macos';
+  /// Whether the platform has a concealed copy a runner can place: macOS
+  /// and Windows.
+  bool get _concealing => const {
+    'macos',
+    'windows',
+  }.contains(platform ?? Platform.operatingSystem);
 
   @override
   Future<TomClipboardReceipt?> placeConcealed(String text) async {
-    if (_macOS) {
+    if (_concealing) {
       try {
         final count = await channel.invokeMethod<int>('placeConcealed', {
           'text': text,
@@ -76,7 +85,7 @@ class TomDesktopClipboardPort implements TomClipboardPort {
   @override
   Future<bool> clearIfHolding(TomClipboardReceipt receipt) async {
     final generation = receipt.generation;
-    if (_macOS && generation != null) {
+    if (_concealing && generation != null) {
       try {
         return await channel.invokeMethod<bool>('clearIfUnchanged', {
               'changeCount': generation,

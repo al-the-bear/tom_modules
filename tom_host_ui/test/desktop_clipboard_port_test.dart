@@ -89,8 +89,40 @@ void main() {
       expect(await port.clearIfHolding(second!), isFalse);
     });
 
-    test('WONEQR36-B21: a macOS host whose runner does not answer, and a Linux '
-        'or Windows host, get the portable text comparison', () async {
+    test('a Windows host whose runner answers places the value concealed '
+        'and clears by the clipboard sequence number', () async {
+      var sequence = 700;
+      final runner = <MethodCall>[];
+      messenger.setMockMethodCallHandler(_channel, (call) async {
+        runner.add(call);
+        switch (call.method) {
+          case 'placeConcealed':
+            return ++sequence;
+          case 'clearIfUnchanged':
+            return (call.arguments as Map)['changeCount'] == sequence;
+        }
+        return null;
+      });
+      const port = TomDesktopClipboardPort(
+        channel: _channel,
+        platform: 'windows',
+      );
+      final receipt = await port.placeConcealed('hunter2');
+      expect(receipt?.generation, 701);
+      expect(runner.single.arguments, {'text': 'hunter2'});
+      expect(
+        platform.calls,
+        isEmpty,
+        reason: 'plain text through Flutter would reach the clipboard history',
+      );
+      sequence++; // something else was copied
+      expect(await port.clearIfHolding(receipt!), isFalse);
+      final second = await port.placeConcealed('hunter2');
+      expect(await port.clearIfHolding(second!), isTrue);
+    });
+
+    test('WONEQR36-B21: a macOS or Windows host whose runner does not answer, '
+        'and a Linux host, get the portable text comparison', () async {
       for (final os in ['macos', 'linux', 'windows']) {
         platform.text = null;
         const port = TomDesktopClipboardPort(
