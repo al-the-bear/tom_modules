@@ -1,0 +1,10 @@
+{
+  "source": "1 kHz sine at -20 dBFS peak, generated",
+  "loudness": {
+    "integratedLufs": -23.0,
+    "rangeLu": 0.0,
+    "shortTermMaxLufs": -23.0,
+    "samplePeakDbfs": -20.0,
+    "meter": "FFmpeg ebur128, mono, 48 kHz"
+  }
+}

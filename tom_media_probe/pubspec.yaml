@@ -19,6 +19,7 @@ dependencies:
     path: extract
   web: ^1.1.2
   sherpa_onnx: ^2.0.3
+  fftea: ^1.5.0+1
 
 dev_dependencies:
   flutter_test:
@@ -30,3 +31,4 @@ flutter:
   assets:
     - assets/fixtures/
     - assets/speech/
+    - assets/music/

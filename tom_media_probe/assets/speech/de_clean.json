@@ -8,7 +8,8 @@
       "speaker": "female",
       "fleursId": 4,
       "file": "5637966770038273861.wav",
-      "text": "Der Pilot wurde als Staffelführer Dilokrit Pattavee identifiziert."
+      "text": "Der Pilot wurde als Staffelführer Dilokrit Pattavee identifiziert.",
+      "voice": "fleurs:5637966770038273861.wav"
     },
     {
       "start": 8.26,
@@ -16,7 +17,8 @@
       "speaker": "female",
       "fleursId": 5,
       "file": "13083848003608611437.wav",
-      "text": "Lokale Medien berichten, dass ein Feuerwehrwagen während der Rettungsaktion umkippte."
+      "text": "Lokale Medien berichten, dass ein Feuerwehrwagen während der Rettungsaktion umkippte.",
+      "voice": "fleurs:13083848003608611437.wav"
     },
     {
       "start": 15.98,
@@ -24,7 +26,8 @@
       "speaker": "female",
       "fleursId": 6,
       "file": "813234546222157648.wav",
-      "text": "Der 28-jährige Vidal war vor drei Spielzeiten von Sevilla zu Barça gekommen."
+      "text": "Der 28-jährige Vidal war vor drei Spielzeiten von Sevilla zu Barça gekommen.",
+      "voice": "fleurs:813234546222157648.wav"
     },
     {
       "start": 24.96,
@@ -32,7 +35,8 @@
       "speaker": "female",
       "fleursId": 7,
       "file": "13039218534706631566.wav",
-      "text": "Seit seinem Umzug in die katalanische Hauptstadt hatte Vidal für den Verein 49 Partien gespielt."
+      "text": "Seit seinem Umzug in die katalanische Hauptstadt hatte Vidal für den Verein 49 Partien gespielt.",
+      "voice": "fleurs:13039218534706631566.wav"
     },
     {
       "start": 33.64,
@@ -40,7 +44,45 @@
       "speaker": "female",
       "fleursId": 8,
       "file": "4700436306770937095.wav",
-      "text": "Der Protest begann gegen 11:00 Uhr Ortszeit (UTC +1) in Whitehall gegenüber dem von der Polizei bewachten Eingang zur Downing Street, dem offiziellen Wohnsitz des Premierministers."
+      "text": "Der Protest begann gegen 11:00 Uhr Ortszeit (UTC +1) in Whitehall gegenüber dem von der Polizei bewachten Eingang zur Downing Street, dem offiziellen Wohnsitz des Premierministers.",
+      "voice": "fleurs:4700436306770937095.wav"
     }
-  ]
+  ],
+  "speech": [
+    [
+      1.68,
+      4.75
+    ],
+    [
+      4.96,
+      5.84
+    ],
+    [
+      9.31,
+      14.39
+    ],
+    [
+      17.96,
+      22.68
+    ],
+    [
+      26.18,
+      32.13
+    ],
+    [
+      34.39,
+      41.15
+    ],
+    [
+      41.79,
+      44.18
+    ]
+  ],
+  "loudness": {
+    "integratedLufs": -24.9,
+    "rangeLu": 10.5,
+    "shortTermMaxLufs": -22.3,
+    "samplePeakDbfs": -3.3,
+    "meter": "FFmpeg ebur128, mono, 48 kHz"
+  }
 }

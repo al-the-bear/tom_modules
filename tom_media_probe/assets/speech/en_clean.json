@@ -8,7 +8,8 @@
       "speaker": "female",
       "fleursId": 1510,
       "file": "2031944424456517788.wav",
-      "text": "The U.N. also hopes to finalize a fund to help countries affected by global warming to cope with the impacts."
+      "text": "The U.N. also hopes to finalize a fund to help countries affected by global warming to cope with the impacts.",
+      "voice": "fleurs:2031944424456517788.wav"
     },
     {
       "start": 7.78,
@@ -16,7 +17,8 @@
       "speaker": "female",
       "fleursId": 1511,
       "file": "17566024285835266239.wav",
-      "text": "Soon, officers equipped with riot gear entered the yard and cornered the inmates with tear gas."
+      "text": "Soon, officers equipped with riot gear entered the yard and cornered the inmates with tear gas.",
+      "voice": "fleurs:17566024285835266239.wav"
     },
     {
       "start": 13.64,
@@ -24,7 +26,8 @@
       "speaker": "female",
       "fleursId": 1512,
       "file": "14943482914786149710.wav",
-      "text": "This new environment has different resources and different competitors, so the new population will need different features or adaptations to be a strong competitor than what they had needed before."
+      "text": "This new environment has different resources and different competitors, so the new population will need different features or adaptations to be a strong competitor than what they had needed before.",
+      "voice": "fleurs:14943482914786149710.wav"
     },
     {
       "start": 25.14,
@@ -32,7 +35,8 @@
       "speaker": "female",
       "fleursId": 1513,
       "file": "12541283768447528582.wav",
-      "text": "Argentina is well known for having one of the best polo teams and players in the world."
+      "text": "Argentina is well known for having one of the best polo teams and players in the world.",
+      "voice": "fleurs:12541283768447528582.wav"
     },
     {
       "start": 31.66,
@@ -40,7 +44,53 @@
       "speaker": "female",
       "fleursId": 1514,
       "file": "1250175024747413359.wav",
-      "text": "When the fighting ceased after the wounded were transported to the hospital, about 40 of the other remaining inmates stayed in the yard and refused to return to their cells."
+      "text": "When the fighting ceased after the wounded were transported to the hospital, about 40 of the other remaining inmates stayed in the yard and refused to return to their cells.",
+      "voice": "fleurs:1250175024747413359.wav"
     }
-  ]
+  ],
+  "speech": [
+    [
+      0.3,
+      7.05
+    ],
+    [
+      8.09,
+      12.94
+    ],
+    [
+      13.9,
+      24.44
+    ],
+    [
+      25.46,
+      29.68
+    ],
+    [
+      29.92,
+      30.75
+    ],
+    [
+      31.97,
+      32.17
+    ],
+    [
+      32.74,
+      40.61
+    ],
+    [
+      41.06,
+      41.52
+    ],
+    [
+      41.73,
+      41.85
+    ]
+  ],
+  "loudness": {
+    "integratedLufs": -25.1,
+    "rangeLu": 6.4,
+    "shortTermMaxLufs": -23.8,
+    "samplePeakDbfs": -5.5,
+    "meter": "FFmpeg ebur128, mono, 48 kHz"
+  }
 }

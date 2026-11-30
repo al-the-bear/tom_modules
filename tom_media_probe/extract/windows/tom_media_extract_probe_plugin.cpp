@@ -16,6 +16,7 @@
 #include <flutter/plugin_registrar_windows.h>
 #include <flutter/standard_method_codec.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -282,9 +283,6 @@ std::string DecodeAudio(
     if (time >= end) {
       break;
     }
-    if (time < start) {
-      continue;
-    }
     ComPtr<IMFMediaBuffer> buffer;
     if (FAILED(sample->ConvertToContiguousBuffer(&buffer))) {
       continue;
@@ -294,12 +292,32 @@ std::string DecodeAudio(
     if (FAILED(buffer->Lock(&data, nullptr, &length))) {
       continue;
     }
+    // A decoded buffer holds many samples (23 ms and more); the range's
+    // edges are cut inside it, so that neighbouring ranges neither overlap
+    // nor leave a gap.
+    const int64_t frames = length / (2 * source_channels);
+    int64_t first = 0;
+    int64_t last = frames;
+    if (time < start) {
+      first = (start - time) * source_rate / 10000000;
+    }
+    if (end != MAXLONGLONG) {
+      last = (std::min)(last, (end - time) * source_rate / 10000000);
+    }
     block.clear();
-    converter.Convert(reinterpret_cast<const int16_t*>(data),
-                      length / (2 * source_channels), source_rate,
-                      source_channels, block);
+    if (first < last) {
+      converter.Convert(
+          reinterpret_cast<const int16_t*>(data) + first * source_channels,
+          static_cast<size_t>(last - first), source_rate, source_channels,
+          block);
+    }
     buffer->Unlock();
-    sink(block);
+    if (!block.empty()) {
+      sink(block);
+    }
+    if (last < frames) {
+      break;
+    }
   }
   return std::string();
 }

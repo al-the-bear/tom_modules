@@ -54,6 +54,9 @@ const String vadFile = 'silero_vad.onnx';
 
 bool _initialized = false;
 
+/// Loads sherpa-onnx once (and repairs its web half, see `afterSherpaInit`).
+Future<void> initSherpa() => _init();
+
 Future<void> _init() async {
   if (!_initialized) {
     await sherpa.initBindingsAsync();

@@ -19,6 +19,7 @@ capability that measures and writes a report.
 | Recording | `lib/src/recording_screen.dart`: audio with device and format choice and a live level meter; video with camera choice and a preview | `lib/src/auto_run.dart`, started with `--dart-define=PROBE_AUTO=recording` |
 | Extraction | `lib/src/extraction_screen.dart`: the sound and still frames out of a fixture, of the video recorded last, or of a file named by its path | `lib/src/extraction_auto_run.dart`, started with `--dart-define=PROBE_AUTO=extraction` |
 | Transcript | `lib/src/transcript_screen.dart`: what is said in a speech fixture, in the sound or video recorded last, or in a file named by its path (a video's sound is extracted first); text, SRT and WebVTT | `lib/src/transcript_auto_run.dart`, started with `--dart-define=PROBE_AUTO=transcript` |
+| Analysis | `lib/src/analysis_screen.dart`: levels and loudness, tempo and key, speech stretches, speakers and sound events of a fixture, of the sound or video recorded last, or of a file named by its path; a waveform with the speech and the speakers marked, and a spectrogram | `lib/src/analysis_auto_run.dart`, started with `--dart-define=PROBE_AUTO=analysis` |
 
 ### Recording: the candidates
 
@@ -63,6 +64,30 @@ the files are fetched from `PROBE_MODELS` as a URL (default
 The speech fixtures are in [assets/speech/](assets/speech/README.md), with
 their reference texts, written by `tool/make_speech_fixtures.py` from
 FLEURS (CC-BY-4.0).
+
+### Analysis: pure Dart and models
+
+- **In pure Dart** (`lib/src/analysis.dart`, over `fftea`, Apache-2.0), fed
+  the sound in blocks so that a long file is never held whole: peak and RMS,
+  EBU R128 loudness (integrated, the largest short-term, loudness range;
+  K-weighting for any sample rate), a waveform of minimum and maximum per
+  bucket, a spectrogram in 64 logarithmic bands, onsets, tempo
+  (autocorrelation of the onset strength) and key (chroma against the
+  Krumhansl–Kessler profiles).
+- **With models over sherpa-onnx** (`lib/src/analysis_models.dart`):
+  speech stretches from the Silero voice activity detector (MIT), fed in
+  blocks too; speaker separation from pyannote's segmentation model 3.0
+  (MIT) and the 3D-Speaker CAM++ speaker embedding (Apache-2.0), which needs
+  the whole sound; sound events from CED mini (Apache-2.0, AudioSet's 527
+  classes) in ten-second windows, not in the browser (sherpa-onnx's web
+  build has no audio tagging).
+
+`tool/fetch_analysis_models.sh <folder>` downloads the models (about 90 MB;
+the files used are 41 MB) into the folder that holds the speech models.
+The music fixtures, generated with a known tempo and key, are in
+[assets/music/](assets/music/README.md); `tool/make_analysis_fixtures.py`
+writes them, the two-speaker dialogue fixture, and the loudness and speech
+references of every fixture.
 
 ## The automated recording run
 
@@ -134,6 +159,35 @@ macOS, Apple's recognizer is asked for permission only when the probe is
 started through Launch Services (`open -n -W --stdout <log>
 build/macos/Build/Products/Release/tom_media_probe.app`), and answers only
 while Dictation is switched on.
+
+## The automated analysis run
+
+Streams every speech and music fixture in 30-second chunks through the
+extraction plugin (48 kHz mono for the pure-Dart analyses, 16 kHz for the
+voice activity detector) and measures per fixture: loudness against the
+FFmpeg reference, the sizes of the waveform and the spectrogram, tempo and
+key against the generated ones, speech stretches against the marked speech
+(precision, recall and F1 over 10 ms frames), speakers against the voices
+(diarization error rate, no collar) joined with a Whisper transcript, and
+sound events; then, if one is named, an hour-long file through the
+streaming analyses with its time and peak memory.
+
+| `--dart-define` | Meaning |
+| --- | --- |
+| `PROBE_AUTO=analysis` | start the run instead of the menu |
+| `PROBE_AUTO=analysis_screen` | open the analysis screen instead and analyse its first fixture (to look at the waveform and spectrogram) |
+| `PROBE_LONG_FILE=<path or url>` | also stream this file; a relative path lies in the application's temporary folder (on iOS `Library/Caches` of its container); a URL is downloaded there first, the way onto a phone's release build (`tool/serve_models.py <folder>` serves a folder holding it) |
+| `PROBE_THREADS=4` | threads of the models |
+| `PROBE_MODELS=<folder or url>` | where the models are |
+| `PROBE_MODEL_URL=<url>` | download missing model files from there |
+| `PROBE_SKIP=separation,tagging,transcript,<fixture>` | parts to leave out |
+| `PROBE_EXIT=true` | end the application when the run is over (desktop) |
+
+The report is written as `analysis_report.json`. On the iOS simulator
+nothing the probe prints reaches `simctl launch --console-pty`; the report
+is read from the container (`xcrun simctl get_app_container <device>
+de.tom.tomMediaProbe data`, then `Library/Caches/tom_media_probe/`). On
+Linux, `PROBE_RUN=analysis bash tool/linux_run.sh`.
 
 ### Running it
 

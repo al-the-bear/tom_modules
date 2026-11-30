@@ -1,0 +1,139 @@
+{
+  "source": "LibriSpeech validation \"clean\" (openslr/librispeech_asr, CC-BY-4.0)",
+  "seconds": 55.79,
+  "sentences": [
+    {
+      "start": 0.0,
+      "end": 6.59,
+      "speaker": "speaker 2277",
+      "voice": "librispeech:2277",
+      "librispeechId": "2277-149896-0000",
+      "text": "He was in a fevered state of mind owing to the blight his wife's action threatened to cast upon his entire future."
+    },
+    {
+      "start": 7.09,
+      "end": 12.47,
+      "speaker": "speaker 1272",
+      "voice": "librispeech:1272",
+      "librispeechId": "1272-128104-0012",
+      "text": "Only unfortunately his own work never does get good."
+    },
+    {
+      "start": 12.97,
+      "end": 20.115,
+      "speaker": "speaker 2277",
+      "voice": "librispeech:2277",
+      "librispeechId": "2277-149896-0001",
+      "text": "He would have to pay her the money which she would now regularly demand or there would be trouble it did not matter what he did."
+    },
+    {
+      "start": 20.615,
+      "end": 27.715,
+      "speaker": "speaker 1272",
+      "voice": "librispeech:1272",
+      "librispeechId": "1272-128104-0013",
+      "text": "Mister quilter has missed his chance for he has failed even to make himself the tupper of painting."
+    },
+    {
+      "start": 28.215,
+      "end": 33.05,
+      "speaker": "speaker 2277",
+      "voice": "librispeech:2277",
+      "librispeechId": "2277-149896-0002",
+      "text": "Hurstwood walked the floor mentally arranging the chief points of his situation."
+    },
+    {
+      "start": 33.55,
+      "end": 44.435,
+      "speaker": "speaker 1272",
+      "voice": "librispeech:1272",
+      "librispeechId": "1272-135031-0000",
+      "text": "Because you were sleeping instead of conquering the lovely rose princess has become a fiddle without a bow while poor shaggy sits there a cooing dove."
+    },
+    {
+      "start": 44.935,
+      "end": 50.535,
+      "speaker": "speaker 2277",
+      "voice": "librispeech:2277",
+      "librispeechId": "2277-149896-0005",
+      "text": "Many little wrinkles gathered between his eyes as he contemplated this and his brow moistened."
+    },
+    {
+      "start": 51.035,
+      "end": 55.79,
+      "speaker": "speaker 1272",
+      "voice": "librispeech:1272",
+      "librispeechId": "1272-135031-0003",
+      "text": "The little girl had been asleep but she heard the raps and opened the door."
+    }
+  ],
+  "speech": [
+    [
+      0.33,
+      6.13
+    ],
+    [
+      7.64,
+      9.18
+    ],
+    [
+      9.48,
+      11.95
+    ],
+    [
+      13.35,
+      16.46
+    ],
+    [
+      16.86,
+      17.87
+    ],
+    [
+      18.33,
+      19.71
+    ],
+    [
+      21.15,
+      23.25
+    ],
+    [
+      23.84,
+      27.19
+    ],
+    [
+      28.78,
+      32.63
+    ],
+    [
+      33.98,
+      36.26
+    ],
+    [
+      36.92,
+      40.37
+    ],
+    [
+      40.58,
+      43.86
+    ],
+    [
+      45.4,
+      49.95
+    ],
+    [
+      51.25,
+      52.95
+    ],
+    [
+      53.19,
+      55.58
+    ]
+  ],
+  "loudness": {
+    "integratedLufs": -25.3,
+    "rangeLu": 4.6,
+    "shortTermMaxLufs": -23.8,
+    "samplePeakDbfs": -6.7,
+    "meter": "FFmpeg ebur128, mono, 48 kHz"
+  }
+}

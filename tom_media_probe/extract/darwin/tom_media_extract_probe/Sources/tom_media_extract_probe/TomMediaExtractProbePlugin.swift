@@ -117,11 +117,79 @@ public class TomMediaExtractProbePlugin: NSObject, FlutterPlugin {
     return out
   }
 
+  /// A range of a sound file through AVAudioFile, which seeks to the exact
+  /// sample: AVAssetReader loses part of a FLAC range that does not start at
+  /// 0 s (a 12 s range came back as 9.5 s). Nil when AVAudioFile cannot open
+  /// the file (a video), which then goes through AVAssetReader.
+  private func readAudioFileRange(
+    _ url: URL, rate: Int, channels: Int, startMs: Int, durationMs: Int?,
+    sink: (Data) throws -> Void
+  ) throws -> Int? {
+    guard let file = try? AVAudioFile(forReading: url) else { return nil }
+    let source = file.processingFormat
+    let start = AVAudioFramePosition(Double(startMs) / 1000 * source.sampleRate)
+    if start >= file.length { return 0 }
+    file.framePosition = start
+    var remaining = file.length - start
+    if let durationMs = durationMs {
+      remaining = min(remaining, AVAudioFramePosition(Double(durationMs) / 1000 * source.sampleRate))
+    }
+    guard
+      let target = AVAudioFormat(
+        commonFormat: .pcmFormatInt16, sampleRate: Double(rate),
+        channels: AVAudioChannelCount(channels), interleaved: true),
+      let converter = AVAudioConverter(from: source, to: target)
+    else { return nil }
+    if source.channelCount > AVAudioChannelCount(channels) {
+      converter.downmix = true
+    }
+    let block: AVAudioFrameCount = 8192
+    let capacity = AVAudioFrameCount(Double(block) * Double(rate) / source.sampleRate) + 1024
+    var ended = false
+    var bytes = 0
+    while true {
+      guard let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { break }
+      var failure: NSError?
+      let status = converter.convert(to: out, error: &failure) { _, inputStatus in
+        if ended || remaining <= 0 {
+          ended = true
+          inputStatus.pointee = .endOfStream
+          return nil
+        }
+        let count = AVAudioFrameCount(min(AVAudioFramePosition(block), remaining))
+        guard let input = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: count),
+          (try? file.read(into: input, frameCount: count)) != nil, input.frameLength > 0
+        else {
+          ended = true
+          inputStatus.pointee = .endOfStream
+          return nil
+        }
+        remaining -= AVAudioFramePosition(input.frameLength)
+        inputStatus.pointee = .haveData
+        return input
+      }
+      if let failure = failure { throw failure }
+      if out.frameLength > 0, let samples = out.int16ChannelData {
+        let length = Int(out.frameLength) * channels * 2
+        try sink(Data(bytes: samples[0], count: length))
+        bytes += length
+      }
+      if status == .endOfStream || status == .error { break }
+    }
+    return bytes
+  }
+
   /// Decodes the sound and hands every block of 16-bit samples to `sink`.
   private func readAudio(
     _ url: URL, rate: Int, channels: Int, startMs: Int, durationMs: Int?,
     sink: (Data) throws -> Void
   ) throws -> Int {
+    if startMs > 0 || durationMs != nil,
+      let bytes = try readAudioFileRange(
+        url, rate: rate, channels: channels, startMs: startMs, durationMs: durationMs, sink: sink)
+    {
+      return bytes
+    }
     let asset = AVURLAsset(url: url)
     guard let track = asset.tracks(withMediaType: .audio).first else {
       throw ExtractError("the file has no audio track AVFoundation can read")
@@ -139,19 +207,25 @@ public class TomMediaExtractProbePlugin: NSObject, FlutterPlugin {
     let output = AVAssetReaderTrackOutput(track: track, outputSettings: settings)
     output.alwaysCopiesSampleData = false
     reader.add(output)
-    if startMs > 0 || durationMs != nil {
-      let duration =
-        durationMs.map { CMTime(value: Int64($0), timescale: 1000) } ?? CMTime.positiveInfinity
+    // Only the start goes into the time range: with a duration as well,
+    // AVFoundation ends a FLAC range that does not start at 0 seconds early
+    // (a 12 s range came back as 9.5 s, another as nothing). The range's
+    // length is counted out here instead.
+    if startMs > 0 {
       reader.timeRange = CMTimeRange(
-        start: CMTime(value: Int64(startMs), timescale: 1000), duration: duration)
+        start: CMTime(value: Int64(startMs), timescale: 1000), duration: CMTime.positiveInfinity)
     }
+    let wanted: Int? = durationMs.map { Int((Int64($0) * Int64(rate) / 1000)) * channels * 2 }
     guard reader.startReading() else {
       throw reader.error ?? ExtractError("the reader does not start")
     }
     var bytes = 0
     while let sample = output.copyNextSampleBuffer() {
       guard let block = CMSampleBufferGetDataBuffer(sample) else { continue }
-      let length = CMBlockBufferGetDataLength(block)
+      var length = CMBlockBufferGetDataLength(block)
+      if let wanted = wanted {
+        length = min(length, wanted - bytes)
+      }
       var data = Data(count: length)
       data.withUnsafeMutableBytes { pointer in
         _ = CMBlockBufferCopyDataBytes(
@@ -159,6 +233,10 @@ public class TomMediaExtractProbePlugin: NSObject, FlutterPlugin {
       }
       try sink(data)
       bytes += length
+      if let wanted = wanted, bytes >= wanted {
+        reader.cancelReading()
+        return bytes
+      }
     }
     if reader.status == .failed {
       throw reader.error ?? ExtractError("reading the audio failed")

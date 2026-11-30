@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'src/analysis_auto_run.dart';
+import 'src/analysis_screen.dart';
 import 'src/auto_run.dart';
 import 'src/extraction_auto_run.dart';
 import 'src/extraction_screen.dart';
@@ -7,8 +9,9 @@ import 'src/recording_screen.dart';
 import 'src/transcript_auto_run.dart';
 import 'src/transcript_screen.dart';
 
-/// `--dart-define=PROBE_AUTO=recording` (or `extraction`, `transcript`) starts the
-/// automated run of a capability instead of the menu.
+/// `--dart-define=PROBE_AUTO=recording` (or `extraction`, `transcript`, `analysis`) starts the
+/// automated run of a capability instead of the menu; `analysis_screen` opens
+/// the analysis screen and analyses its first fixture.
 const String _auto = String.fromEnvironment('PROBE_AUTO');
 
 void main() {
@@ -28,6 +31,8 @@ class MediaProbeApp extends StatelessWidget {
         'recording' => const RecordingAutoRun(),
         'extraction' => const ExtractionAutoRun(),
         'transcript' => const TranscriptAutoRun(),
+        'analysis' => const AnalysisAutoRun(),
+        'analysis_screen' => const AnalysisScreen(analyseOnOpen: true),
         _ => const CapabilityMenu(),
       },
     );
@@ -96,6 +101,24 @@ class CapabilityMenu extends StatelessWidget {
               MaterialPageRoute<void>(
                 builder: (_) => const TranscriptAutoRun(),
               ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.graphic_eq),
+            title: const Text('Analysis'),
+            subtitle: const Text(
+              'Loudness, waveform, spectrogram, tempo, key, speech, speakers',
+            ),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const AnalysisScreen()),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.speed),
+            title: const Text('Analysis: automated run'),
+            subtitle: const Text('Every analysis over every fixture'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const AnalysisAutoRun()),
             ),
           ),
         ],

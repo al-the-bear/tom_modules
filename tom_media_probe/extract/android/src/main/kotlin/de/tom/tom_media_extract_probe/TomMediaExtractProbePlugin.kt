@@ -166,7 +166,13 @@ class TomMediaExtractProbePlugin : FlutterPlugin, MethodCallHandler {
             val startUs = startMs * 1000
             val endUs = if (durationMs != null) (startMs + durationMs) * 1000 else Long.MAX_VALUE
             if (startUs > 0) {
-                extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                // 200 ms early: a decoder drops its first output after a
+                // seek (AAC's priming), which would otherwise be taken from
+                // the range's start; the output is cut at startUs below.
+                extractor.seekTo(
+                    maxOf(0L, startUs - 200_000),
+                    MediaExtractor.SEEK_TO_PREVIOUS_SYNC,
+                )
             }
             codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
             codec.configure(format, null, null, 0)
@@ -201,17 +207,36 @@ class TomMediaExtractProbePlugin : FlutterPlugin, MethodCallHandler {
                     sourceRate = changed.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                     sourceChannels = changed.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                 } else if (output >= 0) {
-                    if (info.size > 0 && info.presentationTimeUs >= startUs &&
-                        info.presentationTimeUs < endUs
-                    ) {
+                    if (info.size > 0 && info.presentationTimeUs < endUs) {
                         val buffer = codec.getOutputBuffer(output)!!
                         buffer.position(info.offset)
                         buffer.limit(info.offset + info.size)
                         val samples = ShortArray(info.size / 2)
                         buffer.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples)
-                        val converted = converter.convert(samples, sourceRate, sourceChannels)
-                        sink(converted)
-                        bytes += converted.size
+                        // A decoded buffer holds many samples; the range's edges
+                        // are cut inside it, so that neighbouring ranges neither
+                        // overlap nor leave a gap.
+                        val frames = samples.size / sourceChannels
+                        val time = info.presentationTimeUs
+                        val first = if (time < startUs) {
+                            ((startUs - time) * sourceRate / 1_000_000).coerceAtMost(frames.toLong())
+                        } else {
+                            0L
+                        }
+                        val last = if (endUs == Long.MAX_VALUE) {
+                            frames.toLong()
+                        } else {
+                            ((endUs - time) * sourceRate / 1_000_000).coerceIn(0L, frames.toLong())
+                        }
+                        if (first < last) {
+                            val part = samples.copyOfRange(
+                                (first * sourceChannels).toInt(),
+                                (last * sourceChannels).toInt(),
+                            )
+                            val converted = converter.convert(part, sourceRate, sourceChannels)
+                            sink(converted)
+                            bytes += converted.size
+                        }
                     }
                     codec.releaseOutputBuffer(output, false)
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {

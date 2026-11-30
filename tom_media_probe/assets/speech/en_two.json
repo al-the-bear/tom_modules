@@ -8,7 +8,8 @@
       "speaker": "male",
       "fleursId": 1515,
       "file": "1317055409880056194.wav",
-      "text": "It is Martelly's fifth CEP in four years."
+      "text": "It is Martelly's fifth CEP in four years.",
+      "voice": "fleurs:1317055409880056194.wav"
     },
     {
       "start": 7.56,
@@ -16,7 +17,8 @@
       "speaker": "female",
       "fleursId": 1516,
       "file": "4749248313097377688.wav",
-      "text": "Please treat the site with all of the dignity, solemnity and respect it deserves. Do not make jokes about the Holocaust or Nazis."
+      "text": "Please treat the site with all of the dignity, solemnity and respect it deserves. Do not make jokes about the Holocaust or Nazis.",
+      "voice": "fleurs:4749248313097377688.wav"
     },
     {
       "start": 15.82,
@@ -24,7 +26,8 @@
       "speaker": "male",
       "fleursId": 1517,
       "file": "6983458379047535092.wav",
-      "text": "Research in AI involves making machines to automate tasks that require intelligent behavior."
+      "text": "Research in AI involves making machines to automate tasks that require intelligent behavior.",
+      "voice": "fleurs:6983458379047535092.wav"
     },
     {
       "start": 24.86,
@@ -32,7 +35,8 @@
       "speaker": "female",
       "fleursId": 1518,
       "file": "3051387636483776445.wav",
-      "text": "A former Filipino policeman has kept Hong Kong tourists hostage by hijacking their bus in Manila, the capital of the Philippines."
+      "text": "A former Filipino policeman has kept Hong Kong tourists hostage by hijacking their bus in Manila, the capital of the Philippines.",
+      "voice": "fleurs:3051387636483776445.wav"
     },
     {
       "start": 33.6,
@@ -40,7 +44,8 @@
       "speaker": "male",
       "fleursId": 1519,
       "file": "1329002535244170064.wav",
-      "text": "In many cases, enrolling on a gap-year course abroad can actually improve your chances of moving into higher education back in your home country."
+      "text": "In many cases, enrolling on a gap-year course abroad can actually improve your chances of moving into higher education back in your home country.",
+      "voice": "fleurs:1329002535244170064.wav"
     },
     {
       "start": 47.48,
@@ -48,7 +53,53 @@
       "speaker": "female",
       "fleursId": 1520,
       "file": "14159953987327027140.wav",
-      "text": "Out of 1,400 people polled prior to the 2010 federal election, those who oppose Australia becoming a republic grew by 8 per cent since 2008."
+      "text": "Out of 1,400 people polled prior to the 2010 federal election, those who oppose Australia becoming a republic grew by 8 per cent since 2008.",
+      "voice": "fleurs:14159953987327027140.wav"
     }
-  ]
+  ],
+  "speech": [
+    [
+      0.94,
+      2.42
+    ],
+    [
+      3.15,
+      3.56
+    ],
+    [
+      4.1,
+      6.25
+    ],
+    [
+      7.85,
+      15.12
+    ],
+    [
+      15.82,
+      24.16
+    ],
+    [
+      25.19,
+      32.9
+    ],
+    [
+      35.6,
+      43.37
+    ],
+    [
+      43.91,
+      45.45
+    ],
+    [
+      49.03,
+      58.53
+    ]
+  ],
+  "loudness": {
+    "integratedLufs": -24.8,
+    "rangeLu": 9.0,
+    "shortTermMaxLufs": -22.0,
+    "samplePeakDbfs": -2.8,
+    "meter": "FFmpeg ebur128, mono, 48 kHz"
+  }
 }

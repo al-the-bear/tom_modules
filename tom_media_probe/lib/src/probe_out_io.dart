@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -122,3 +123,49 @@ Future<String?> modelFile(String relative) async {
 
 /// Nothing to repair outside the browser.
 Future<void> afterSherpaInit() async {}
+
+/// A path given to the probe: an absolute one as it is, a relative one under
+/// the application's temporary folder (on the iOS simulator and Android the
+/// absolute path of that folder is only known once the app is installed),
+/// and an `http(s)` URL downloaded into that folder first (a phone's release
+/// build has no other way in: adb cannot write into its folders).
+Future<String> localPath(String given) async {
+  final String temp = (await getTemporaryDirectory()).path;
+  if (given.startsWith('http://') || given.startsWith('https://')) {
+    final File file = File('$temp/${Uri.parse(given).pathSegments.last}');
+    final HttpClient client = HttpClient();
+    try {
+      final HttpClientResponse response = await (await client.getUrl(
+        Uri.parse(given),
+      )).close();
+      if (response.statusCode != 200) {
+        throw HttpException(
+          'HTTP ${response.statusCode}',
+          uri: Uri.parse(given),
+        );
+      }
+      await response.pipe(file.openWrite());
+    } finally {
+      client.close();
+    }
+    return file.path;
+  }
+  if (given.startsWith('/') || given.contains(':')) {
+    return given;
+  }
+  return '$temp/$given';
+}
+
+/// Speaker separation through the browser's JS layer: only on the web
+/// (`probe_out_web.dart`); the native platforms use sherpa_onnx's Dart API.
+Object? webDiarization(String segmentation, String embedding, int threads) =>
+    null;
+
+/// Not used outside the browser.
+List<({double start, double end, int speaker})> webDiarizationProcess(
+  Object diarization,
+  Float32List samples,
+) => throw UnsupportedError('only in the browser');
+
+/// Not used outside the browser.
+void webDiarizationFree(Object diarization) {}

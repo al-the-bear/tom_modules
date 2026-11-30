@@ -24,7 +24,9 @@ abstract class MediaExtract {
   });
 
   /// Decodes a part of the sound into memory: signed 16-bit little-endian
-  /// interleaved samples at [sampleRate] and [channels].
+  /// interleaved samples at [sampleRate] and [channels], from [startMs] for
+  /// [durationMs] (to the end when null), exact to the sample; a range past
+  /// the end comes back short or empty.
   Future<Uint8List> audioPcm(
     String source, {
     required int sampleRate,

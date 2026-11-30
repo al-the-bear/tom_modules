@@ -1,4 +1,5 @@
 import 'dart:js_interop';
+import 'dart:typed_data';
 import 'dart:js_interop_unsafe';
 import 'dart:ui_web' as ui_web;
 
@@ -98,10 +99,10 @@ bool _repaired = false;
 
 /// sherpa_onnx_web 2.0.3 evaluates its JS wrappers with an indirect `eval`,
 /// where a `class` declaration stays local to that evaluation: its Dart
-/// side then finds no `OfflineRecognizer`, `OfflineStream`, `CircularBuffer`
-/// or `Vad` on `globalThis` and every recognizer fails. The probe evaluates
-/// the two wrappers it needs once more with each class assigned to
-/// `globalThis`.
+/// side then finds no `OfflineRecognizer`, `OfflineStream`, `CircularBuffer`,
+/// `Vad` or `OfflineSpeakerDiarization` on `globalThis` and every recognizer
+/// fails. The probe evaluates the wrappers it needs once more with each
+/// class assigned to `globalThis`.
 Future<void> afterSherpaInit() async {
   if (_repaired) {
     return;
@@ -110,6 +111,7 @@ Future<void> afterSherpaInit() async {
   for (final String name in <String>[
     'sherpa-onnx-asr.js',
     'sherpa-onnx-vad.js',
+    'sherpa-onnx-speaker-diarization.js',
   ]) {
     final String source = await rootBundle.loadString(
       'packages/sherpa_onnx_web/assets/$name',
@@ -121,4 +123,70 @@ Future<void> afterSherpaInit() async {
     eval.callAsFunction(null, exported.toJS);
   }
   _repaired = true;
+}
+
+/// The browser has no files of its own: a path is passed on as it is.
+Future<String> localPath(String given) async => given;
+
+/// Speaker separation in the browser. sherpa_onnx 2.0.3's Dart layer refuses
+/// `OfflineSpeakerDiarization` on the web, though its WebAssembly build holds
+/// it and its `sherpa-onnx-speaker-diarization.js` wraps it: the probe calls
+/// that class itself (made global by [afterSherpaInit]). Answers the JS
+/// object, null when the class is missing.
+JSObject? webDiarization(String segmentation, String embedding, int threads) {
+  final JSFunction? type = globalContext.getProperty<JSFunction?>(
+    'OfflineSpeakerDiarization'.toJS,
+  );
+  if (type == null) {
+    return null;
+  }
+  final JSObject config =
+      <String, Object?>{
+            'segmentation': <String, Object?>{
+              'pyannote': <String, Object?>{'model': segmentation},
+              'numThreads': threads,
+              'debug': 0,
+            },
+            'embedding': <String, Object?>{
+              'model': embedding,
+              'numThreads': threads,
+              'debug': 0,
+            },
+            'clustering': <String, Object?>{
+              'numClusters': -1,
+              'threshold': 0.5,
+            },
+            'minDurationOn': 0.3,
+            'minDurationOff': 0.5,
+          }.jsify()!
+          as JSObject;
+  return type.callAsConstructor<JSObject>(
+    config,
+    globalContext.getProperty<JSObject>('Module'.toJS),
+  );
+}
+
+/// Speaker turns of 16 kHz mono samples from [webDiarization]'s object.
+List<({double start, double end, int speaker})> webDiarizationProcess(
+  JSObject diarization,
+  Float32List samples,
+) {
+  final JSArray<JSObject> found = diarization.callMethod<JSArray<JSObject>>(
+    'process'.toJS,
+    // A copy: the wrapper reads the whole underlying buffer of a view.
+    Float32List.fromList(samples).toJS,
+  );
+  return <({double start, double end, int speaker})>[
+    for (final JSObject s in found.toDart)
+      (
+        start: (s.getProperty<JSNumber>('start'.toJS)).toDartDouble,
+        end: (s.getProperty<JSNumber>('end'.toJS)).toDartDouble,
+        speaker: (s.getProperty<JSNumber>('speaker'.toJS)).toDartInt,
+      ),
+  ];
+}
+
+/// Frees [webDiarization]'s object.
+void webDiarizationFree(JSObject diarization) {
+  diarization.callMethod<JSAny?>('free'.toJS);
 }
