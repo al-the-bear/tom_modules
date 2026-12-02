@@ -1,0 +1,52 @@
+# What the shared modules need beyond Dart: Flutter for the UI modules, LibreOffice for the office host, and the
+# tools of the media probe's fixtures and of the PDF engine tests (ffmpeg, Xcode's swift). No secrets.
+# Format: _agent_guidelines/prerequisites_yaml.md (root guidelines); schema: the Tom AI extension's
+# prerequisites.schema.json.
+formatVersion: 1
+sections:
+  - id: repository
+    title: The UI modules
+    description: >-
+      tom_*_ui, tom_file_editors, tom_office_editor, tom_pdf_*, tom_mermaid_view, tom_highlight_js,
+      tom_text_highlight, tom_ui_controls / support / testing and tom_media_probe are Flutter packages.
+    secrets: []
+    tools:
+      - id: flutter
+        title: Flutter
+        command: flutter
+        description: Builds and tests the Flutter modules; tom_ui_testing's golden fonts are taken from FLUTTER_ROOT.
+        obtain: Install Flutter (https://docs.flutter.dev/get-started/install) and put its bin folder on the PATH.
+  - id: tom_office_host
+    title: The office host (tom_office_host)
+    description: >-
+      Runs LibreOfficeKit out of process for tom_office_editor: `--program` names LibreOffice's program folder
+      (the one holding libmergedlo; default /Applications/LibreOffice.app/Contents/Frameworks). Its integration
+      test reads TOM_LIBREOFFICE_PROGRAM, else that default.
+    secrets: []
+    tools:
+      - id: libreoffice
+        title: LibreOffice
+        command: soffice
+        required: false
+        description: Without it the office host cannot open a document and its integration test skips.
+        obtain: https://www.libreoffice.org/download/ (macOS - LibreOffice.app in /Applications), or `brew install --cask libreoffice`.
+        check: test -d /Applications/LibreOffice.app/Contents/Frameworks || command -v soffice
+  - id: tests_and_fixtures
+    title: Fixtures and engine tests
+    description: >-
+      tom_media_probe's tool/make_fixtures.sh and make_analysis_fixtures.py write its fixture videos and sounds
+      with ffmpeg; tom_pdf_pdfium's integration tests compare against PDFKit through a Swift helper (macOS).
+    secrets: []
+    tools:
+      - id: ffmpeg
+        title: ffmpeg
+        command: ffmpeg
+        required: false
+        description: Only to write the media probe's fixtures again; the committed fixtures need nothing.
+        obtain: "`brew install ffmpeg`, or the distribution's ffmpeg package."
+      - id: swift
+        title: Swift (Xcode)
+        command: swift
+        required: false
+        description: tom_pdf_pdfium's annotation, engine and form integration tests; without it they skip.
+        obtain: Xcode or the Xcode command line tools (`xcode-select --install`).
