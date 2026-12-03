@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
+# buildkit configuration of tom_text_highlight
+
+project_id: TEXHIGH
+natures: [tom-framework, tom-flutter]

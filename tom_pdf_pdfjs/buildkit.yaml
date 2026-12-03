@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
+# buildkit configuration of tom_pdf_pdfjs
+
+project_id: PDFPDFJS
+natures: [tom-framework, tom-flutter]

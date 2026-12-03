@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
+# buildkit configuration of tom_ai_trail_ui
+
+project_id: AITRUI
+natures: [tom-framework, tom-flutter]

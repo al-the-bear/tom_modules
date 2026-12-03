@@ -1,6 +1,8 @@
 # yaml-language-server: $schema=../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
 # Tom Build Configuration for tom_office_host
 
+project_id: OFCHOST
+natures: [tom-framework]
 versioner:
   variable-prefix: officeHost
 
