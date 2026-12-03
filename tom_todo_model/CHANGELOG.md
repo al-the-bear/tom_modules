@@ -1,3 +1,22 @@
+## 6.1.0
+
+The profile a todo is done with and the chat variables it sets.
+
+- `TomItemWorkflow.profile`: an Anthropic profile id (`profile:` in the
+  file). A queue walk, a TODO or GROUP item and the todo panel's Send /
+  Queue run the todo with it, before the queue item's profile and the run's
+  default.
+- `TomItemWorkflow.chatVariables` (`TomTodoChatVariables`): chat variables
+  set in the todo's run while it runs, `chat_variables: {values: {name:
+  value}, restore: false}` in the file; `restore` (the default, then not
+  written) puts each back when the todo's iteration ends.
+- Both are written after `guidelines`, before `derived_from`; the flat field
+  set has 66 fields.
+- Refused: a profile with a space at either end or a line break; a variable
+  name that is empty, has a space at either end, a `.` or a line break; a
+  value with a line break; an unknown key under `chat_variables`.
+- Additive: files written before read unchanged.
+
 ## 6.0.0
 
 Several guideline choices per aspect (the extension's aspect guidelines).

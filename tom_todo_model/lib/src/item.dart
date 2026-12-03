@@ -501,6 +501,8 @@ class TomItemWorkflow {
     this.bundleId,
     this.role,
     Map<String, List<String>> guidelines = const {},
+    this.profile,
+    TomTodoChatVariables? chatVariables,
     this.derivedFrom,
     this.feedbackSource,
     this.filedBy,
@@ -517,6 +519,7 @@ class TomItemWorkflow {
          for (final MapEntry(:key, :value) in guidelines.entries)
            key: List.of(value),
        },
+       chatVariables = chatVariables?.copy(),
        resources = resources == null ? null : List.of(resources),
        _archived = tomCanonicalDate(archived),
        _deleted = tomCanonicalDate(deleted) {
@@ -566,6 +569,18 @@ class TomItemWorkflow {
   /// The prefix of a [guidelines] choice added to the levels below.
   static const String addGuidelinePrefix = '+';
 
+  /// The Anthropic profile the todo is done with (a profile id of the
+  /// extension's configuration): a queue walk, a TODO or GROUP item and the
+  /// todo panel's Send / Queue run the todo with it, before the queue item's
+  /// profile and the run's default.
+  String? profile;
+
+  /// Chat variables set in the todo's run while it runs; with
+  /// [TomTodoChatVariables.restore] (the default) each goes back to its
+  /// previous value — or is removed when it had none — once the todo's
+  /// iteration ends.
+  TomTodoChatVariables? chatVariables;
+
   /// The todo this one was derived from, and the feedback that raised it.
   String? derivedFrom;
   String? feedbackSource;
@@ -614,6 +629,8 @@ class TomItemWorkflow {
     'bundle_id',
     'role',
     'guidelines',
+    'profile',
+    'chat_variables',
     'derived_from',
     'feedback_source',
     'filed_by',
@@ -649,6 +666,12 @@ class TomItemWorkflow {
         'Todo "due_reminded" must read yyyy-MM-ddTHH:MM with Z or an offset: "$dueReminded"',
       );
     }
+    if (profile != null && !_nameOk(profile!)) {
+      throw FormatException(
+        'Todo "profile" must be a profile id (no space at either end, no line break): "$profile"',
+      );
+    }
+    chatVariables?.check();
     filedBy?.check();
   }
 
@@ -687,6 +710,8 @@ class TomItemWorkflow {
     bundleId: bundleId,
     role: role,
     guidelines: guidelines,
+    profile: profile,
+    chatVariables: chatVariables,
     derivedFrom: derivedFrom,
     feedbackSource: feedbackSource,
     filedBy: filedBy?.copy(),
@@ -716,6 +741,9 @@ class TomItemWorkflow {
         for (final MapEntry(:key, :value) in guidelines.entries)
           key: value.length == 1 ? value.first : List.of(value),
       },
+    'profile': ?profile,
+    if (chatVariables != null && !chatVariables!.isEmpty)
+      'chat_variables': chatVariables!.toMap(),
     'derived_from': ?derivedFrom,
     'feedback_source': ?feedbackSource,
     if (filedBy != null) 'filed_by': filedBy!.toMap(),
@@ -748,6 +776,10 @@ class TomItemWorkflow {
       bundleId: map['bundle_id'] as String?,
       role: map['role'] as String?,
       guidelines: _guidelineMap(map['guidelines']),
+      profile: map['profile']?.toString(),
+      chatVariables: map['chat_variables'] == null
+          ? null
+          : TomTodoChatVariables.fromMap(map['chat_variables']),
       derivedFrom: map['derived_from'] as String?,
       feedbackSource: map['feedback_source'] as String?,
       filedBy: filedBy == null ? null : TomTodoFiledBy.fromMap(filedBy as Map),
@@ -785,6 +817,103 @@ class TomItemWorkflow {
     }
     return out;
   }
+}
+
+/// The chat variables a todo sets in its run while it runs
+/// ([TomItemWorkflow.chatVariables]): `chat_variables: {values: {name: value},
+/// restore: false}` in the file. [restore] (the default, then not written)
+/// puts each variable back to its previous value — or removes it when it had
+/// none — when the todo's iteration ends; `false` keeps them as set.
+class TomTodoChatVariables {
+  TomTodoChatVariables({
+    Map<String, String> values = const {},
+    this.restore = true,
+  }) : values = Map.of(values) {
+    check();
+  }
+
+  /// Variable name → value. A name is a custom chat variable's
+  /// (`custom.` is not written).
+  Map<String, String> values;
+
+  /// Put the variables back when the todo's iteration ends.
+  bool restore;
+
+  static const List<String> fields = ['values', 'restore'];
+
+  bool get isEmpty => values.isEmpty && restore;
+
+  /// Rejects a name that cannot be a chat variable's (empty, a space at either
+  /// end, a line break, `.`) and a line break in a value.
+  void check() {
+    for (final MapEntry(:key, :value) in values.entries) {
+      if (key.isEmpty ||
+          key.trim() != key ||
+          key.contains('.') ||
+          key.contains('\n') ||
+          key.contains('\r') ||
+          value.contains('\n') ||
+          value.contains('\r')) {
+        throw FormatException(
+          'Todo "chat_variables" entry must map a variable name to a one-line value: "$key": "$value"',
+        );
+      }
+    }
+  }
+
+  TomTodoChatVariables copy() =>
+      TomTodoChatVariables(values: values, restore: restore);
+
+  Map<String, Object?> toMap() => {
+    if (values.isNotEmpty) 'values': Map.of(values),
+    if (!restore) 'restore': false,
+  };
+
+  static TomTodoChatVariables fromMap(Object? value) {
+    if (value is! Map) {
+      throw FormatException('Todo "chat_variables" must be a mapping: $value');
+    }
+    for (final key in value.keys) {
+      if (!fields.contains(key)) {
+        throw FormatException(
+          'Todo "chat_variables" has an unknown key "$key" (values, restore)',
+        );
+      }
+    }
+    final raw = value['values'];
+    if (raw != null && raw is! Map) {
+      throw FormatException(
+        'Todo "chat_variables.values" must be a mapping: $raw',
+      );
+    }
+    final restore = value['restore'];
+    if (restore != null && restore is! bool) {
+      throw FormatException(
+        'Todo "chat_variables.restore" must be true or false: $restore',
+      );
+    }
+    return TomTodoChatVariables(
+      values: {
+        for (final MapEntry(:key, :value)
+            in ((raw as Map?) ?? const {}).entries)
+          key.toString(): value == null ? '' : value.toString(),
+      },
+      restore: restore as bool? ?? true,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is TomTodoChatVariables &&
+      other.restore == restore &&
+      other.values.length == values.length &&
+      values.entries.every((e) => other.values[e.key] == e.value);
+
+  @override
+  int get hashCode => Object.hash(
+    restore,
+    Object.hashAllUnordered(values.entries.map((e) => '${e.key}=${e.value}')),
+  );
 }
 
 /// The calendar day [value] names, held as UTC midnight of that day. The day
@@ -1604,6 +1733,8 @@ class TomItem {
     'bundle_id',
     'role',
     'guidelines',
+    'profile',
+    'chat_variables',
     'derived_from',
     'feedback_source',
     'on_done',
@@ -1695,6 +1826,8 @@ class TomItem {
       'bundle_id',
       'role',
       'guidelines',
+      'profile',
+      'chat_variables',
       'derived_from',
       'feedback_source',
       'on_done',

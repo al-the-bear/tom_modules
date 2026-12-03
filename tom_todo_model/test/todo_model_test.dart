@@ -99,9 +99,9 @@ TomTodo everyField() => TomTodo(
 
 void main() {
   group('WONETESTA5-A the codec', () {
-    test('WONETESTA5-01: the closed field set is the schema\'s 64 fields; '
+    test('WONETESTA5-01: the closed field set is the schema\'s 66 fields; '
         'the 3.x fields are emitted in the 3.x order [1011]', () {
-      expect(TomItem.fields, hasLength(64));
+      expect(TomItem.fields, hasLength(66));
       final threeX = everyField().toMap().keys.toList();
       expect(
         TomItem.fields.where(threeX.contains).toList(),
@@ -678,6 +678,151 @@ void main() {
     });
   });
 
+  group('profile and chat_variables (6.1.0)', () {
+    TomItem item({String? profile, TomTodoChatVariables? chatVariables}) =>
+        TomItem(
+          id: 'p1',
+          headline: 'Pick a model',
+          workflow: TomItemWorkflow(
+            role: 'software_engineer',
+            guidelines: {
+              'night': ['on'],
+            },
+            profile: profile,
+            chatVariables: chatVariables,
+            derivedFrom: 'p0',
+          ),
+        );
+
+    test('PROF-1: both round-trip, written after guidelines and before '
+        'derived_from, in the flat field set and the workflow fields', () {
+      final original = item(
+        profile: 'opus-direct',
+        chatVariables: TomTodoChatVariables(
+          values: {'reviewer': 'alice', 'depth': 'full'},
+          restore: false,
+        ),
+      );
+      final map = original.toMap();
+      final keys = map.keys.toList();
+      expect(
+        keys.sublist(
+          keys.indexOf('guidelines'),
+          keys.indexOf('derived_from') + 1,
+        ),
+        ['guidelines', 'profile', 'chat_variables', 'derived_from'],
+      );
+      expect(map['profile'], 'opus-direct');
+      expect(map['chat_variables'], {
+        'values': {'reviewer': 'alice', 'depth': 'full'},
+        'restore': false,
+      });
+      final read = TomItem.fromMap(map);
+      expect(read, original);
+      expect(read.workflow!.profile, 'opus-direct');
+      expect(read.workflow!.chatVariables!.values['reviewer'], 'alice');
+      expect(read.workflow!.chatVariables!.restore, isFalse);
+      final flat = TomItem.fields.toList();
+      expect(
+        flat.sublist(
+          flat.indexOf('guidelines'),
+          flat.indexOf('guidelines') + 4,
+        ),
+        ['guidelines', 'profile', 'chat_variables', 'derived_from'],
+      );
+      expect(
+        TomItemWorkflow.fields,
+        containsAllInOrder([
+          'guidelines',
+          'profile',
+          'chat_variables',
+          'derived_from',
+        ]),
+      );
+    });
+
+    test('PROF-2: restore defaults to true and is then not written; values '
+        'are read as strings; an empty set is not written', () {
+      final read = TomItem.fromMap({
+        'id': 'x',
+        'title': 'X',
+        'chat_variables': {
+          'values': {'n': 3, 'flag': true},
+        },
+      });
+      final vars = read.workflow!.chatVariables!;
+      expect(vars.restore, isTrue);
+      expect(vars.values, {'n': '3', 'flag': 'true'});
+      expect(read.toMap()['chat_variables'], {
+        'values': {'n': '3', 'flag': 'true'},
+      });
+      expect(item().toMap().containsKey('profile'), isFalse);
+      expect(item().toMap().containsKey('chat_variables'), isFalse);
+      expect(
+        item(
+          chatVariables: TomTodoChatVariables(),
+        ).toMap().containsKey('chat_variables'),
+        isFalse,
+      );
+    });
+
+    test('PROF-3: a profile alone makes the workflow extension present; '
+        'copy() is detached', () {
+      final read = TomItem.fromMap({
+        'id': 'x',
+        'title': 'X',
+        'profile': 'haiku',
+      });
+      expect(read.workflow?.profile, 'haiku');
+      final original = item(
+        profile: 'a',
+        chatVariables: TomTodoChatVariables(values: {'k': 'v'}),
+      );
+      final copy = original.copy();
+      copy.workflow!.chatVariables!.values['k'] = 'w';
+      copy.workflow!.profile = 'b';
+      expect(original.workflow!.chatVariables!.values['k'], 'v');
+      expect(original.workflow!.profile, 'a');
+    });
+
+    test('PROF-4: malformed values are format errors', () {
+      Map<String, Object?> with_(String key, Object? value) => {
+        'id': 'x',
+        'title': 'X',
+        key: value,
+      };
+      for (final bad in ['', ' opus', 'opus\n']) {
+        expect(
+          () => TomItem.fromMap(with_('profile', bad)),
+          throwsFormatException,
+          reason: 'profile "$bad"',
+        );
+      }
+      for (final bad in <Object>[
+        'k=v',
+        ['k'],
+        {'values': 'k'},
+        {'restore': 'no'},
+        {'other': 1},
+        {
+          'values': {'': 'v'},
+        },
+        {
+          'values': {'a.b': 'v'},
+        },
+        {
+          'values': {'k': 'two\nlines'},
+        },
+      ]) {
+        expect(
+          () => TomItem.fromMap(with_('chat_variables', bad)),
+          throwsFormatException,
+          reason: 'chat_variables $bad',
+        );
+      }
+    });
+  });
+
   group('role and guidelines (4.2.0)', () {
     TomItem item({
       String? role,
@@ -725,8 +870,16 @@ void main() {
       ]);
       final flat = TomItem.fields.toList();
       expect(
-        flat.sublist(flat.indexOf('bundle_id'), flat.indexOf('bundle_id') + 4),
-        ['bundle_id', 'role', 'guidelines', 'derived_from'],
+        flat.sublist(flat.indexOf('bundle_id'), flat.indexOf('bundle_id') + 6),
+        // profile and chat_variables (6.1.0) follow guidelines.
+        [
+          'bundle_id',
+          'role',
+          'guidelines',
+          'profile',
+          'chat_variables',
+          'derived_from',
+        ],
       );
       expect(
         TomItemWorkflow.fields,

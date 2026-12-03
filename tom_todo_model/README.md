@@ -20,7 +20,9 @@ document section.
   `container` (`children`: reference slots and inline items), `people`
   (`from`, `to`, `cc`, `bcc`), `mail` (an item with it is an email) and
   `workflow` (the quest tooling's fields: `decisions`, `userAction`, `scope`,
-  the roles, `filedBy`, `onDone`, `lastAnswer`, `resources`, `claimHold`,
+  the roles, `role`, `guidelines`, `profile`, `chatVariables`
+  (`TomTodoChatVariables`: values and `restore`), `filedBy`, `onDone`,
+  `lastAnswer`, `resources`, `claimHold`,
   `claimFree`, `dueReminded`, `archived`, `deleted`). `TomItem.recordFields`,
   `baseFields`, `planningFields`, `dependencyFields` and each extension's
   `fields` are the field list per group.
