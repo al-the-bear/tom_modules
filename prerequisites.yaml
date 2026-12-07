@@ -1,5 +1,5 @@
 # What the shared modules need beyond Dart: Flutter for the UI modules, LibreOffice for the office host, and the
-# tools of the media probe's fixtures and of the PDF engine tests (ffmpeg, Xcode's swift). No secrets.
+# tool of the PDF engine tests (Xcode's swift). No secrets.
 # Format: _agent_guidelines/prerequisites_yaml.md (root guidelines); schema: the Tom AI extension's
 # prerequisites.schema.json.
 formatVersion: 1
@@ -8,7 +8,7 @@ sections:
     title: The UI modules
     description: >-
       tom_*_ui, tom_file_editors, tom_office_editor, tom_pdf_*, tom_mermaid_view, tom_highlight_js,
-      tom_text_highlight, tom_ui_controls / support / testing and tom_media_probe are Flutter packages.
+      tom_text_highlight and tom_ui_controls / support / testing are Flutter packages.
     secrets: []
     tools:
       - id: flutter
@@ -32,18 +32,11 @@ sections:
         obtain: https://www.libreoffice.org/download/ (macOS - LibreOffice.app in /Applications), or `brew install --cask libreoffice`.
         check: test -d /Applications/LibreOffice.app/Contents/Frameworks || command -v soffice
   - id: tests_and_fixtures
-    title: Fixtures and engine tests
+    title: Engine tests
     description: >-
-      tom_media_probe's tool/make_fixtures.sh and make_analysis_fixtures.py write its fixture videos and sounds
-      with ffmpeg; tom_pdf_pdfium's integration tests compare against PDFKit through a Swift helper (macOS).
+      tom_pdf_pdfium's integration tests compare against PDFKit through a Swift helper (macOS).
     secrets: []
     tools:
-      - id: ffmpeg
-        title: ffmpeg
-        command: ffmpeg
-        required: false
-        description: Only to write the media probe's fixtures again; the committed fixtures need nothing.
-        obtain: "`brew install ffmpeg`, or the distribution's ffmpeg package."
       - id: swift
         title: Swift (Xcode)
         command: swift
