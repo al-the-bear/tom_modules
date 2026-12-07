@@ -124,6 +124,24 @@ Forge and Worktracker read and write items through this one model; Webwork's
 document section is a `TomItem` with its part. The schema the flat form
 follows is the workspace's `todo.schema.json`.
 
+## Releasing
+
+A release changes the format every todo file is read with, so it is published
+consumer-first:
+
+1. **The model.** The version bump, the CHANGELOG entry naming every new key,
+   `dart analyze` and `dart test` green, then `dart pub publish`.
+2. **The consumers.** Every reader moves to the new release before any writer
+   writes a new key.
+3. **The schema.** When the release changes the shape of a todo, the workspace
+   todo schema `_ai/schemas/yaml/todo.schema.json` changes with it, and the
+   release publishes it into `tom_binaries`: its `$id` is set to the raw URL of
+   the new version (a new minor for an additive change, a new major for a
+   breaking one), then, in a clone of `tom_binaries`,
+   `python3 schemas/publish_schema.py --id todo --version <major>.<minor>
+   --source <the _ai clone>/schemas/yaml/todo.schema.json`, pushed with
+   `tom_push_binaries`. The rules are in `tom_binaries`'s `schemas/README.md`.
+
 ## License
 
 BSD 3-Clause. See [LICENSE](LICENSE).
