@@ -7,6 +7,12 @@
 /// and read-only, so there is no route to a value in clear that does not pass
 /// the switch or a deliberate *Show*. No value reaches a label, a history
 /// entry, a notice or an error.
+///
+/// A host that lets the user only read the file passes
+/// [TomEnvFileEditor.readOnly]: the keys and values take no input, nothing
+/// is added, deleted, commented out or activated, and with a
+/// [TomEnvFileEditor.readOnlyTooltip] those controls stay greyed out under
+/// it. Selecting, copying, showing values and scrolling keep working.
 library;
 
 import 'dart:async';
@@ -26,9 +32,24 @@ class TomEnvFileEditor extends StatefulWidget {
   const TomEnvFileEditor({
     super.key,
     required this.host,
+    this.readOnly = false,
+    this.readOnlyTooltip,
   });
 
   final TomFileEditorHost host;
+
+  /// Whether the host lets the user only read the file (his authorization,
+  /// say), whatever the session allows: no key, value or entry changes while
+  /// it is true, and the undo and redo keys do not reach the host. False
+  /// (the default): the session decides ([ForgeFileSession.readOnlyReason]).
+  final bool readOnly;
+
+  /// While the file is read-only, the tooltip of the controls that would
+  /// change it (add, delete, comment out, edit a value): they are shown
+  /// greyed out under it instead of with their own tooltip, or left out
+  /// where a menu would offer them. Null (the default): they are disabled
+  /// with their own tooltip, and a menu leaves them out.
+  final String? readOnlyTooltip;
 
   @override
   State<TomEnvFileEditor> createState() => _EnvEditorState();
@@ -61,6 +82,8 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
   });
 
   void _edit(String text, String label) {
+    // A dialog opened before the file became read-only changes nothing.
+    if (widget.readOnly) return;
     try {
       _session.edit(text, label);
     } on StateError catch (e) {
@@ -77,14 +100,14 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: TomFileSessionListenable(_session),
-        builder: (context, _) => _build(context),
-      );
+    listenable: TomFileSessionListenable(_session),
+    builder: (context, _) => _build(context),
+  );
 
   Widget _build(BuildContext context) {
     final session = _session;
     final env = _parse(session.text);
-    final readOnly = session.readOnlyReason != null;
+    final readOnly = session.readOnlyReason != null || widget.readOnly;
     return Column(
       key: const Key('tom-env-editor'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -145,11 +168,14 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
           ],
         ),
         if (!_raw)
-          FilledButton.tonalIcon(
-            key: const Key('tom-env-add'),
-            onPressed: readOnly ? null : () => unawaited(_add(context)),
-            icon: const Icon(Icons.add, size: 16),
-            label: const Text('Add entry'),
+          _lockedTip(
+            readOnly ? widget.readOnlyTooltip : null,
+            FilledButton.tonalIcon(
+              key: const Key('tom-env-add'),
+              onPressed: readOnly ? null : () => unawaited(_add(context)),
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('Add entry'),
+            ),
           ),
       ],
     ),
@@ -168,10 +194,16 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
       key: const ValueKey('raw'),
       text: env.text,
       readOnly: readOnly,
-      onChanged: (text) =>
-          _session.edit(text, 'Edit ${widget.host.name}', group: 'typing'),
-      onUndo: () => unawaited(widget.host.undo(context)),
-      onRedo: () => unawaited(widget.host.redo(context)),
+      onChanged: (text) {
+        if (widget.readOnly) return;
+        _session.edit(text, 'Edit ${widget.host.name}', group: 'typing');
+      },
+      onUndo: widget.readOnly
+          ? null
+          : () => unawaited(widget.host.undo(context)),
+      onRedo: widget.readOnly
+          ? null
+          : () => unawaited(widget.host.redo(context)),
       onSelectionMoved: _session.endGesture,
     );
   }
@@ -213,6 +245,7 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
               line: line,
               reveal: _showValues || _shown.contains(line.key),
               readOnly: readOnly,
+              readOnlyTooltip: widget.readOnlyTooltip,
               onShow: () => setState(() => _shown.add(line.key)),
               onCopy: () => unawaited(_copy(line)),
               onEditValue: () => unawaited(_editValue(context, env, line)),
@@ -228,8 +261,10 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
                   );
                 } on ArgumentError {
                   // Not echoed: what was typed may be a pasted value.
-                  _say('A key is letters, digits, "_", "." and "-", and does '
-                      'not start with a digit; ${line.key} was kept.');
+                  _say(
+                    'A key is letters, digits, "_", "." and "-", and does '
+                    'not start with a digit; ${line.key} was kept.',
+                  );
                 }
               },
               onToggle: () => _edit(
@@ -289,6 +324,10 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
   }
 }
 
+/// [child] under the read-only [tooltip], when there is one.
+Widget _lockedTip(String? tooltip, Widget child) =>
+    tooltip == null ? child : Tooltip(message: tooltip, child: child);
+
 /// One entry: its key, its value (or the three-dot link), and its actions.
 class _EnvRow extends StatelessWidget {
   const _EnvRow({
@@ -296,6 +335,7 @@ class _EnvRow extends StatelessWidget {
     required this.line,
     required this.reveal,
     required this.readOnly,
+    required this.readOnlyTooltip,
     required this.onShow,
     required this.onCopy,
     required this.onEditValue,
@@ -308,6 +348,7 @@ class _EnvRow extends StatelessWidget {
   final ForgeEnvLine line;
   final bool reveal;
   final bool readOnly;
+  final String? readOnlyTooltip;
   final VoidCallback onShow;
   final VoidCallback onCopy;
   final VoidCallback onEditValue;
@@ -320,10 +361,13 @@ class _EnvRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final active = line.kind == ForgeEnvLineKind.entry;
+    final lockedTip = readOnly ? readOnlyTooltip : null;
     final mono = TextStyle(
       fontFamily: 'monospace',
       fontSize: 13,
-      color: active ? theme.colorScheme.onSurface : theme.colorScheme.onSurfaceVariant,
+      color: active
+          ? theme.colorScheme.onSurface
+          : theme.colorScheme.onSurfaceVariant,
       fontStyle: active ? null : FontStyle.italic,
     );
     return Padding(
@@ -331,7 +375,7 @@ class _EnvRow extends StatelessWidget {
       child: Row(
         children: [
           Tooltip(
-            message: active ? 'Comment out' : 'Activate',
+            message: lockedTip ?? (active ? 'Comment out' : 'Activate'),
             child: Checkbox(
               key: Key('tom-env-active-${line.key}'),
               value: active,
@@ -344,7 +388,7 @@ class _EnvRow extends StatelessWidget {
               key: Key('tom-env-key-${line.key}'),
               value: line.key,
               style: mono.copyWith(fontWeight: FontWeight.w600),
-              enabled: !readOnly,
+              readOnly: readOnly,
               onCommit: onKey,
             ),
           ),
@@ -355,7 +399,7 @@ class _EnvRow extends StatelessWidget {
                     key: Key('tom-env-value-${line.key}'),
                     value: line.value,
                     style: mono,
-                    enabled: !readOnly,
+                    readOnly: readOnly,
                     onCommit: onValue,
                   )
                 : Align(
@@ -384,6 +428,16 @@ class _EnvRow extends StatelessWidget {
                             key: Key('tom-env-edit-${line.key}'),
                             value: 2,
                             child: const Text('Edit…'),
+                          )
+                        else if (lockedTip != null)
+                          PopupMenuItem(
+                            key: Key('tom-env-edit-${line.key}'),
+                            value: 2,
+                            enabled: false,
+                            child: Tooltip(
+                              message: lockedTip,
+                              child: const Text('Edit…'),
+                            ),
                           ),
                       ],
                       child: Padding(
@@ -426,7 +480,7 @@ class _EnvRow extends StatelessWidget {
             ),
           IconButton(
             key: Key('tom-env-delete-${line.key}'),
-            tooltip: 'Delete',
+            tooltip: lockedTip ?? 'Delete',
             onPressed: readOnly ? null : onDelete,
             icon: const Icon(Icons.delete_outline, size: 18),
           ),
@@ -437,18 +491,19 @@ class _EnvRow extends StatelessWidget {
 }
 
 /// A text field that reports its value when committed (Enter or leaving it).
+/// A read-only one takes no input but can still be selected and copied.
 class _CommitText extends StatefulWidget {
   const _CommitText({
     super.key,
     required this.value,
     required this.style,
-    required this.enabled,
+    required this.readOnly,
     required this.onCommit,
   });
 
   final String value;
   final TextStyle style;
-  final bool enabled;
+  final bool readOnly;
   final ValueChanged<String> onCommit;
 
   @override
@@ -478,7 +533,7 @@ class _CommitTextState extends State<_CommitText> {
   }
 
   void _commit() {
-    if (_text.text == widget.value) return;
+    if (widget.readOnly || _text.text == widget.value) return;
     widget.onCommit(_text.text);
     // A refused commit leaves the file as it was: the field shows the file
     // again rather than keeping what was typed, which may be a pasted value.
@@ -498,7 +553,7 @@ class _CommitTextState extends State<_CommitText> {
   Widget build(BuildContext context) => TextField(
     controller: _text,
     focusNode: _focus,
-    enabled: widget.enabled,
+    readOnly: widget.readOnly,
     style: widget.style,
     decoration: const InputDecoration(isDense: true, border: InputBorder.none),
     onSubmitted: (_) => _commit(),

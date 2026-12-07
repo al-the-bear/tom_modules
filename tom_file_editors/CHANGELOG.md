@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `TomEnvFileEditor.readOnly` and `readOnlyTooltip`: the host lets the user
+  only read the file (his authorization, say); keys and values take no input
+  but stay selectable, nothing is added, deleted, commented out or edited,
+  and the undo and redo keys do not reach the host. With a tooltip the
+  changing controls stay greyed out under it. A file the session makes
+  read-only now keeps its keys and values selectable too (read-only fields
+  instead of disabled ones).
 - `TomTextFileEditor.readOnly`: the host lets the user only read the file
   (his authorization, say); the source takes no edit while it is true, and
   the header names no reason for it.

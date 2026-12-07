@@ -606,6 +606,129 @@ void main() {
       }
       expect(host.session.text, envText);
     });
+
+    testWidgets('FILE-ED-E7: readOnly takes no key, value or entry change '
+        'and greys the changing controls under readOnlyTooltip; copy keeps '
+        'working, and edits work again once it is false', (tester) async {
+      final readOnly = ValueNotifier(true);
+      addTearDown(readOnly.dispose);
+      const tip = 'Not permitted';
+      final host = await _open(
+        tester,
+        'app.env',
+        (host) => ValueListenableBuilder<bool>(
+          valueListenable: readOnly,
+          builder: (_, locked, _) => TomEnvFileEditor(
+            host: host,
+            readOnly: locked,
+            readOnlyTooltip: tip,
+          ),
+        ),
+      );
+      Finder fieldOf(String key) => find.descendant(
+        of: find.byKey(Key(key)),
+        matching: find.byType(TextField),
+      );
+
+      // Typing a key: the field is read-only, but selectable.
+      final keyField = tester.widget<TextField>(fieldOf('tom-env-key-DB_HOST'));
+      expect(keyField.readOnly, isTrue);
+      expect(keyField.enabled, isNot(false));
+      await tester.enterText(fieldOf('tom-env-key-DB_HOST'), 'OTHER');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+
+      // Comment out, delete, add: greyed out under the tooltip.
+      expect(
+        tester
+            .widget<Checkbox>(find.byKey(const Key('tom-env-active-DB_HOST')))
+            .onChanged,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(const Key('tom-env-delete-DB_HOST')))
+            .tooltip,
+        tip,
+      );
+      expect(
+        tester
+            .widget<ButtonStyleButton>(find.byKey(const Key('tom-env-add')))
+            .onPressed,
+        isNull,
+      );
+      expect(
+        find.ancestor(
+          of: find.byKey(const Key('tom-env-add')),
+          matching: find.byWidgetPredicate(
+            (w) => w is Tooltip && w.message == tip,
+          ),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('tom-env-active-OLD_PASSWORD')));
+      await tester.tap(find.byKey(const Key('tom-env-delete-DB_HOST')));
+      await tester.tap(find.byKey(const Key('tom-env-add')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('tom-env-add-key')), findsNothing);
+
+      // A hidden value's menu: Edit… greyed out under the tooltip, Copy works.
+      await tester.tap(find.byKey(const Key('tom-env-hidden-DB_PASSWORD')));
+      await tester.pumpAndSettle();
+      final editItem = tester.widget<PopupMenuItem<int>>(
+        find.byKey(const Key('tom-env-edit-DB_PASSWORD')),
+      );
+      expect(editItem.enabled, isFalse);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('tom-env-edit-DB_PASSWORD')),
+          matching: find.byWidgetPredicate(
+            (w) => w is Tooltip && w.message == tip,
+          ),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('tom-env-copy-DB_PASSWORD')));
+      await _settle(tester);
+      expect(host.copied, ['s3cret pass']);
+
+      // The raw view with the values shown: read-only, no undo reaches the host.
+      await tester.tap(find.text('Raw'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('tom-env-show-values')));
+      await tester.pumpAndSettle();
+      expect(_field(tester).readOnly, isTrue);
+      await tester.enterText(find.byKey(const Key('tom-text-source')), 'x');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('tom-text-source')));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      await tester.pump();
+      expect(host.undos, 0);
+      expect(host.session.text, envText);
+      expect(host.session.dirty, isFalse);
+
+      // Editable again.
+      readOnly.value = false;
+      await tester.pumpAndSettle();
+      expect(_field(tester).readOnly, isFalse);
+      await tester.tap(find.text('Table'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(fieldOf('tom-env-key-DB_HOST')).readOnly,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(const Key('tom-env-delete-DB_HOST')))
+            .tooltip,
+        'Delete',
+      );
+      await tester.tap(find.byKey(const Key('tom-env-delete-DB_HOST')));
+      await tester.pump();
+      expect(host.session.text, isNot(contains('DB_HOST')));
+    });
   });
 
   group('FILE-ED-M Markdown rendering', () {
