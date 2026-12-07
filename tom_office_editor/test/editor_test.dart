@@ -482,6 +482,82 @@ void main() {
       await closeEditor(tester, c);
     });
 
+    testWidgets('OE-RO-3: setReadOnly reloads a clean document in the '
+        'requested mode, keeping the part shown', (tester) async {
+      final host = TestHost(
+        filePath: '/docs/sheet.xlsx',
+        helper: FakeOfficeHelperLauncher(
+          channelFor: () => FakeOfficeHelperChannel(
+            opened: const OfficeOpened(
+              docType: OfficeDocType.spreadsheet,
+              parts: 2,
+              partNames: ['Basic', 'Advanced'],
+              currentPart: 0,
+              width: 27411,
+              height: 14535,
+              tileMode: OfficePixelFormat.bgra,
+            ),
+          ),
+        ),
+      );
+      final c = await openEditor(tester, host);
+      c.setPart(1);
+      await settle(tester);
+
+      c.setReadOnly(true);
+      expect(c.readOnlyRequested, isTrue);
+      expect(c.readOnlyReason, TomOfficeReadOnlyReason.host);
+      await settle(tester);
+      expect(host.helper.channels, hasLength(2), reason: 'reloaded');
+      final readOnly = host.helper.last;
+      expect(readOnly.sentOf<OfficeOpen>().single.readOnly, isTrue);
+      expect(c.state, TomOfficeEditorState.open);
+      expect(c.readOnlyReason, TomOfficeReadOnlyReason.host);
+      expect(readOnly.sentOf<OfficeSetPart>().single.part, 1);
+      expect(c.currentPart, 1);
+      c.typeText('x');
+      expect(readOnly.sentOf<OfficeKey>(), isEmpty);
+
+      c.setReadOnly(false);
+      expect(c.isReadOnly, isFalse);
+      await settle(tester);
+      expect(host.helper.channels, hasLength(3), reason: 'reloaded again');
+      final editable = host.helper.last;
+      expect(editable.sentOf<OfficeOpen>().single.readOnly, isFalse);
+      expect(c.readOnlyReason, isNull);
+      expect(c.currentPart, 1);
+      c.typeText('x');
+      expect(editable.sentOf<OfficeKey>(), isNotEmpty);
+      await closeEditor(tester, c);
+    });
+
+    testWidgets('OE-RO-4: setReadOnly keeps a document with unsaved changes '
+        'loaded, dropping its edits until the request ends', (tester) async {
+      final host = TestHost();
+      final c = await openEditor(tester, host);
+      final channel = host.helper.last;
+      channel.callback('STATE_CHANGED', '.uno:ModifiedStatus=true');
+      await tester.pump();
+
+      c.setReadOnly(true);
+      await settle(tester);
+      expect(host.helper.channels, hasLength(1), reason: 'not reloaded');
+      expect(c.isReadOnly, isTrue);
+      c.typeText('x');
+      c.key(VclKey.backspace);
+      expect(channel.sentOf<OfficeKey>(), isEmpty);
+      expect(await c.save(), TomOfficeSaveOutcome.refused);
+      expect(channel.sentOf<OfficeSave>(), isEmpty);
+
+      c.setReadOnly(false);
+      await settle(tester);
+      expect(host.helper.channels, hasLength(1), reason: 'still loaded');
+      expect(c.isDirty, isTrue, reason: 'the changes are still there');
+      c.typeText('x');
+      expect(channel.sentOf<OfficeKey>(), isNotEmpty);
+      await closeEditor(tester, c);
+    });
+
     testWidgets('OE-PW-1: a wrong password asks again; the right one opens '
         'read-only; Save as copy keeps the password (DPOE-3)', (tester) async {
       late FakeOfficeHelperChannel channel;

@@ -176,8 +176,9 @@ const kCsvExportOptions = '44,34,76,1,,0,false';
 /// changes. The view ([TomOfficeEditor]) draws it and forwards input to it.
 class TomOfficeEditorController extends ChangeNotifier {
   /// A controller for [host]'s document. [readOnly] opens it read-only
-  /// (the host's request). [pingInterval] and [hangTimeout] detect a hung
-  /// helper; [decoder] turns tiles into images (tests may pass their own).
+  /// (the host's request; [setReadOnly] changes it). [pingInterval] and
+  /// [hangTimeout] detect a hung helper; [decoder] turns tiles into images
+  /// (tests may pass their own).
   TomOfficeEditorController({
     required this.host,
     bool readOnly = false,
@@ -212,7 +213,15 @@ class TomOfficeEditorController extends ChangeNotifier {
   final TileCache tiles;
 
   final TomOfficeImageDecoder _decoder;
-  final bool _hostReadOnly;
+  bool _hostReadOnly;
+
+  /// Whether the document was loaded read-only (what `open` asked
+  /// LibreOffice for): the host's request when the helper said hello.
+  bool _loadedReadOnly = false;
+
+  /// The part to show again once a reload for [setReadOnly] has opened the
+  /// document.
+  int? _reopenPart;
 
   TomOfficeHelperChannel? _channel;
   final _subscriptions = <StreamSubscription<Object?>>[];
@@ -275,12 +284,48 @@ class TomOfficeEditorController extends ChangeNotifier {
   ({int width, int height}) get documentSize => _size;
   ({int width, int height}) _size = (width: 0, height: 0);
 
-  /// Whether the document is read-only, and why.
-  TomOfficeReadOnlyReason? get readOnlyReason => _readOnlyReason;
+  /// Whether the document is read-only, and why: the host's request first,
+  /// else the document's own reason.
+  TomOfficeReadOnlyReason? get readOnlyReason =>
+      _hostReadOnly ? TomOfficeReadOnlyReason.host : _readOnlyReason;
+
+  /// The document's own reason, found when it opened.
   TomOfficeReadOnlyReason? _readOnlyReason;
 
   /// Whether the document is read-only.
-  bool get isReadOnly => _readOnlyReason != null;
+  bool get isReadOnly => readOnlyReason != null;
+
+  /// Whether the host asks for the document read-only.
+  bool get readOnlyRequested => _hostReadOnly;
+
+  /// The host asks for the document read-only, or no longer does (Forge:
+  /// the user's authorization grades the editor `read`). The edit guards
+  /// follow at once. An open document without unsaved changes is loaded
+  /// again in that mode, so LibreOffice itself refuses edits (its dialogs,
+  /// dragging text) or takes them again; the part shown stays. One with
+  /// unsaved changes stays loaded as it is: [isReadOnly] drops its input and
+  /// refuses saving, and its changes are there again when the request ends.
+  void setReadOnly(bool readOnly) {
+    if (readOnly == _hostReadOnly) return;
+    officeTrail('host read-only: $readOnly');
+    _hostReadOnly = readOnly;
+    notifyListeners();
+    _loadInRequestedMode();
+  }
+
+  /// Loads the open document again when it was loaded in another read-only
+  /// mode than the host asks for and has no unsaved changes.
+  void _loadInRequestedMode() {
+    if (_state != TomOfficeEditorState.open ||
+        _channel == null ||
+        _loadedReadOnly == _hostReadOnly ||
+        _dirty) {
+      return;
+    }
+    officeTrail('reloading ${_hostReadOnly ? 'read-only' : 'for editing'}');
+    _reopenPart = _currentPart;
+    unawaited(_restart());
+  }
 
   /// Who holds the lock file, when another LibreOffice does.
   String? get lockedBy => _lockedBy;
@@ -585,10 +630,11 @@ class TomOfficeEditorController extends ChangeNotifier {
       return;
     }
     _hello = hello;
+    _loadedReadOnly = _hostReadOnly;
     _send(
       OfficeOpen(
         path: host.filePath,
-        readOnly: _hostReadOnly,
+        readOnly: _loadedReadOnly,
         language: language,
         filterOptions: isCsv ? kCsvImportOptions : '',
       ),
@@ -606,14 +652,16 @@ class TomOfficeEditorController extends ChangeNotifier {
     final askedToModify = _passwordRequest?.toModify ?? false;
     _passwordRequest = null;
     final writable = await host.files.isWritable(host.filePath);
+    // The host's request is not the document's own reason: it is
+    // [readOnlyReason]'s first, and may end while the document is open.
     _readOnlyReason = switch (true) {
-      _ when _hostReadOnly => TomOfficeReadOnlyReason.host,
       _ when opened.lockedBy != null => TomOfficeReadOnlyReason.locked,
       _ when askedToModify && opened.readOnly =>
         TomOfficeReadOnlyReason.passwordToModify,
       _ when _openedWithPassword => TomOfficeReadOnlyReason.passwordProtected,
       _ when !writable => TomOfficeReadOnlyReason.notWritable,
-      _ when opened.readOnly => TomOfficeReadOnlyReason.locked,
+      _ when opened.readOnly && !_loadedReadOnly =>
+        TomOfficeReadOnlyReason.locked,
       _ => null,
     };
     // The file changed during the load: read it again.
@@ -632,7 +680,12 @@ class TomOfficeEditorController extends ChangeNotifier {
     _revision = now ?? before;
     _setState(TomOfficeEditorState.open);
     _startPing();
+    final part = _reopenPart;
+    _reopenPart = null;
+    if (part != null) setPart(part);
     notifyListeners();
+    // The request changed while the document was loading.
+    _loadInRequestedMode();
   }
 
   void _onError(int? id, String code, String message) {
@@ -1715,6 +1768,8 @@ class TomOfficeEditorController extends ChangeNotifier {
   void _backToOpen() {
     if (_state == TomOfficeEditorState.saving) {
       _setState(TomOfficeEditorState.open);
+      // A read-only request that came during the save.
+      _loadInRequestedMode();
     } else {
       notifyListeners();
     }

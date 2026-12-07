@@ -1,3 +1,20 @@
+# Changelog
+
+## Unreleased
+
+- `TomOfficeEditorController.setReadOnly` changes the host's read-only
+  request while the document is open (`readOnlyRequested` reads it; the
+  constructor's `readOnly` is its first value). The edit guards follow at
+  once and `readOnlyReason` answers `host` first. A document without unsaved
+  changes is loaded again in the requested mode, so LibreOffice itself
+  refuses edits (its dialogs, dragging text) or takes them again, and the
+  part shown stays; one with unsaved changes stays loaded, its input dropped
+  and saving refused, its changes there again when the request ends. A
+  request that changes while the document loads or saves is applied when it
+  is open.
+- A document loaded read-only at the host's request is no longer reported
+  `locked` once the request ends.
+
 ## 0.8.0
 
 - `TomOfficeProcessLauncher.findHelper` looks in the running application's
