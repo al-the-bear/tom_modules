@@ -11,8 +11,9 @@
 /// ([TomTextFileEditor.onSelectionChanged]), selections it asks for
 /// ([TomTextFileEditor.selectionRequest]), and the history keys routed
 /// through its own key map ([TomTextFileEditor.handleHistoryKeys]), the find
-/// key left to its own find ([TomTextFileEditor.handleFindKey]), and a typing
-/// burst that also ends after a pause ([TomTextFileEditor.typingPause]).
+/// key left to its own find ([TomTextFileEditor.handleFindKey]), a typing
+/// burst that also ends after a pause ([TomTextFileEditor.typingPause]), and
+/// a file the user may only read ([TomTextFileEditor.readOnly]).
 library;
 
 import 'dart:async';
@@ -58,6 +59,7 @@ class TomTextFileEditor extends StatefulWidget {
     this.handleFindKey = true,
     this.showReadOnlyReason = true,
     this.typingPause,
+    this.readOnly = false,
   });
 
   final TomFileEditorHost host;
@@ -93,6 +95,13 @@ class TomTextFileEditor extends StatefulWidget {
   /// Whether the header names why the file is read-only (the default);
   /// false for an application whose frame says it already.
   final bool showReadOnlyReason;
+
+  /// Whether the host lets the user only read the file (his authorization,
+  /// say), whatever the session allows: the source takes no edit while it is
+  /// true; selecting, copying, finding and scrolling keep working. The header
+  /// names no reason for it: the host says why. False (the default): the
+  /// session decides ([ForgeFileSession.readOnlyReason]).
+  final bool readOnly;
 
   @override
   State<TomTextFileEditor> createState() => _TextFileEditorState();
@@ -168,7 +177,7 @@ class _TextFileEditorState extends State<TomTextFileEditor> {
           child: TomTextSource(
             key: _source,
             text: session.text,
-            readOnly: readOnly != null,
+            readOnly: readOnly != null || widget.readOnly,
             onChanged: (text) => _typed(session, text),
             onUndo: () => unawaited(widget.host.undo(context)),
             onRedo: () => unawaited(widget.host.redo(context)),

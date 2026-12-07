@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `TomTextFileEditor.readOnly`: the host lets the user only read the file
+  (his authorization, say); the source takes no edit while it is true, and
+  the header names no reason for it.
 - `TomTextFileEditor` takes `typingPause` (a typing burst also ends after
   that pause without typing; default none) and `handleFindKey`;
   `TomTextSource.handleFindKey: false` lets the find key pass to a host with
