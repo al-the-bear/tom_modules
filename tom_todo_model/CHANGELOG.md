@@ -1,3 +1,33 @@
+# Changelog
+
+## Unreleased
+
+The release model: products, releases, processes on todos, reference
+entries, the issue item and the status `failed`. Released by its own step;
+the version is chosen then. Every consumer moves to it before a writer writes
+a new key, since readers refuse unknown keys.
+
+- New keys (all optional, in `TomItemWorkflow`): `work_analysis`, `product`,
+  `release`, `release_phase`, `change_item`, `phases`, `group_kind`,
+  `work_type`, `remind_target`, `remind_prompt`, `spec`,
+  `origin_correlation_id`, `internal_correlation_id`, `guidelines_text`
+  (directly after `guidelines`), `revisioning_mode`, `review`, `on_event`,
+  `processes`; `on_done.finished_prompt` after `instructions`. Value types
+  `TomTodoProcess`, `TomTodoProcessMove`, `TomTodoEvent`, `TomTodoSpec`,
+  `TomTodoGroupKind`, `TomTodoRevisioningMode`, `TomTodoReview`; patterns
+  `tomProductIdPattern`, `tomReleasePattern`, `tomChangeItemPattern`.
+- Reference entries: `TomItem.ref` (`id` and `ref: <quest>/<id>` only).
+- The issue item: `TomItemType.issue`, `TomTodoItemTypes.issue`, the
+  extension `issue:` (`TomItemIssue`), `tomIssueIdPattern`, and the file
+  family `TomTodoFileFamily.issues` with `TomTodoFileName.product`.
+- `TomTodoStatus.failed`, with `isOpen`, `needsAttention`, `isTerminal`.
+- `check()` refuses what one item can break of the release rules;
+  `TomTodoResolver` resolves pointers, members and release membership and
+  checks the rules across todos.
+- The flat field set has 86 fields. Switches over `TomTodoStatus`,
+  `TomItemType` or `TomTodoFileFamily` need the new values. Webwork's item
+  format specification (D1 §3.5.6) follows through its own update.
+
 ## 6.1.0
 
 The profile a todo is done with and the chat variables it sets.

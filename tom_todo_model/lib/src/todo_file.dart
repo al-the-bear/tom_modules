@@ -227,8 +227,9 @@ class TomTodoFile {
       }
       // The schema makes `title` optional and `description` required; the
       // model has a headline. An absent title reads as empty and is written
-      // only when somebody gives it one.
-      known.putIfAbsent('title', () => '');
+      // only when somebody gives it one. A reference entry has no title of
+      // its own.
+      if (!known.containsKey('ref')) known.putIfAbsent('title', () => '');
       try {
         item = TomItem.fromMap(known);
       } on Object catch (e) {

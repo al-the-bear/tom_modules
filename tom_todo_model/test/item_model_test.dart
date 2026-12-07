@@ -101,6 +101,8 @@ void main() {
         'children',
         'people',
         'mail',
+        'ref',
+        'issue',
         ...TomItemWorkflow.fields,
       };
       expect(flattened, TomItem.fields);
@@ -188,7 +190,7 @@ void main() {
   });
 
   group('ITEM-T item types', () {
-    test('ITEM-T1: todo and reminder are stored; the computed ones are '
+    test('ITEM-T1: todo, reminder and issue are stored; the computed ones are '
         'answered from memberships, home and the mail extension', () {
       final item = everyNewField();
       expect(item.types(), {
@@ -202,8 +204,14 @@ void main() {
       };
       expect(
         item.types(TomItemTypeContext(kindOf: (ref) => kinds[ref])),
-        TomItemType.values.toSet(),
+        TomItemType.values.toSet().difference({TomItemType.issue}),
+        reason: 'every type but issue, which it does not store',
       );
+      expect(TomItemType.values.where((t) => t.stored).map((t) => t.wire), [
+        'todo',
+        'reminder',
+        'issue',
+      ]);
       final idea = TomItem(id: 'n', itemTypes: const []);
       expect(idea.types(), isEmpty);
       expect(

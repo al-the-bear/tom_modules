@@ -99,9 +99,9 @@ TomTodo everyField() => TomTodo(
 
 void main() {
   group('WONETESTA5-A the codec', () {
-    test('WONETESTA5-01: the closed field set is the schema\'s 66 fields; '
+    test('WONETESTA5-01: the closed field set is the schema\'s 86 fields; '
         'the 3.x fields are emitted in the 3.x order [1011]', () {
-      expect(TomItem.fields, hasLength(66));
+      expect(TomItem.fields, hasLength(86));
       final threeX = everyField().toMap().keys.toList();
       expect(
         TomItem.fields.where(threeX.contains).toList(),
@@ -723,13 +723,21 @@ void main() {
       expect(read.workflow!.chatVariables!.values['reviewer'], 'alice');
       expect(read.workflow!.chatVariables!.restore, isFalse);
       final flat = TomItem.fields.toList();
+      // guidelines_text (the release model) directly after guidelines; the release
+      // model's revisioning_mode and review between chat_variables and
+      // derived_from.
       expect(
-        flat.sublist(
-          flat.indexOf('guidelines'),
-          flat.indexOf('guidelines') + 4,
-        ),
-        ['guidelines', 'profile', 'chat_variables', 'derived_from'],
+        flat,
+        containsAllInOrder([
+          'guidelines',
+          'guidelines_text',
+          'profile',
+          'chat_variables',
+          'derived_from',
+        ]),
       );
+      expect(flat[flat.indexOf('guidelines') + 2], 'profile');
+      expect(flat[flat.indexOf('profile') + 1], 'chat_variables');
       expect(
         TomItemWorkflow.fields,
         containsAllInOrder([
@@ -870,16 +878,13 @@ void main() {
       ]);
       final flat = TomItem.fields.toList();
       expect(
-        flat.sublist(flat.indexOf('bundle_id'), flat.indexOf('bundle_id') + 6),
-        // profile and chat_variables (6.1.0) follow guidelines.
-        [
-          'bundle_id',
-          'role',
-          'guidelines',
-          'profile',
-          'chat_variables',
-          'derived_from',
-        ],
+        flat.sublist(flat.indexOf('bundle_id'), flat.indexOf('bundle_id') + 4),
+        // guidelines_text (the release model) follows guidelines directly.
+        ['bundle_id', 'role', 'guidelines', 'guidelines_text'],
+      );
+      expect(
+        flat,
+        containsAllInOrder(['guidelines', 'profile', 'derived_from']),
       );
       expect(
         TomItemWorkflow.fields,

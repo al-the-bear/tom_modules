@@ -11,6 +11,10 @@ enum TomTodoFileFamily {
   /// `session-todo<sibling>.<host>.<quest>.todo.yaml`.
   session,
 
+  /// `issues<sibling>.<quest>.todo.yaml` and
+  /// `issues<sibling>.<product>.<quest>.todo.yaml`: a quest's issue items.
+  issues,
+
   /// Any other `*.todo.yaml` — a document-processing todo file, say.
   other,
 }
@@ -29,11 +33,15 @@ class TomTodoFileName {
   /// The `<host>` segment of a session todo file, or null.
   final String? host;
 
+  /// The `<product>` segment of a product's issues file, or null.
+  final String? product;
+
   const TomTodoFileName({
     required this.family,
     required this.sibling,
     this.quest,
     this.host,
+    this.product,
   });
 
   /// Parses [name], or answers null when it is not `*.todo.yaml`.
@@ -69,6 +77,14 @@ class TomTodoFileName {
         sibling: sibling,
         host: segments[1],
         quest: segments[2],
+      );
+    }
+    if (first == 'issues' && (segments.length == 2 || segments.length == 3)) {
+      return TomTodoFileName(
+        family: TomTodoFileFamily.issues,
+        sibling: sibling,
+        product: segments.length == 3 ? segments[1] : null,
+        quest: segments.last,
       );
     }
     return TomTodoFileName(family: TomTodoFileFamily.other, sibling: sibling);

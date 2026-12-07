@@ -10,7 +10,7 @@ import 'item.dart';
 import 'todo_repeat.dart';
 
 /// An item's status. Wire names match the workspace `todo.schema.json` enum
-/// exactly, in both directions: the nine values here are the nine the schema
+/// exactly, in both directions: the ten values here are the ten the schema
 /// lists, which `_bin/check_todo_model.py` in the workspace holds.
 ///
 /// Every item has a status. [none] is an item that is currently not treated
@@ -31,11 +31,18 @@ import 'todo_repeat.dart';
 /// [decisionNeeded] is the workspace's: a todo with an open question the user
 /// has to answer before work can start. It is an **open** status (not in the
 /// done group) and, like [blocked], one the checkbox cannot express.
+///
+/// [failed] is a todo whose work did not succeed, typically set by a process
+/// end (a negotiation's *refused*): it is **open** and **needs attention**,
+/// not terminal. A todo blocked by a failed todo stays blocked, a walk stops
+/// at it as at [decisionNeeded], and replanning sets it back to [notStarted]
+/// or to [cancelled].
 enum TomTodoStatus {
   notStarted('not-started'),
   inProgress('in-progress'),
   blocked('blocked'),
   decisionNeeded('decision-needed'),
+  failed('failed'),
   waitingForRepeat('waiting-for-repeat'),
   group('group'),
   none('none'),
@@ -50,6 +57,27 @@ enum TomTodoStatus {
     (s) => s.wire == value,
     orElse: () => throw FormatException('Unknown todo status: "$value"'),
   );
+
+  /// Open work: not started, in progress, blocked, waiting for a decision,
+  /// failed, or waiting for its next repetition. Not [group], [none] or a
+  /// terminal status.
+  bool get isOpen => switch (this) {
+    notStarted ||
+    inProgress ||
+    blocked ||
+    decisionNeeded ||
+    failed ||
+    waitingForRepeat => true,
+    group || none || completed || cancelled => false,
+  };
+
+  /// Needs someone to look at it before it can go on: [decisionNeeded] and
+  /// [failed]. A queue walk stops at both.
+  bool get needsAttention => this == decisionNeeded || this == failed;
+
+  /// The work is over: [completed] or [cancelled] (the done group). [failed]
+  /// is not terminal: it is replanned.
+  bool get isTerminal => this == completed || this == cancelled;
 }
 
 /// Todo priority, ordered low → critical.
@@ -321,6 +349,7 @@ class TomTodoOnDone {
     List<String> todos = const [],
     List<TomTodoOnDoneAction> action = const [],
     this.instructions,
+    this.finishedPrompt,
     this.notifyPrompt,
     this.reportTo,
   }) : todos = List.of(todos),
@@ -343,6 +372,10 @@ class TomTodoOnDone {
   /// Sent as a prompt to [quest] / [run] when the todo is completed.
   String? instructions;
 
+  /// Always queued in the same quest and run, directly after the todo; for a
+  /// group it is the group-finished prompt.
+  String? finishedPrompt;
+
   /// The done notification: sent to the run that queued the todo, with
   /// `notify` to the quest and run in `filed_by`.
   String? notifyPrompt;
@@ -356,6 +389,7 @@ class TomTodoOnDone {
     todos: todos,
     action: action,
     instructions: instructions,
+    finishedPrompt: finishedPrompt,
     notifyPrompt: notifyPrompt,
     reportTo: reportTo,
   );
@@ -366,6 +400,7 @@ class TomTodoOnDone {
     'todos',
     'action',
     'instructions',
+    'finished_prompt',
     'notify_prompt',
     'report_to',
   };
@@ -376,6 +411,7 @@ class TomTodoOnDone {
     if (todos.isNotEmpty) 'todos': List.of(todos),
     if (action.isNotEmpty) 'action': [for (final a in action) a.wire],
     if (instructions != null) 'instructions': instructions,
+    if (finishedPrompt != null) 'finished_prompt': finishedPrompt,
     if (notifyPrompt != null) 'notify_prompt': notifyPrompt,
     if (reportTo != null) 'report_to': reportTo,
   };
@@ -402,6 +438,7 @@ class TomTodoOnDone {
             TomTodoOnDoneAction.fromWire('$a'),
       ],
       instructions: map['instructions']?.toString(),
+      finishedPrompt: map['finished_prompt']?.toString(),
       notifyPrompt: map['notify_prompt']?.toString(),
       reportTo: map['report_to']?.toString(),
     );

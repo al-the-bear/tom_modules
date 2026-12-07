@@ -7,7 +7,8 @@ document section.
 
 - **`TomItem`** — one item. Its **base fields** are the same for every item:
   `id`, the stored `itemTypes`, `headline`, `summary`, `description`
-  (Markdown: CommonMark with the GitHub extensions), `categories`, `tags`,
+  (Markdown: CommonMark with the GitHub extensions), `ref` (a reference
+  entry: see below), `categories`, `tags`,
   the todo fields (`status`, `priority`, `flag`, `start`, `due`, `estimate`,
   `reminders`, `repeat`, `nextRepeat`, `repeatCount`, `remind`,
   `nextRemind`, `remindCount`, `completedDate`, `completedBy`), the
@@ -15,23 +16,27 @@ document section.
   `blockedUntil`, `comprisedOf`), `assignees`, `memberships`,
   `links` (`external`, the todo schema's `references`, and `related`),
   `source`, `notes`, `created`, `updated`, `author`, `editedBy`, and the body
-  (`bodyType`, a MIME type; `body`; `presentation`; `template`). The four
+  (`bodyType`, a MIME type; `body`; `presentation`; `template`). The five
   **extensions** are optional facets, present only when used:
   `container` (`children`: reference slots and inline items), `people`
-  (`from`, `to`, `cc`, `bcc`), `mail` (an item with it is an email) and
+  (`from`, `to`, `cc`, `bcc`), `mail` (an item with it is an email),
+  `issue` (`TomItemIssue`, the issue item's fields) and
   `workflow` (the quest tooling's fields: `decisions`, `userAction`, `scope`,
-  the roles, `role`, `guidelines`, `profile`, `chatVariables`
-  (`TomTodoChatVariables`: values and `restore`), `filedBy`, `onDone`,
+  the roles, `role`, `guidelines`, `guidelinesText`, `profile`,
+  `chatVariables` (`TomTodoChatVariables`: values and `restore`), the release
+  model's keys (see below), `filedBy`, `onDone`, `onEvent`, `processes`,
   `lastAnswer`, `resources`, `claimHold`,
   `claimFree`, `dueReminded`, `archived`, `deleted`). `TomItem.recordFields`,
   `baseFields`, `planningFields`, `dependencyFields` and each extension's
   `fields` are the field list per group.
   - **Status.** Every item has one: a todo status (`not-started`,
-    `in-progress`, `blocked`, `decision-needed`, `waiting-for-repeat`,
-    `completed`, `cancelled`), `group` (a todo group, not work itself), or
-    `none` — an item currently not treated as a todo, which stays out of the
-    todo and reminder handling until it gets a todo status.
-  - **Item types.** `todo` and `reminder` are stored (`itemTypes`);
+    `in-progress`, `blocked`, `decision-needed`, `failed`,
+    `waiting-for-repeat`, `completed`, `cancelled`), `group` (a todo group,
+    not work itself), or `none` — an item currently not treated as a todo,
+    which stays out of the todo and reminder handling until it gets a todo
+    status. `TomTodoStatus.isOpen`, `needsAttention` and `isTerminal` group
+    them.
+  - **Item types.** `todo`, `reminder` and `issue` are stored (`itemTypes`);
     `journal-entry`, `mindmap-node` and `email` are computed by
     `types([TomItemTypeContext])` from the item's memberships, its home and
     its mail extension, and cannot be set (`addType` refuses them).
@@ -77,7 +82,9 @@ document section.
     names what the target cannot hold, `run` refuses until exactly those are
     confirmed, and refuses an item with a body for a store without one.
 - **File names, ids, relocation, decisions** — `TomTodoFileName` (a todo
-  file's `-archived` and `-deleted` siblings), the date-coded ids
+  file's family — a quest's `todos`, a session's `session-todo`, a quest's
+  or a product's `issues` — and its `-archived` and `-deleted` siblings),
+  the date-coded ids
   (`<base>_<date code>-<what>`), the id rule (`tomTodoIdPattern`,
   `tomIsTodoId`) and an id's group and number (`tomTodoGroupOf`: a leading
   number names the group and sorts it, `001_cleanup1` is todo 1 of
@@ -92,6 +99,98 @@ document section.
 The package reaches no `dart:io` and no Flutter: it works on the text of a
 file, and reading and writing the file is the application's. A browser build
 can use it.
+
+## The release model
+
+The keys products, releases and processes need, all optional. In the flat
+form they stand after the keys they belong with (`TomItem.fields` has the
+order); in the model they are `TomItemWorkflow` fields.
+
+| Key | Model | On | Holds |
+| --- | --- | --- | --- |
+| `work_analysis` | `workAnalysis` | any todo | **how** the todo is done (Markdown); the description says what, the notes how it went |
+| `product` | `product` | any todo | a product id of the todo's quest (`tomProductIdPattern`); no default |
+| `release` | `release` | a release todo | `<product>@<version>` (`tomReleasePattern`) |
+| `release_phase` | `releasePhase` | a release phase todo | the phase id it serves |
+| `change_item` | `changeItem` | a todo planned into a release | `<product>@<version>#CI-<n>` (`tomChangeItemPattern`) |
+| `phases` | `phases` | a group | a list of non-empty lists of member ids |
+| `group_kind` | `groupKind` (`TomTodoGroupKind`) | a group | `release`, `release_phase` or `candidates`; none for an ordinary group |
+| `work_type` | `workType` | a group | the process that runs it when queued, or `none` |
+| `remind_target`, `remind_prompt` | `remindTarget`, `remindPrompt` | a todo with a reminder | the reminder also delivered as a prompt to that quest and run |
+| `spec` | `spec` (`TomTodoSpec`) | any todo | the link into the specifications: `provider`, `form` (`change`, `candidate`, `negotiation`, `fork`, `product`), `interface`, `neededBy` (`changeItems`, `features`, `stages`, `byContract`, `byImplementation`), `changeItems`, `generated` (`todo`, `flow`, `flowStatus`, `status`); other keys kept as written |
+| `origin_correlation_id`, `internal_correlation_id` | `originCorrelationId`, `internalCorrelationId` | a todo from an issue | the issue links |
+| `guidelines_text` | `guidelinesText` | any todo | a Markdown guideline sent after the aspect guidelines; directly after `guidelines` |
+| `revisioning_mode` | `revisioningMode` (`TomTodoRevisioningMode`) | a group or todo | `main`, `releasebranch-strict` or `releasebranch-free` |
+| `review` | `review` (`TomTodoReview`) | a group or todo | `review`, `no_review` or `default` |
+| `on_event` | `onEvent` (`TomTodoEvent`) | any todo | `[{when, flow?, from?, to?, action, quest?, run?, instructions?}]`: `when` is `status`, `flow` or `member_added`; `action` takes `unblock`, `notify` and `dependency_update`. `on_done` stays the completion event |
+| `processes` | `processes` (`TomTodoProcess`) | any todo | `[{process, owner?, run?, position?, variables?, status?, history?}]`: the processes started on the todo, the only place their state is kept; `history` is `[{status or position, at, by}]`, newest last, capped by `addMove` at the flow facet's `historyLimit` (`defaultHistoryLimit` 10) |
+| `on_done.finished_prompt` | `TomTodoOnDone.finishedPrompt` | todos and groups | always queued in the same quest and run directly after the todo; after `instructions` |
+
+`scope.projects` lists the packages a todo works on by their full project
+name (buildkit's `name`); `resources` what it claims **in addition** to them.
+A group's membership of a release is derived (`TomTodoResolver.releasesOf`),
+never stored. The flow facet's `reopen` and `historyLimit` belong to the
+process definitions, not to this model.
+
+**The status `failed`.** A todo whose work did not succeed, typically set by
+a process's end. It is open and needs attention (a walk stops at it as at
+`decision-needed`), is not terminal, and is replanned to `not-started` or
+`cancelled`.
+
+**Reference entries.** An entry with exactly `id` and `ref: <quest>/<id>`
+stands for the todo of that id in another quest (the record):
+
+```yaml
+- id: 01b_rel4_alek-tenant-export-api
+  ref: tom_uam/01b_rel4_alek-tenant-export-api
+```
+
+Its id equals the record's; it has no other field (`check()` refuses one,
+naming the record). `TomItem.isPointer` tells it; `toMap` writes the two keys.
+
+**The issue item.** An item of the stored type `issue`, kept in a quest's
+`issues<sibling>.<quest>.todo.yaml` or a product's
+`issues<sibling>.<product>.<quest>.todo.yaml`, with the extension `issue:`
+(`TomItemIssue`): `severity` (`critical`, `high`, `normal`, `low`; `normal`
+when absent), `reporter` (`login` or `name`), `report` (`repo`, `number`,
+`url`), `labels`, `context`, `expected`, `root_cause`, `resolution`,
+`duplicate_of`, `candidate` (`<quest>/<id>`), `change_items`, `tests`
+(`[{project, module, ids, scanned, spec_sections}]`), `mirror` (`status`,
+`at`) and `migrated_from` (`repo`, `number`, `ids`). Only an issue may carry
+an issue id, `<KEY>-<date code><two letters>[<letter>]`
+(`tomIssueIdPattern`).
+
+**What `check()` refuses on one item:**
+- a `group_kind` on a todo that is no group; a release todo without
+  `release` or `product`; a release phase todo without `release_phase`; a
+  candidates group without `product`;
+- `phases` on a todo that is no group, or not listing every member of
+  `comprised_of` exactly once;
+- a reference entry with another field, or whose id is not the record's;
+- two `processes` entries with the same process and owner;
+- a `release`, `change_item` or `product` outside its pattern;
+- an issue id on an item that is no issue, and the issue item's own rules
+  (severity, reporter, report number, `<owner>/<repo>`, candidate, change
+  items, a test's project id, timestamps).
+
+**The resolver.** `TomTodoResolver` reads the todo files directly through a
+`TomTodoSource` (`TomTodoMemorySource` holds texts in memory), live files
+first, then the `-archived` and `-deleted` siblings:
+- `resolve(quest, id)`: a reference entry to its record, a rename stub (a
+  cancelled `<old>: renamed to <new>` entry in a `-deleted` file) to the new
+  id. Findings: `refMissing`, `refDeleted`, `refStale`, `refToRef`;
+- `members(quest, id)`: a group's members from the record's `comprised_of`,
+  recursively, any member a pointer or a group; a chain leading back is
+  `refCycle`, naming it;
+- `releasesOf(quest, id)`: the release todos a todo belongs to — a member of
+  a release todo, or of one of its release phase todos;
+- `check()`: the rules across todos — the pointers above, `refCycle`, a
+  release todo in a group (`releaseInGroup`), two release todos of one
+  release (`releaseDuplicate`), a release phase todo not in exactly one
+  release todo or also in another group (`releasePhaseMembership`), a group
+  in two releases (`groupInTwoReleases`), a dependency on a member of the
+  same or a later phase (`phaseDependency`), and entries the model refuses
+  (`invalidEntry`).
 
 ## Example
 

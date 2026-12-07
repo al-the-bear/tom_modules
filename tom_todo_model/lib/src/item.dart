@@ -15,7 +15,9 @@
 /// [TomItem.headline] and `references` for the external links.
 library;
 
+import 'item_issue.dart';
 import 'todo.dart';
+import 'todo_release.dart';
 import 'todo_repeat.dart';
 
 /// What an item is in the areas (D1 §3.1 field 2).
@@ -31,6 +33,10 @@ enum TomItemType {
   /// Stored: listed in Reminders.
   reminder('reminder', stored: true),
 
+  /// Stored: an issue, kept in a quest's `issues*.todo.yaml` file with the
+  /// [TomItem.issue] extension; only an issue may carry an issue id.
+  issue('issue', stored: true),
+
   /// Computed: the item is a member of a journal.
   journalEntry('journal-entry', stored: false),
 
@@ -45,7 +51,8 @@ enum TomItemType {
   /// The name in the files and the specifications.
   final String wire;
 
-  /// True for `todo` and `reminder`, the types written into the files.
+  /// True for `todo`, `reminder` and `issue`, the types written into the
+  /// files.
   final bool stored;
 
   /// True for the types answered from memberships and extensions.
@@ -495,18 +502,36 @@ class TomItemWorkflow {
     List<TomTodoDecision> decisions = const [],
     this.userAction = false,
     this.scope,
+    this.workAnalysis,
     this.executionRole,
     this.qaRole,
     this.orchestrationRole,
     this.bundleId,
     this.role,
     Map<String, List<String>> guidelines = const {},
+    this.guidelinesText,
     this.profile,
     TomTodoChatVariables? chatVariables,
+    this.revisioningMode,
+    this.review,
+    this.product,
+    this.groupKind,
+    this.release,
+    this.releasePhase,
+    this.changeItem,
+    this.workType,
+    List<List<String>> phases = const [],
+    TomTodoSpec? spec,
+    this.originCorrelationId,
+    this.internalCorrelationId,
+    this.remindTarget,
+    this.remindPrompt,
     this.derivedFrom,
     this.feedbackSource,
     this.filedBy,
     this.onDone,
+    List<TomTodoEvent> onEvent = const [],
+    List<TomTodoProcess> processes = const [],
     this.lastAnswer,
     List<String>? resources,
     this.claimHold = false,
@@ -520,6 +545,10 @@ class TomItemWorkflow {
            key: List.of(value),
        },
        chatVariables = chatVariables?.copy(),
+       phases = [for (final p in phases) List.of(p)],
+       spec = spec?.copy(),
+       onEvent = [for (final e in onEvent) e.copy()],
+       processes = [for (final p in processes) p.copy()],
        resources = resources == null ? null : List.of(resources),
        _archived = tomCanonicalDate(archived),
        _deleted = tomCanonicalDate(deleted) {
@@ -535,6 +564,10 @@ class TomItemWorkflow {
 
   /// Where the todo applies.
   TomTodoScope? scope;
+
+  /// **How** the todo is done (Markdown); the description says what, the
+  /// notes how it went.
+  String? workAnalysis;
 
   /// The role that carries the todo out, the one that checks it, and the one
   /// that orchestrates its bundle.
@@ -563,6 +596,10 @@ class TomItemWorkflow {
   /// entry is written back as a string.
   Map<String, List<String>> guidelines;
 
+  /// A free-text Markdown guideline, sent after the aspect guidelines and
+  /// summed along group → todo.
+  String? guidelinesText;
+
   /// The value of a [guidelines] entry that sends nothing for its aspect.
   static const String removeGuideline = 'remove';
 
@@ -581,6 +618,50 @@ class TomItemWorkflow {
   /// iteration ends.
   TomTodoChatVariables? chatVariables;
 
+  /// How the unit queued at this level is revisioned; overrides the quest's
+  /// setting, not applied on a member running inside a queued unit.
+  TomTodoRevisioningMode? revisioningMode;
+
+  /// Whether the work is reviewed: the most specific value that is not
+  /// `default` wins.
+  TomTodoReview? review;
+
+  /// The product the todo belongs to: a product id of its quest's record.
+  /// Required on a release todo and a candidates group.
+  String? product;
+
+  /// What a group is in a release; null for an ordinary group.
+  TomTodoGroupKind? groupKind;
+
+  /// The release a release todo serves, `<product>@<version>`.
+  String? release;
+
+  /// The phase id a release phase todo serves.
+  String? releasePhase;
+
+  /// The change item this todo is, `<product>@<version>#CI-<n>`.
+  String? changeItem;
+
+  /// The process that runs the group when it is queued (a process id), or
+  /// `none`. The nearest group up the chain that sets it wins.
+  String? workType;
+
+  /// A group's phases: each a non-empty list of member ids, every member in
+  /// exactly one; a dependency points only to members of earlier phases. A
+  /// group without phases is one phase.
+  List<List<String>> phases;
+
+  /// The todo's link into the specifications.
+  TomTodoSpec? spec;
+
+  /// The issue links of a todo raised from an issue.
+  String? originCorrelationId;
+  String? internalCorrelationId;
+
+  /// A reminder is also delivered as [remindPrompt] to this quest and run.
+  String? remindTarget;
+  String? remindPrompt;
+
   /// The todo this one was derived from, and the feedback that raised it.
   String? derivedFrom;
   String? feedbackSource;
@@ -591,11 +672,18 @@ class TomItemWorkflow {
   /// What happens when the todo is completed.
   TomTodoOnDone? onDone;
 
+  /// The events the todo reacts to besides its completion.
+  List<TomTodoEvent> onEvent;
+
+  /// The processes started on the todo, unique by process and owner.
+  List<TomTodoProcess> processes;
+
   /// The final answer of the queue run that executed the todo. Markdown.
   String? lastAnswer;
 
-  /// The resources the todo claims. Null: not given; an empty list: it
-  /// claims nothing (kept as `resources: []`).
+  /// The resources the todo claims **in addition to its packages**
+  /// (`scope.projects`). Null: not given; an empty list: it claims nothing
+  /// (kept as `resources: []`).
   List<String>? resources;
 
   /// The queue holds the todo's claims for its group / completing it frees
@@ -623,18 +711,36 @@ class TomItemWorkflow {
     'decisions',
     'user_action',
     'scope',
+    'work_analysis',
     'execution_role',
     'qa_role',
     'orchestration_role',
     'bundle_id',
     'role',
     'guidelines',
+    'guidelines_text',
     'profile',
     'chat_variables',
+    'revisioning_mode',
+    'review',
+    'product',
+    'group_kind',
+    'release',
+    'release_phase',
+    'change_item',
+    'work_type',
+    'phases',
+    'spec',
+    'origin_correlation_id',
+    'internal_correlation_id',
+    'remind_target',
+    'remind_prompt',
     'derived_from',
     'feedback_source',
     'filed_by',
     'on_done',
+    'on_event',
+    'processes',
     'last_answer',
     'resources',
     'claim_hold',
@@ -673,6 +779,45 @@ class TomItemWorkflow {
     }
     chatVariables?.check();
     filedBy?.check();
+    if (product != null && !tomProductIdRe.hasMatch(product!)) {
+      throw FormatException('Todo "product" must be a product id: "$product"');
+    }
+    if (release != null && !tomReleaseRe.hasMatch(release!)) {
+      throw FormatException(
+        'Todo "release" must read <product>@<version>: "$release"',
+      );
+    }
+    if (changeItem != null && !tomChangeItemRe.hasMatch(changeItem!)) {
+      throw FormatException(
+        'Todo "change_item" must read <product>@<version>#CI-<n>: "$changeItem"',
+      );
+    }
+    if (releasePhase != null && !tomFolderNameRe.hasMatch(releasePhase!)) {
+      throw FormatException(
+        'Todo "release_phase" must be a phase id: "$releasePhase"',
+      );
+    }
+    if (workType != null && !tomFolderNameRe.hasMatch(workType!)) {
+      throw FormatException(
+        'Todo "work_type" must be a process id or "none": "$workType"',
+      );
+    }
+    if (phases.any((p) => p.isEmpty)) {
+      throw const FormatException('Todo "phases" may not hold an empty phase');
+    }
+    final seen = <String>{};
+    for (final p in processes) {
+      p.check();
+      if (!seen.add('${p.process}@${p.owner ?? ''}')) {
+        throw FormatException(
+          'Todo "processes" holds "${p.process}"${p.owner == null ? '' : ' of ${p.owner}'} twice: one entry per process and owner',
+        );
+      }
+    }
+    for (final e in onEvent) {
+      e.check();
+    }
+    spec?.check();
   }
 
   static final RegExp _roleRe = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]*$');
@@ -704,18 +849,36 @@ class TomItemWorkflow {
     decisions: decisions,
     userAction: userAction,
     scope: scope?.copy(),
+    workAnalysis: workAnalysis,
     executionRole: executionRole,
     qaRole: qaRole,
     orchestrationRole: orchestrationRole,
     bundleId: bundleId,
     role: role,
     guidelines: guidelines,
+    guidelinesText: guidelinesText,
     profile: profile,
     chatVariables: chatVariables,
+    revisioningMode: revisioningMode,
+    review: review,
+    product: product,
+    groupKind: groupKind,
+    release: release,
+    releasePhase: releasePhase,
+    changeItem: changeItem,
+    workType: workType,
+    phases: phases,
+    spec: spec,
+    originCorrelationId: originCorrelationId,
+    internalCorrelationId: internalCorrelationId,
+    remindTarget: remindTarget,
+    remindPrompt: remindPrompt,
     derivedFrom: derivedFrom,
     feedbackSource: feedbackSource,
     filedBy: filedBy?.copy(),
     onDone: onDone?.copy(),
+    onEvent: onEvent,
+    processes: processes,
     lastAnswer: lastAnswer,
     resources: resources,
     claimHold: claimHold,
@@ -731,6 +894,7 @@ class TomItemWorkflow {
       'decisions': [for (final d in decisions) d.toMap()],
     if (userAction) 'user_action': true,
     if (scope != null && !scope!.isEmpty) 'scope': scope!.toMap(),
+    'work_analysis': ?workAnalysis,
     'execution_role': ?executionRole,
     'qa_role': ?qaRole,
     'orchestration_role': ?orchestrationRole,
@@ -741,13 +905,31 @@ class TomItemWorkflow {
         for (final MapEntry(:key, :value) in guidelines.entries)
           key: value.length == 1 ? value.first : List.of(value),
       },
+    'guidelines_text': ?guidelinesText,
     'profile': ?profile,
     if (chatVariables != null && !chatVariables!.isEmpty)
       'chat_variables': chatVariables!.toMap(),
+    if (revisioningMode != null) 'revisioning_mode': revisioningMode!.wire,
+    if (review != null) 'review': review!.wire,
+    'product': ?product,
+    if (groupKind != null) 'group_kind': groupKind!.wire,
+    'release': ?release,
+    'release_phase': ?releasePhase,
+    'change_item': ?changeItem,
+    'work_type': ?workType,
+    if (phases.isNotEmpty) 'phases': [for (final p in phases) List.of(p)],
+    if (spec != null) 'spec': spec!.toMap(),
+    'origin_correlation_id': ?originCorrelationId,
+    'internal_correlation_id': ?internalCorrelationId,
+    'remind_target': ?remindTarget,
+    'remind_prompt': ?remindPrompt,
     'derived_from': ?derivedFrom,
     'feedback_source': ?feedbackSource,
     if (filedBy != null) 'filed_by': filedBy!.toMap(),
     if (onDone != null) 'on_done': onDone!.toMap(),
+    if (onEvent.isNotEmpty) 'on_event': [for (final e in onEvent) e.toMap()],
+    if (processes.isNotEmpty)
+      'processes': [for (final p in processes) p.toMap()],
     'last_answer': ?lastAnswer,
     if (resources != null) 'resources': List.of(resources!),
     if (claimHold) 'claim_hold': true,
@@ -770,20 +952,56 @@ class TomItemWorkflow {
       ],
       userAction: _flag(map['user_action'], 'user_action'),
       scope: scope == null ? null : TomTodoScope.fromMap(scope as Map),
+      workAnalysis: map['work_analysis']?.toString(),
       executionRole: map['execution_role'] as String?,
       qaRole: map['qa_role'] as String?,
       orchestrationRole: map['orchestration_role'] as String?,
       bundleId: map['bundle_id'] as String?,
       role: map['role'] as String?,
       guidelines: _guidelineMap(map['guidelines']),
+      guidelinesText: map['guidelines_text']?.toString(),
       profile: map['profile']?.toString(),
       chatVariables: map['chat_variables'] == null
           ? null
           : TomTodoChatVariables.fromMap(map['chat_variables']),
+      revisioningMode: map['revisioning_mode'] == null
+          ? null
+          : TomTodoRevisioningMode.fromWire('${map['revisioning_mode']}'),
+      review: map['review'] == null
+          ? null
+          : TomTodoReview.fromWire('${map['review']}'),
+      product: map['product']?.toString(),
+      groupKind: map['group_kind'] == null
+          ? null
+          : TomTodoGroupKind.fromWire('${map['group_kind']}'),
+      release: map['release']?.toString(),
+      releasePhase: map['release_phase']?.toString(),
+      changeItem: map['change_item']?.toString(),
+      workType: map['work_type']?.toString(),
+      phases: tomReadPhases(map['phases']),
+      spec: map['spec'] == null
+          ? null
+          : (map['spec'] is Map
+                ? TomTodoSpec.fromMap(map['spec'] as Map)
+                : throw FormatException(
+                    'Todo "spec" must be a mapping: ${map['spec']}',
+                  )),
+      originCorrelationId: map['origin_correlation_id']?.toString(),
+      internalCorrelationId: map['internal_correlation_id']?.toString(),
+      remindTarget: map['remind_target']?.toString(),
+      remindPrompt: map['remind_prompt']?.toString(),
       derivedFrom: map['derived_from'] as String?,
       feedbackSource: map['feedback_source'] as String?,
       filedBy: filedBy == null ? null : TomTodoFiledBy.fromMap(filedBy as Map),
       onDone: onDone == null ? null : TomTodoOnDone.fromMap(onDone as Map),
+      onEvent: [
+        for (final e in _list(map['on_event'], 'on_event'))
+          TomTodoEvent.fromMap(e as Map),
+      ],
+      processes: [
+        for (final p in _list(map['processes'], 'processes'))
+          TomTodoProcess.fromMap(p as Map),
+      ],
       lastAnswer: map['last_answer'] as String?,
       resources: map['resources'] == null ? null : _strings(map['resources']),
       claimHold: _flag(map['claim_hold'], 'claim_hold'),
@@ -940,6 +1158,7 @@ DateTime? tomCanonicalDate(DateTime? value) {
 class TomItem {
   TomItem({
     required this.id,
+    this.ref,
     String? headline,
     @Deprecated('Use headline') String? title,
     List<String> itemTypes = const [TomTodoItemTypes.todo],
@@ -984,6 +1203,7 @@ class TomItem {
     TomItemContainer? container,
     TomItemPeople? people,
     TomItemMail? mail,
+    TomItemIssue? issue,
     TomItemWorkflow? workflow,
     @Deprecated('Use workflow.decisions') List<TomTodoDecision>? decisions,
     @Deprecated('Use workflow.userAction') bool? userAction,
@@ -1023,6 +1243,7 @@ class TomItem {
        container = container?.copy(),
        people = people?.copy(),
        mail = mail?.copy(),
+       issue = issue?.copy(),
        workflow = workflow?.copy(),
        _start = tomCanonicalDate(start),
        _due = tomCanonicalDate(due),
@@ -1088,6 +1309,15 @@ class TomItem {
   /// The item's identity: a UUID for items born in Webwork, the date-code id
   /// for workspace todos (D1 §2.3).
   final String id;
+
+  /// A **reference entry** (pointer): `<quest>/<id>` of the record it stands
+  /// for in another quest. A pointer has exactly `id` and `ref`, its id equal
+  /// to the record's; every other field is the record's, read through the
+  /// resolver ([TomTodoResolver]).
+  String? ref;
+
+  /// True for a reference entry.
+  bool get isPointer => ref != null;
 
   /// The stored item types, as wire names (unknown ones kept verbatim): see
   /// [TomTodoItemTypes]. [types] answers the computed ones too.
@@ -1252,6 +1482,9 @@ class TomItem {
   TomItemContainer? container;
   TomItemPeople? people;
   TomItemMail? mail;
+
+  /// The issue extension: set on an item of type `issue`.
+  TomItemIssue? issue;
   TomItemWorkflow? workflow;
 
   /// [workflow], created when absent: where the 3.x forwarders write.
@@ -1390,7 +1623,9 @@ class TomItem {
     return {
       for (final type in TomItemType.values)
         if (switch (type) {
-          TomItemType.todo || TomItemType.reminder => hasStoredType(type),
+          TomItemType.todo ||
+          TomItemType.reminder ||
+          TomItemType.issue => hasStoredType(type),
           TomItemType.journalEntry => kinds.contains(TomContainerKind.journal),
           TomItemType.mindmapNode =>
             context.home == TomContainerKind.mindmap ||
@@ -1412,6 +1647,9 @@ class TomItem {
 
   /// True for a todo group.
   bool get isGroup => status == TomTodoStatus.group;
+
+  /// True for a group whatever its status: status `group`, or members.
+  bool get hasMembers => isGroup || comprisedOf.isNotEmpty;
 
   /// True while at least one decision has no answer.
   bool get hasOpenDecision => workflow?.decisions.any((d) => d.isOpen) ?? false;
@@ -1487,6 +1725,88 @@ class TomItem {
       );
     }
     workflow?.check();
+    issue?.check();
+    if (tomIsIssueId(id) && !hasStoredType(TomItemType.issue)) {
+      throw FormatException(
+        'The issue id "$id" is accepted only on an item of type "issue"',
+      );
+    }
+    _checkPointer();
+    _checkGroupRules();
+  }
+
+  /// A pointer has exactly `id` and `ref`, `ref` reading `<quest>/<id>` with
+  /// this item's id.
+  void _checkPointer() {
+    if (ref == null) return;
+    if (!tomQualifiedTodoRe.hasMatch(ref!) ||
+        ref!.substring(ref!.indexOf('/') + 1) != id) {
+      throw FormatException(
+        'A reference entry\'s "ref" must read <quest>/$id (its id is the record\'s): "$ref"',
+      );
+    }
+    final own = _flatMap()..remove('id');
+    if (!_deepEquals(own, {
+      'title': '',
+      'status': TomTodoStatus.notStarted.wire,
+    })) {
+      throw FormatException(
+        'A reference entry has exactly "id" and "ref"; write ${(own.keys.toList()..removeWhere((k) => k == 'title' || k == 'status')).join(', ')} into the record $ref',
+      );
+    }
+  }
+
+  /// The release model's rules one item can check: a `group_kind` is on a
+  /// group, a release todo has `release` and `product`, a release phase todo
+  /// has `release_phase`, a candidates group has `product`, and `phases` is
+  /// on a group and lists every member of `comprised_of` exactly once.
+  void _checkGroupRules() {
+    final wf = workflow;
+    if (wf == null) return;
+    final kind = wf.groupKind;
+    if (kind != null) {
+      if (!hasMembers) {
+        throw FormatException(
+          'Todo "group_kind: ${kind.wire}" is on a group only: "$id" has status ${status.wire} and no members',
+        );
+      }
+      final missing = switch (kind) {
+        TomTodoGroupKind.release => [
+          if (wf.release == null) 'release',
+          if (wf.product == null) 'product',
+        ],
+        TomTodoGroupKind.releasePhase => [
+          if (wf.releasePhase == null) 'release_phase',
+        ],
+        TomTodoGroupKind.candidates => [if (wf.product == null) 'product'],
+      };
+      if (missing.isNotEmpty) {
+        throw FormatException(
+          'A "${kind.wire}" group needs ${missing.join(' and ')}: "$id"',
+        );
+      }
+    }
+    if (wf.phases.isEmpty) return;
+    if (!hasMembers) {
+      throw FormatException('Todo "phases" is on a group only: "$id"');
+    }
+    final listed = [for (final p in wf.phases) ...p];
+    final once = listed.toSet();
+    final members = comprisedOf.toSet();
+    final twice = [
+      for (final m in once)
+        if (listed.where((x) => x == m).length > 1) m,
+    ];
+    final extra = once.difference(members);
+    final missing = members.difference(once);
+    if (twice.isNotEmpty || extra.isNotEmpty || missing.isNotEmpty) {
+      throw FormatException(
+        'Todo "phases" must list every member of "comprised_of" exactly once ("$id"):'
+        '${twice.isEmpty ? '' : ' twice ${twice.join(', ')};'}'
+        '${extra.isEmpty ? '' : ' not a member ${extra.join(', ')};'}'
+        '${missing.isEmpty ? '' : ' missing ${missing.join(', ')};'}',
+      );
+    }
   }
 
   // ── copies ─────────────────────────────────────────────────────────────
@@ -1539,6 +1859,7 @@ class TomItem {
     TomItemContainer? container,
     TomItemPeople? people,
     TomItemMail? mail,
+    TomItemIssue? issue,
     TomItemWorkflow? workflow,
   }) {
     final next = copy();
@@ -1586,6 +1907,7 @@ class TomItem {
     if (container != null) next.container = container.copy();
     if (people != null) next.people = people.copy();
     if (mail != null) next.mail = mail.copy();
+    if (issue != null) next.issue = issue.copy();
     if (workflow != null) next.workflow = workflow.copy();
     next.check();
     return next;
@@ -1684,10 +2006,12 @@ class TomItem {
   /// schema has exactly these properties (`_bin/check_todo_model.py`).
   static const Set<String> fields = {
     'id',
+    'ref',
     'item_types',
     'title',
     'summary',
     'description',
+    'work_analysis',
     'status',
     'priority',
     'flag',
@@ -1697,6 +2021,10 @@ class TomItem {
     'reminders',
     'tags',
     'categories',
+    'product',
+    'release',
+    'release_phase',
+    'change_item',
     'scope',
     'decisions',
     'references',
@@ -1705,6 +2033,9 @@ class TomItem {
     'blocked_by',
     'blocking',
     'comprised_of',
+    'phases',
+    'group_kind',
+    'work_type',
     'blocked_until',
     'assignees',
     'memberships',
@@ -1715,9 +2046,14 @@ class TomItem {
     'remind',
     'next_remind',
     'remind_count',
+    'remind_target',
+    'remind_prompt',
     'due_reminded',
     'notes',
     'source',
+    'spec',
+    'origin_correlation_id',
+    'internal_correlation_id',
     'created',
     'updated',
     'completed_date',
@@ -1733,11 +2069,16 @@ class TomItem {
     'bundle_id',
     'role',
     'guidelines',
+    'guidelines_text',
     'profile',
     'chat_variables',
+    'revisioning_mode',
+    'review',
     'derived_from',
     'feedback_source',
     'on_done',
+    'on_event',
+    'processes',
     'filed_by',
     'resources',
     'claim_hold',
@@ -1749,6 +2090,7 @@ class TomItem {
     'children',
     'people',
     'mail',
+    'issue',
   };
 
   // ── the flat form ──────────────────────────────────────────────────────
@@ -1757,8 +2099,11 @@ class TomItem {
   /// order. Nothing set is lost: every field that holds something is here.
   /// `status` is always written; `resources: []` is kept (it claims
   /// nothing); the stored type `todo` alone — what every todo-file item is —
-  /// is not written.
-  Map<String, Object?> toMap() {
+  /// is not written. A reference entry is written as `id` and `ref` only.
+  Map<String, Object?> toMap() =>
+      ref != null ? {'id': id, 'ref': ref} : _flatMap();
+
+  Map<String, Object?> _flatMap() {
     final wf = workflow?.toMap() ?? const <String, Object?>{};
     final storedTypes = [
       for (final t in itemTypes)
@@ -1816,27 +2161,8 @@ class TomItem {
       'edited_by': ?editedBy,
       'completed_by': ?completedBy,
     };
-    for (final key in const [
-      'last_answer',
-      'archived',
-      'deleted',
-      'execution_role',
-      'qa_role',
-      'orchestration_role',
-      'bundle_id',
-      'role',
-      'guidelines',
-      'profile',
-      'chat_variables',
-      'derived_from',
-      'feedback_source',
-      'on_done',
-      'filed_by',
-      'resources',
-      'claim_hold',
-      'claim_free',
-    ]) {
-      if (wf.containsKey(key)) map[key] = wf[key];
+    for (final MapEntry(:key, :value) in wf.entries) {
+      map.putIfAbsent(key, () => value);
     }
     if (bodyType != null) map['body_type'] = bodyType;
     if (!_isEmptyValue(body)) map['body'] = _deepCopy(body);
@@ -1849,7 +2175,11 @@ class TomItem {
     }
     if (people != null && !people!.isEmpty) map['people'] = people!.toMap();
     if (mail != null && !mail!.isEmpty) map['mail'] = mail!.toMap();
-    return map;
+    if (issue != null && !issue!.isEmpty) map['issue'] = issue!.toMap();
+    return {
+      for (final key in fields)
+        if (map.containsKey(key)) key: map[key],
+    };
   }
 
   /// Parses an item in the flat todo-file form. A key outside [fields] is a
@@ -1863,6 +2193,18 @@ class TomItem {
       }
     }
     final id = map['id'];
+    final ref = map['ref'];
+    if (ref != null) {
+      final others = [
+        for (final k in map.keys)
+          if (k != 'id' && k != 'ref') '$k',
+      ];
+      if (others.isNotEmpty) {
+        throw FormatException(
+          'A reference entry has exactly "id" and "ref"; ${others.join(', ')} belong in the record $ref',
+        );
+      }
+    }
     final title = map['title'] ?? '';
     if (id is! String || title is! String) {
       throw FormatException('Invalid todo map (id/title): $map');
@@ -1877,6 +2219,7 @@ class TomItem {
     final children = map['children'];
     return TomItem(
       id: id,
+      ref: ref?.toString(),
       headline: title,
       itemTypes: types == null
           ? const [TomTodoItemTypes.todo]
@@ -1975,6 +2318,9 @@ class TomItem {
       mail: map['mail'] == null
           ? null
           : TomItemMail.fromMap(map['mail'] as Map),
+      issue: map['issue'] == null
+          ? null
+          : TomItemIssue.fromMap(map['issue'] as Map),
       workflow: hasWorkflow ? TomItemWorkflow.fromMap(map) : null,
     );
   }
@@ -2079,6 +2425,7 @@ class TomItem {
 abstract final class TomTodoItemTypes {
   static const String todo = 'todo';
   static const String reminder = 'reminder';
+  static const String issue = 'issue';
 }
 
 bool _isEmptyValue(Object? value) =>
@@ -2094,6 +2441,12 @@ Object? _deepCopy(Object? value) => switch (value) {
   List() => [for (final v in value) _deepCopy(v)],
   _ => value,
 };
+
+List<Object?> _list(Object? value, String field) {
+  if (value == null) return const [];
+  if (value is List) return value;
+  throw FormatException('Todo "$field" must be a list: $value');
+}
 
 List<String> _strings(Object? value) => [
   for (final v in (value as List? ?? const [])) v.toString(),
