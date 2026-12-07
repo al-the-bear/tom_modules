@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+- `TomTodoFileEditor.readOnly` and `readOnlyTooltip`: the host lets the user
+  only read the file (his authorization, say). A todo's title, the file's
+  keys and the source take no input but stay selectable; changing a status,
+  adding, removing, moving, archiving and cutting todos and editing the scope
+  and references are refused; the details open read-only. With a tooltip
+  the changing controls stay greyed out under it, without one they are left
+  out. Filtering, the details, All files, selecting and copying keep
+  working. A file the session makes read-only now keeps the file's keys
+  selectable too (read-only fields instead of disabled ones).
+- `TomTodoFileController.readOnly`: while set, `editable` is false and every
+  edit of the controller is refused, whichever view asks for it.
+- `TomTodoRow.readOnlyTooltip` and `TomTodoRowMenu.readOnlyTooltip`: a read-only
+  row that is the editing surface locked rather than a merge view's line.
+  Its title is a read-only field, its checkbox and reorder handle stay
+  greyed out under the tooltip, and its menu keeps Details and Copy while
+  Promote, Cut, Archive and Delete are disabled under it.
+- `showTomTodoDetails(readOnly:)`: the todo shown to read and copy from, with
+  no input, nothing added or removed, no Save, and null returned.
+- `TomTodoFileSource.readOnly`: the source takes no edit and its undo keys do
+  nothing.
+
 ## 0.2.0
 
 - Takes `tom_todo_model` ^4.1.0, the item model: the widgets take a `TomItem`

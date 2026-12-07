@@ -70,22 +70,26 @@ class _Host implements TomTodoFileEditorHost {
   String get filePath => session.path;
 
   @override
-  late final TomSchemaCache schemas = TomSchemaCache(read: (path) async {
-    final fs = session.fileSystem;
-    final uri = fs.uriOf(path);
-    if (await fs.stat(uri) == null) return null;
-    return fs.readText(uri);
-  });
+  late final TomSchemaCache schemas = TomSchemaCache(
+    read: (path) async {
+      final fs = session.fileSystem;
+      final uri = fs.uriOf(path);
+      if (await fs.stat(uri) == null) return null;
+      return fs.readText(uri);
+    },
+  );
 
   @override
-  late final TomTodoFileValidator validator =
-      TomTodoFileValidator(schemas: schemas);
+  late final TomTodoFileValidator validator = TomTodoFileValidator(
+    schemas: schemas,
+  );
 
   @override
   late final TomTodoRelocator relocator = TomTodoRelocator(clock: clock);
 
   @override
-  DateTime Function() get clock => () => DateTime.utc(2026, 11, 4, 10);
+  DateTime Function() get clock =>
+      () => DateTime.utc(2026, 11, 4, 10);
 
   @override
   String? author() => 'tester';
@@ -124,38 +128,50 @@ Finder _row(String id) =>
 
 Future<void> _real(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
-    await tester.runAsync(() => Future<void>.delayed(
-        const Duration(milliseconds: 20)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
     await tester.pump();
   }
 }
 
-Future<_Host> _open(WidgetTester tester, {bool aggregate = false}) async {
+Future<_Host> _open(
+  WidgetTester tester, {
+  bool aggregate = false,
+  bool readOnly = false,
+}) async {
   tester.view.physicalSize = const Size(1400, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final session = ForgeFileSession(
-      fileSystem: _fs, path: 'quest/todos.garden.todo.yaml');
+    fileSystem: _fs,
+    path: 'quest/todos.garden.todo.yaml',
+  );
   await tester.runAsync(session.load);
   addTearDown(session.dispose);
-  final host =
-      _Host(session, aggregate: aggregate ? _Aggregate(_fs) : null);
-  await tester.pumpWidget(MaterialApp(
-    home: Scaffold(body: TomTodoFileEditor(host: host)),
-  ));
+  final host = _Host(session, aggregate: aggregate ? _Aggregate(_fs) : null);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: TomTodoFileEditor(host: host, readOnly: readOnly),
+      ),
+    ),
+  );
   await _real(tester);
   return host;
 }
 
-Future<String> _text(String path) async =>
-    _fs.readText(_fs.uriOf(path));
+Future<String> _text(String path) async => _fs.readText(_fs.uriOf(path));
 
 void main() {
   setUp(() {
-    _fs = TomMemoryFileSystem(root: Uri.directory('/work/'), seed: {
-      '/work/quest/todos.garden.todo.yaml': todoFile,
-      '/work/other/session-todo.mbp.garden.todo.yaml': otherFile,
-    });
+    _fs = TomMemoryFileSystem(
+      root: Uri.directory('/work/'),
+      seed: {
+        '/work/quest/todos.garden.todo.yaml': todoFile,
+        '/work/other/session-todo.mbp.garden.todo.yaml': otherFile,
+      },
+    );
   });
 
   testWidgets('TODOFILE-1: the file\'s todos are rows, with its validity; '
@@ -192,47 +208,57 @@ void main() {
     await tester.tap(find.text('All files'));
     await _real(tester);
     expect(find.byKey(const Key('tom-todo-aggregate')), findsOneWidget);
-    final row =
-        find.byKey(const Key('tom-todo-aggregate-row-sx1_ajka-ask'));
+    final row = find.byKey(const Key('tom-todo-aggregate-row-sx1_ajka-ask'));
     expect(row, findsOneWidget);
     await tester.tap(row);
     await tester.pump();
     final source = host.aggregate! as _Aggregate;
     expect(source.opened.single, endsWith('#sx1_ajka-ask'));
-    expect(source.opened.single,
-        contains('other/session-todo.mbp.garden.todo.yaml'));
+    expect(
+      source.opened.single,
+      contains('other/session-todo.mbp.garden.todo.yaml'),
+    );
   });
 
   testWidgets('TODOFILE-4: Archive moves a todo to the -archived sibling '
       'after confirming', (tester) async {
     await _open(tester);
-    await tester.tap(find.descendant(
+    await tester.tap(
+      find.descendant(
         of: _row('gx3_ajka-harvest'),
-        matching: find.byIcon(Icons.more_horiz)));
+        matching: find.byIcon(Icons.more_horiz),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('tom-todo-archive')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('tom-todo-file-relocate')));
     await _real(tester);
     expect(_row('gx3_ajka-harvest'), findsNothing);
-    final archived = await tester
-        .runAsync(() => _text('quest/todos-archived.garden.todo.yaml'));
+    final archived = await tester.runAsync(
+      () => _text('quest/todos-archived.garden.todo.yaml'),
+    );
     expect(archived, contains('gx3_ajka-harvest'));
     expect(archived, contains('archived: "2026-11-04"'));
-    final remaining =
-        await tester.runAsync(() => _text('quest/todos.garden.todo.yaml'));
+    final remaining = await tester.runAsync(
+      () => _text('quest/todos.garden.todo.yaml'),
+    );
     expect(remaining, isNot(contains('gx3_ajka-harvest')));
   });
 
   testWidgets('TODOFILE-5: a file that breaks the schema it names reports '
       'the problem at its todo', (tester) async {
-    _fs = TomMemoryFileSystem(root: Uri.directory('/work/'), seed: {
-      '/work/quest/todos.garden.todo.yaml':
-          '# yaml-language-server: \$schema=../todo.schema.json\n$todoFile',
-      '/work/todo.schema.json': '{"type": "object", "properties": {"todos": '
-          '{"type": "array", "items": {"type": "object", '
-          '"required": ["priority"]}}}}',
-    });
+    _fs = TomMemoryFileSystem(
+      root: Uri.directory('/work/'),
+      seed: {
+        '/work/quest/todos.garden.todo.yaml':
+            '# yaml-language-server: \$schema=../todo.schema.json\n$todoFile',
+        '/work/todo.schema.json':
+            '{"type": "object", "properties": {"todos": '
+            '{"type": "array", "items": {"type": "object", '
+            '"required": ["priority"]}}}}',
+      },
+    );
     await _open(tester);
     await _real(tester);
     expect(find.textContaining(' problems'), findsOneWidget);
@@ -240,17 +266,86 @@ void main() {
     expect(find.byKey(const Key('tom-todo-file-issue-1')), findsWidgets);
   });
 
+  testWidgets('TODOFILE-7: read-only without a tooltip, the changing '
+      'controls are left out and the source takes no edit; the controller '
+      'refuses every edit while read-only', (tester) async {
+    final host = await _open(tester, readOnly: true);
+    expect(
+      find.ancestor(
+        of: find.byKey(const Key('tom-todo-file-add')),
+        matching: find.byType(Tooltip),
+      ),
+      findsNothing,
+    );
+    expect(
+      tester
+          .widget<Checkbox>(find.byKey(const Key('todo-done-gx1_ajka-plant')))
+          .onChanged,
+      isNull,
+    );
+    expect(
+      find.descendant(
+        of: _row('gx1_ajka-plant'),
+        matching: find.byType(TextField),
+      ),
+      findsNothing,
+      reason: 'the bare row shows its title as text',
+    );
+    expect(find.byIcon(Icons.more_horiz), findsNothing);
+    expect(find.byIcon(Icons.drag_handle), findsNothing);
+    expect(
+      tester
+          .widget<ButtonStyleButton>(find.byKey(const Key('tom-todo-file-add')))
+          .onPressed,
+      isNull,
+    );
+
+    final controller = TomTodoFileController(
+      session: host.session,
+      absolutePath: host.filePath,
+      validator: host.validator,
+      relocator: host.relocator,
+    )..readOnly = true;
+    addTearDown(controller.dispose);
+    expect(controller.editable, isFalse);
+    controller
+      ..toggleDone(0)
+      ..retitle(0, 'Renamed')
+      ..add(TomItem(id: 'gx4_ajka-new', headline: 'New'))
+      ..insertMany([TomItem(id: 'gx5_ajka-new', headline: 'New')], 'Paste')
+      ..removeMany({'gx1_ajka-plant'}, 'Cut')
+      ..move(0, 1)
+      ..setFileKey('quest', 'other');
+    await tester.runAsync(
+      () => controller.relocate(1, TomTodoRelocationKind.archive),
+    );
+    expect(host.session.text, todoFile);
+    expect(host.session.dirty, isFalse);
+
+    await tester.tap(find.text('Source'));
+    await _real(tester);
+    final source = find.byKey(const Key('tom-text-source'));
+    expect(tester.widget<TextField>(source).readOnly, isTrue);
+    await tester.enterText(source, 'x');
+    await _real(tester);
+    expect(host.session.text, todoFile);
+  });
+
   testWidgets('TODOFILE-6: a file the model cannot read opens in its source '
-      'below the reason, and an edit there is an edit of the session',
-      (tester) async {
-    _fs = TomMemoryFileSystem(root: Uri.directory('/work/'), seed: {
-      '/work/quest/todos.garden.todo.yaml': 'todos: [unclosed\n',
-    });
+      'below the reason, and an edit there is an edit of the session', (
+    tester,
+  ) async {
+    _fs = TomMemoryFileSystem(
+      root: Uri.directory('/work/'),
+      seed: {'/work/quest/todos.garden.todo.yaml': 'todos: [unclosed\n'},
+    );
     final host = await _open(tester);
     expect(find.byKey(const Key('tom-todo-file-unreadable')), findsOneWidget);
     expect(find.byType(TomTodoFileSource), findsOneWidget);
     final field = find.descendant(
-        of: find.byType(TomTodoFileSource), matching: find.byType(EditableText));
+      of: find.byType(TomTodoFileSource),
+      matching: find.byType(EditableText),
+    );
     await tester.enterText(field.first, todoFile);
     await _real(tester);
     expect(host.session.text, todoFile);

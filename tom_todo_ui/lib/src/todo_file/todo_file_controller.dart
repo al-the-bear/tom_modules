@@ -27,8 +27,8 @@ class TomTodoFileController extends ChangeNotifier {
     required this.relocator,
     DateTime Function()? clock,
     String? Function()? author,
-  })  : clock = clock ?? DateTime.now,
-        author = author ?? _noAuthor {
+  }) : clock = clock ?? DateTime.now,
+       author = author ?? _noAuthor {
     session.addListener(_onSession);
     _onSession();
   }
@@ -67,7 +67,14 @@ class TomTodoFileController extends ChangeNotifier {
   /// The file's name.
   String get fileName => p.posix.basename(session.path);
 
-  bool get editable => session.readOnlyReason == null && _file != null;
+  /// Set by the editor while its host lets the user only read the file (an
+  /// authorization that grades the editor `read`): [editable] is false and
+  /// every edit below is refused — one guard for the list, the board and the
+  /// details alike. A plain field: the editor sets it while it builds.
+  bool readOnly = false;
+
+  bool get editable =>
+      !readOnly && session.readOnlyReason == null && _file != null;
 
   void _onSession() {
     if (session.state != ForgeFileSessionState.ready) return;
@@ -113,6 +120,7 @@ class TomTodoFileController extends ChangeNotifier {
   /// Writes [edited] over todo [index] as one history entry. The todo's
   /// `updated` date is stamped when anything else changed.
   void write(int index, TomItem edited, String label) {
+    if (readOnly) return;
     final file = _file!;
     final before = file.entries[index].item!;
     if (before == edited) return;
@@ -143,6 +151,7 @@ class TomTodoFileController extends ChangeNotifier {
 
   /// Appends [todo]. Its id must be new to the file.
   void add(TomItem todo) {
+    if (readOnly) return;
     final file = _file!;
     if (file.entryFor(todo.id) != null) {
       throw StateError('The id "${todo.id}" is already in this file.');
@@ -161,6 +170,7 @@ class TomTodoFileController extends ChangeNotifier {
   /// as one history entry labelled [label] — a paste or a drop.
   /// Their ids must be new to the file.
   void insertMany(List<TomItem> todos, String label, {String? after}) {
+    if (readOnly) return;
     var file = _file!;
     for (final todo in todos) {
       if (file.entryFor(todo.id) != null) {
@@ -180,6 +190,7 @@ class TomTodoFileController extends ChangeNotifier {
   /// Removes the todos [ids] as one history entry labelled [label] — a cut,
   /// or a move's source side.
   void removeMany(Set<String> ids, String label) {
+    if (readOnly) return;
     var file = _file!;
     final indices = [
       for (final e in file.entries)
@@ -197,13 +208,13 @@ class TomTodoFileController extends ChangeNotifier {
   /// Moves todo [from] to position [to].
   void move(int from, int to) {
     final file = _file!;
-    if (from == to) return;
-    session.edit(file.withMoved(from, to),
-        'Move `${file.entries[from].id}`');
+    if (readOnly || from == to) return;
+    session.edit(file.withMoved(from, to), 'Move `${file.entries[from].id}`');
   }
 
   /// Sets or clears a file-level key.
   void setFileKey(String key, Object? value) {
+    if (readOnly) return;
     final file = _file!;
     final text = file.withFileKey(key, value);
     if (text == session.text) return;
@@ -215,8 +226,10 @@ class TomTodoFileController extends ChangeNotifier {
       TomTodoRelocator.refusal(_file!, fileName, index, kind);
 
   /// Archives or deletes todo [index]. The session must be clean.
-  Future<void> relocate(int index, TomTodoRelocationKind kind) =>
-      relocator.relocate(session, index, kind);
+  Future<void> relocate(int index, TomTodoRelocationKind kind) async {
+    if (readOnly) return;
+    await relocator.relocate(session, index, kind);
+  }
 
   /// The ids in every todo file of this file's folder — for the stem-reuse
   /// warning and the next base.
@@ -230,8 +243,7 @@ class TomTodoFileController extends ChangeNotifier {
       if (entry.path == session.path) continue;
       try {
         final content = await fs.read(entry.uri);
-        final file =
-            TomTodoFile.parse(tomDecodeTextBytes(content.bytes).text);
+        final file = TomTodoFile.parse(tomDecodeTextBytes(content.bytes).text);
         ids.addAll(file.entries.map((e) => e.id));
       } on Object {
         // A sibling that cannot be read names no ids.
