@@ -1,0 +1,213 @@
+# The resource notation's shared example list: the Dart parser
+# (`TomTodoResource`, test/resource_notation_test.dart) and its TypeScript twin
+# (tom_vscode_extension src/utils/todoResource.ts, its RN tests) both read this
+# file and must answer every entry the same.
+#
+# parse:   `input` read with the default legacy context; either `error` (the
+#          refusal code: syntax, short, glob, path, type) or `normal` (the
+#          normal form) and any of the parts (type, server, port, owner,
+#          repository, branch, path, tag, asset, name, legacy).
+# remotes: a clone's remote URL with an optional branch and path, and the
+#          normal form it gives (or `error`).
+# overlap: two resources and whether they conflict.
+
+parse:
+  # git://, the whole repository, a branch, folders and files
+  - input: git://github.com/al-the-bear/tom_modules
+    normal: git://github.com/al-the-bear/tom_modules
+    type: git
+    server: github.com
+    owner: al-the-bear
+    repository: tom_modules
+    legacy: false
+  - input: git://GitHub.COM/al-the-bear/tom_modules.git
+    normal: git://github.com/al-the-bear/tom_modules
+  - input: git://github.com/al-the-bear/tom_modules@main#tom_todo_model/
+    normal: git://github.com/al-the-bear/tom_modules@main#tom_todo_model/
+    branch: main
+    path: tom_todo_model/
+  - input: git://github.com/al-the-bear/tom_modules@release/1.1#tom_todo_model/lib/src/item.dart
+    branch: release/1.1
+    path: tom_todo_model/lib/src/item.dart
+  - input: git://git.example.org:2222/Team/Repo#doc/
+    normal: git://git.example.org:2222/Team/Repo#doc/
+    port: 2222
+    owner: Team
+    repository: Repo
+  - input: git://git.example.org:443/team/repo
+    normal: git://git.example.org/team/repo
+  - input: git://git.example.org:22/team/repo
+    normal: git://git.example.org/team/repo
+  # git-release://
+  - input: git-release://github.com/al-the-bear/tom_binaries/releases/vscode-extension-latest
+    normal: git-release://github.com/al-the-bear/tom_binaries/releases/vscode-extension-latest
+    type: git-release
+    tag: vscode-extension-latest
+  - input: git-release://GitHub.com/al-the-bear/tom_binaries/releases/v1.4.0/tom_bs-macos.zip
+    normal: git-release://github.com/al-the-bear/tom_binaries/releases/v1.4.0/tom_bs-macos.zip
+    tag: v1.4.0
+    asset: tom_bs-macos.zip
+  # named://
+  - input: named://release/tom_uam@1.1
+    normal: named://release/tom_uam@1.1
+    type: named
+    name: release/tom_uam@1.1
+  - input: named://pub.dev/tom_core
+    name: pub.dev/tom_core
+  # older forms, mapped never narrower
+  - input: al-the-bear/tom_modules
+    normal: git://github.com/al-the-bear/tom_modules
+    legacy: true
+  - input: al-the-bear/tom_modules#tom_todo_model/**
+    normal: git://github.com/al-the-bear/tom_modules#tom_todo_model/
+    legacy: true
+  - input: al-the-bear/tom_modules#tom_todo_model/lib/*.dart
+    normal: git://github.com/al-the-bear/tom_modules#tom_todo_model/lib/
+  - input: al-the-bear/tom_modules#*.md
+    normal: git://github.com/al-the-bear/tom_modules
+  - input: al-the-bear/tom_modules#README.md
+    normal: git://github.com/al-the-bear/tom_modules#README.md
+  - input: github/al-the-bear/tom_vscode#tom_vscode_extension/src/
+    normal: git://github.com/al-the-bear/tom_vscode#tom_vscode_extension/src/
+    legacy: true
+  - input: ai:quests/vscode_extension/
+    normal: git://github.com/al-the-bear/tom_agent_state#quests/vscode_extension/
+    legacy: true
+  - input: ai:quests/*/todos.*.todo.yaml
+    normal: git://github.com/al-the-bear/tom_agent_state#quests/
+  - input: "ai:"
+    normal: git://github.com/al-the-bear/tom_agent_state
+  - input: infra:fleet/reconcile
+    normal: named://infra/fleet/reconcile
+    legacy: true
+  # refused
+  - input: tom_core
+    error: short
+  - input: git://tom_core
+    error: short
+  - input: git://github.com/tom_core
+    error: short
+  - input: git-release://tom_core@1.4
+    error: short
+  - input: git-release://github.com/al-the-bear/tom_binaries/v1.4.0
+    error: syntax
+  - input: named://
+    error: short
+  - input: "infra:"
+    error: short
+  - input: git://github.com/al-the-bear/tom_modules#lib/*.dart
+    error: glob
+  - input: git://github.com/al-the-bear/tom_modules#/abs
+    error: path
+  - input: git://github.com/al-the-bear/tom_modules#a/../b
+    error: path
+  - input: git://github.com/al-the-bear/tom_modules#a//b
+    error: path
+  - input: git://github.com/al-the-bear/tom_modules@#a
+    error: syntax
+  - input: git://github.com/al-the-bear/tom_modules/extra
+    error: syntax
+  - input: svn://example.org/repo
+    error: type
+  - input: ""
+    error: short
+  - input: "git://github.com/al the bear/x"
+    error: syntax
+
+remotes:
+  - remote: git@github.com:al-the-bear/tom_modules.git
+    normal: git://github.com/al-the-bear/tom_modules
+  - remote: https://github.com/al-the-bear/tom_modules
+    normal: git://github.com/al-the-bear/tom_modules
+  - remote: https://GitHub.com/al-the-bear/tom_modules.git/
+    normal: git://github.com/al-the-bear/tom_modules
+  - remote: ssh://git@Git.Example.org:2222/Team/Repo.git
+    normal: git://git.example.org:2222/Team/Repo
+  - remote: ssh://git@git.example.org:22/team/repo.git
+    normal: git://git.example.org/team/repo
+  - remote: git@github.com:al-the-bear/tom_modules.git
+    branch: main
+    path: tom_todo_model/
+    normal: git://github.com/al-the-bear/tom_modules@main#tom_todo_model/
+  - remote: /Users/me/repos/tom_modules
+    error: syntax
+
+overlap:
+  # the whole repository conflicts with everything in it
+  - a: git://github.com/o/r
+    b: git://github.com/o/r#lib/a.dart
+    overlap: true
+  - a: git://github.com/o/r
+    b: git://github.com/o/r
+    overlap: true
+  # folders: a prefix by whole segments
+  - a: git://github.com/o/r#lib/
+    b: git://github.com/o/r#lib/src/a.dart
+    overlap: true
+  - a: git://github.com/o/r#lib/
+    b: git://github.com/o/r#lib/src/
+    overlap: true
+  - a: git://github.com/o/r#lib/
+    b: git://github.com/o/r#library/a.dart
+    overlap: false
+  - a: git://github.com/o/r#lib/
+    b: git://github.com/o/r#test/
+    overlap: false
+  # files
+  - a: git://github.com/o/r#lib/a.dart
+    b: git://github.com/o/r#lib/a.dart
+    overlap: true
+  - a: git://github.com/o/r#lib/a.dart
+    b: git://github.com/o/r#lib/b.dart
+    overlap: false
+  - a: git://github.com/o/r#lib/a
+    b: git://github.com/o/r#lib/a.dart
+    overlap: false
+  # other repositories and servers
+  - a: git://github.com/o/r#lib/
+    b: git://github.com/o/other#lib/
+    overlap: false
+  - a: git://github.com/o/r
+    b: git://gitlab.com/o/r
+    overlap: false
+  # branches
+  - a: git://github.com/o/r@feature/x#lib/
+    b: git://github.com/o/r@feature/x#lib/a.dart
+    overlap: true
+  - a: git://github.com/o/r@feature/x#lib/
+    b: git://github.com/o/r@feature/y#lib/
+    overlap: false
+  - a: git://github.com/o/r@feature/x#lib/
+    b: git://github.com/o/r
+    overlap: true
+  - a: git://github.com/o/r@feature/x#lib/
+    b: git://github.com/o/r#lib/
+    overlap: false
+  - a: git://github.com/o/r@feature/x
+    b: git://github.com/o/r#lib/
+    overlap: false
+  # release assets, named resources, different types
+  - a: git-release://github.com/o/r/releases/v1
+    b: git-release://github.com/o/r/releases/v1/a.zip
+    overlap: true
+  - a: git-release://github.com/o/r/releases/v1/a.zip
+    b: git-release://github.com/o/r/releases/v1/b.zip
+    overlap: false
+  - a: git-release://github.com/o/r/releases/v1
+    b: git-release://github.com/o/r/releases/v2
+    overlap: false
+  - a: named://release/tom_uam@1.1
+    b: named://release/tom_uam@1.1
+    overlap: true
+  - a: named://release
+    b: named://release/tom_uam@1.1
+    overlap: true
+  - a: named://release/tom_uam@1.1
+    b: named://release/tom_uam@1.2
+    overlap: false
+  - a: git://github.com/o/r
+    b: git-release://github.com/o/r/releases/v1
+    overlap: false
+  - a: al-the-bear/tom_modules#tom_todo_model/**
+    b: git://github.com/al-the-bear/tom_modules#tom_todo_model/README.md
+    overlap: true

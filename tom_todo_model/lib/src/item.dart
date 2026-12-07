@@ -18,6 +18,7 @@ library;
 import 'item_issue.dart';
 import 'todo.dart';
 import 'todo_release.dart';
+import 'todo_resource.dart';
 import 'todo_repeat.dart';
 
 /// What an item is in the areas (D1 §3.1 field 2).
@@ -682,9 +683,44 @@ class TomItemWorkflow {
   String? lastAnswer;
 
   /// The resources the todo claims **in addition to its packages**
-  /// (`scope.projects`). Null: not given; an empty list: it claims nothing
-  /// (kept as `resources: []`).
+  /// (`scope.projects`), in the resource notation ([TomTodoResource]). Null:
+  /// not given; an empty list: it claims nothing (kept as `resources: []`).
+  /// Read as written; [resourceWarnings] names the older and refused forms,
+  /// and a writer calls [normaliseResources] before it writes.
   List<String>? resources;
+
+  /// One warning per resource in an older form (with the form it maps to)
+  /// and per resource the notation refuses (with the reason). `check()`
+  /// accepts both, so a file written before still reads.
+  List<String> resourceWarnings({
+    TomTodoResourceLegacy legacy = const TomTodoResourceLegacy(),
+  }) => [
+    for (final text in resources ?? const <String>[])
+      ?_resourceWarning(text, legacy),
+  ];
+
+  static String? _resourceWarning(String text, TomTodoResourceLegacy legacy) {
+    try {
+      final r = TomTodoResource.parse(text, legacy: legacy);
+      return r.isLegacy
+          ? 'Resource "$text" is an older form: write "${r.format()}"'
+          : null;
+    } on TomTodoResourceException catch (e) {
+      return e.message;
+    }
+  }
+
+  /// Rewrites every resource in the normal form (older forms mapped). Throws
+  /// [TomTodoResourceException] on a resource the notation refuses, and
+  /// changes nothing then.
+  void normaliseResources({
+    TomTodoResourceLegacy legacy = const TomTodoResourceLegacy(),
+  }) {
+    if (resources == null) return;
+    resources = [
+      for (final r in resources!) TomTodoResource.normalise(r, legacy: legacy),
+    ];
+  }
 
   /// The queue holds the todo's claims for its group / completing it frees
   /// them.

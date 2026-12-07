@@ -192,6 +192,48 @@ first, then the `-archived` and `-deleted` siblings:
   same or a later phase (`phaseDependency`), and entries the model refuses
   (`invalidEntry`).
 
+## The resource notation
+
+A todo's `resources` (what it claims in addition to its packages) and the
+leases name resources as `<type>://<server>[:<port>]/<type-specific part>`
+(`TomTodoResource`):
+
+| Form | Stands for |
+| --- | --- |
+| `git://<server>/<owner>/<repository>` | a whole repository |
+| `git://<server>/<owner>/<repository>#<path>` | a folder (the path ends in `/`) or a file in it; plain paths, no globs |
+| `git://<server>/<owner>/<repository>@<branch>[#<path>]` | the same on a branch of its own |
+| `git-release://<server>/<owner>/<repository>/releases/<tag>[/<asset>]` | a release, or one asset of it |
+| `named://<name>` | anything else, e.g. `named://release/tom_uam@1.1`, `named://pub.dev/tom_core` |
+
+- **Normal form** (`format`, `normalise`): the server in lower case, no
+  default port (22, 80, 443, 9418), owner and repository as the remote names
+  them, without `.git`. `fromRemote` takes a clone's remote (SSH, scp-like
+  or HTTPS) with an optional branch and path.
+- **Older forms** are read and mapped never narrower (`isLegacy`,
+  `legacy`): `<owner>/<repository>[#<glob>]` and `github/…` to
+  `git://github.com/…`, `ai:<glob>` into the `_ai` repository
+  (`tom_agent_state`), `infra:<name>` to `named://infra/<name>`; a glob
+  becomes the folder it lies in (the whole repository when it starts in the
+  first segment). `TomTodoResourceLegacy` sets where they map to.
+- **Refused** (`TomTodoResourceException` with its `code`): short forms (a
+  bare repository name, a server without owner and repository, an empty
+  name), globs, paths that are absolute or have empty, `.` or `..` segments,
+  and other types.
+- **In a todo:** `check()` accepts every `resources` entry, so a file
+  written before still reads; `TomItemWorkflow.resourceWarnings()` names
+  the older and the refused ones, and a writer calls
+  `normaliseResources()` to write the notation.
+- **Overlap** (`overlaps`): different types never conflict. Two `git`
+  resources conflict in the same repository when one path is a prefix of the
+  other by whole segments (no path: the whole repository); a resource with
+  `@<branch>` conflicts only with the same branch, or with a whole-repository
+  claim without a branch. Release assets and names follow the same prefix
+  rule.
+
+The extension's `src/utils/todoResource.ts` is the TypeScript twin; both
+pass the example list `test/fixtures/resource_examples.yaml`.
+
 ## Example
 
 ```dart

@@ -24,6 +24,10 @@ a new key, since readers refuse unknown keys.
 - `check()` refuses what one item can break of the release rules;
   `TomTodoResolver` resolves pointers, members and release membership and
   checks the rules across todos.
+- The resource notation: `TomTodoResource` (`git://`, `git-release://`,
+  `named://`; parse, normal form, `fromRemote`, `overlaps`), older forms
+  mapped never narrower, short forms refused;
+  `TomItemWorkflow.resourceWarnings()` and `normaliseResources()`.
 - The flat field set has 86 fields. Switches over `TomTodoStatus`,
   `TomItemType` or `TomTodoFileFamily` need the new values. Webwork's item
   format specification (D1 §3.5.6) follows through its own update.
