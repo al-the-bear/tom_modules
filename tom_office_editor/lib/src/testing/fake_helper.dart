@@ -36,6 +36,7 @@ class FakeOfficeHelperChannel implements TomOfficeHelperChannel {
     this.answerTiles = true,
     this.values = const {},
     this.jsonDialogs = false,
+    this.viewReadOnlyAvailable = true,
     this.windowColour = const [0xF0, 0xF0, 0xF0, 0xFF],
   }) {
     // `hello` goes to the first listener, as a real helper's stdout waits
@@ -92,6 +93,10 @@ class FakeOfficeHelperChannel implements TomOfficeHelperChannel {
   /// Whether `dialogMode json` is taken (false: refused as LibreOffice's
   /// desktop build does, `jsonDialogsUnavailable`).
   final bool jsonDialogs;
+
+  /// Whether `viewReadOnly` is taken (false: refused as a LibreOffice
+  /// without `setViewReadOnly`, `viewReadOnlyUnavailable`).
+  final bool viewReadOnlyAvailable;
 
   /// One pixel of a painted window.
   final List<int> windowColour;
@@ -247,6 +252,15 @@ class FakeOfficeHelperChannel implements TomOfficeHelperChannel {
             const OfficeError(
               code: 'jsonDialogsUnavailable',
               message: 'this LibreOffice has no JSON dialogs',
+            ),
+          );
+        }
+      case OfficeViewReadOnly():
+        if (!viewReadOnlyAvailable) {
+          emit(
+            const OfficeError(
+              code: 'viewReadOnlyUnavailable',
+              message: 'this LibreOffice has no setViewReadOnly',
             ),
           );
         }

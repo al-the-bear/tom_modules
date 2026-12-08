@@ -51,7 +51,8 @@ enum OfficeMessageType {
   error(35, OfficeDirection.toForge),
   copy(36, OfficeDirection.toHelper),
   clipboard(37, OfficeDirection.toForge),
-  paste(38, OfficeDirection.toHelper);
+  paste(38, OfficeDirection.toHelper),
+  viewReadOnly(39, OfficeDirection.toHelper);
 
   const OfficeMessageType(this.code, this.direction);
 
@@ -393,6 +394,9 @@ sealed class OfficeMessage {
       OfficeMessageType.paste => OfficePaste(
         mimeType: f.string('mimeType'),
         data: f.string('data'),
+      ),
+      OfficeMessageType.viewReadOnly => OfficeViewReadOnly(
+        readOnly: f.bool_('readOnly'),
       ),
     };
   }
@@ -1042,6 +1046,26 @@ final class OfficeSetPart extends OfficeHelperCommand {
 
   @override
   Map<String, Object?> toJson() => {'part': part};
+}
+
+/// Forge → helper: make the document's view read-only inside LibreOffice, or
+/// editable again (LibreOfficeKit's `setViewReadOnly` on the helper's view),
+/// while the document stays loaded writable. The office editor sends it
+/// while it holds a writable-loaded document read-only. A LibreOffice
+/// without the call answers an [OfficeError] `viewReadOnlyUnavailable`.
+/// Added in 0.6.0.
+final class OfficeViewReadOnly extends OfficeHelperCommand {
+  /// See the fields.
+  const OfficeViewReadOnly({required this.readOnly});
+
+  /// Whether the view takes no edit.
+  final bool readOnly;
+
+  @override
+  OfficeMessageType get messageType => OfficeMessageType.viewReadOnly;
+
+  @override
+  Map<String, Object?> toJson() => {'readOnly': readOnly};
 }
 
 /// helper → Forge: a LibreOfficeKit callback, forwarded uninterpreted.

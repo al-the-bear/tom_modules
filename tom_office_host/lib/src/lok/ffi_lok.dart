@@ -28,6 +28,7 @@ abstract final class LokDocumentSlot {
   static const postWindowMouseEvent = 38;
   static const postWindowExtTextInputEvent = 40;
   static const paintWindowDPI = 42;
+  static const setViewReadOnly = 71;
 }
 
 /// Whether function-pointer [slot] lies inside a class of [nSize] bytes
@@ -377,6 +378,18 @@ final class FfiLokDocument implements LokDocument {
             )
           >()(_doc, _str(mimeType, a), bytes.cast(), bytes.length);
     });
+  }
+
+  @override
+  bool setViewReadOnly(bool readOnly) {
+    if (!_has(LokDocumentSlot.setViewReadOnly)) return false;
+    final view = _c.getView
+        .asFunction<int Function(Pointer<LibreOfficeKitDocument>)>()(_doc);
+    _c.setViewReadOnly
+        .asFunction<
+          void Function(Pointer<LibreOfficeKitDocument>, int, bool)
+        >()(_doc, view, readOnly);
+    return true;
   }
 
   @override

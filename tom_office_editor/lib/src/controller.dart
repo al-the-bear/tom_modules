@@ -306,8 +306,35 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// windows (dialogs such as Find & Replace, a cell's list), drop the
   /// input to them, refuse the commands that open one, drop drags that
   /// could move content (see [mouse]) and offer find through the editor's
-  /// own find bar ([findText]).
+  /// own find bar ([findText]). The helper is asked to set LibreOffice's
+  /// view read-only too (`viewReadOnly`, LibreOfficeKit's
+  /// `setViewReadOnly`), a second layer under the guards: LibreOffice
+  /// 26.8.3.1 then refuses typed text, but not a click on a form field or
+  /// a content control's check box, which still toggles it.
   bool get isGuardedReadOnly => isReadOnly && !_libreOfficeReadOnly;
+
+  /// What the helper was last asked: LibreOffice's view read-only. False
+  /// for a new helper.
+  bool _viewReadOnly = false;
+
+  /// False once this LibreOffice answered that it has no `setViewReadOnly`;
+  /// the editor's guards then hold the document alone.
+  bool _viewReadOnlyAvailable = true;
+
+  /// Asks the helper for LibreOffice's view read-only while the document is
+  /// [isGuardedReadOnly], and editable again when it no longer is.
+  void _syncViewReadOnly() {
+    if (_state != TomOfficeEditorState.open ||
+        _closing ||
+        _channel == null ||
+        !_viewReadOnlyAvailable) {
+      return;
+    }
+    final readOnly = isGuardedReadOnly;
+    if (readOnly == _viewReadOnly) return;
+    _viewReadOnly = readOnly;
+    _send(OfficeViewReadOnly(readOnly: readOnly));
+  }
 
   /// Whether the host asks for the document read-only.
   bool get readOnlyRequested => _hostReadOnly;
@@ -318,9 +345,9 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// again in that mode, so LibreOffice itself refuses edits (its dialogs,
   /// dragging text) or takes them again; the part shown stays. One with
   /// unsaved changes stays loaded as it is and is held by the editor's
-  /// guards ([isGuardedReadOnly]): its input is dropped, LibreOffice's
-  /// windows are closed, saving is refused, and its changes are there again
-  /// when the request ends.
+  /// guards ([isGuardedReadOnly]) and LibreOffice's view is set read-only:
+  /// its input is dropped, LibreOffice's windows are closed, saving is
+  /// refused, and its changes are there again when the request ends.
   void setReadOnly(bool readOnly) {
     if (readOnly == _hostReadOnly) return;
     officeTrail('host read-only: $readOnly');
@@ -329,6 +356,7 @@ class TomOfficeEditorController extends ChangeNotifier {
     _closeWindowsWhileGuarded();
     notifyListeners();
     _loadInRequestedMode();
+    _syncViewReadOnly();
   }
 
   /// Loads the open document again when it was loaded in another read-only
@@ -531,6 +559,7 @@ class TomOfficeEditorController extends ChangeNotifier {
     _windows.clear();
     _windowPaints.clear();
     _dirty = _canUndo = _canRedo = false;
+    _viewReadOnly = false;
   }
 
   void _fail(String message) {
@@ -707,6 +736,7 @@ class TomOfficeEditorController extends ChangeNotifier {
     notifyListeners();
     // The request changed while the document was loading.
     _loadInRequestedMode();
+    _syncViewReadOnly();
   }
 
   void _onError(int? id, String code, String message) {
@@ -730,6 +760,10 @@ class TomOfficeEditorController extends ChangeNotifier {
           kind: 'warning',
         );
         notifyListeners();
+      case 'viewReadOnlyUnavailable':
+        // The guards hold the document alone; nothing for the user.
+        _viewReadOnlyAvailable = false;
+        officeTrail('setViewReadOnly refused: the guards hold alone');
       case 'passwordCancelled':
         _fail('${host.name} could not be opened: no password was given.');
       case 'loadFailed':
@@ -2018,6 +2052,7 @@ class TomOfficeEditorController extends ChangeNotifier {
       _setState(TomOfficeEditorState.open);
       // A read-only request that came during the save.
       _loadInRequestedMode();
+      _syncViewReadOnly();
     } else {
       notifyListeners();
     }

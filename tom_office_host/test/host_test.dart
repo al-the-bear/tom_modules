@@ -540,6 +540,27 @@ void main() {
         expect(h.doc.calls, contains('paste text/html <b>x</b>'));
       },
     );
+
+    test(
+      'HOST-INPUT-6: viewReadOnly sets the view read-only and back; a '
+      'LibreOffice without the call answers viewReadOnlyUnavailable',
+      () async {
+        await h.open();
+        h.send(const OfficeViewReadOnly(readOnly: true));
+        h.send(const OfficeViewReadOnly(readOnly: false));
+        h.send(const OfficePing(id: 1));
+        await h.next<OfficePong>();
+        expect(
+          h.doc.calls,
+          containsAllInOrder(['viewReadOnly true', 'viewReadOnly false']),
+        );
+        expect(h.received.whereType<OfficeError>(), isEmpty);
+
+        h.doc.hasViewReadOnly = false;
+        h.send(const OfficeViewReadOnly(readOnly: true));
+        expect((await h.next<OfficeError>()).code, 'viewReadOnlyUnavailable');
+      },
+    );
   });
 
   group('HOST-CB callbacks', () {

@@ -37,6 +37,7 @@ password or typed text.
 | Open | `open` → `opened`, or `passwordNeeded` ↔ `password` | `documentLoadWithOptions`; the password is answered by the C trampoline during the load (once per answer, so a wrong one asks again) |
 | Tiles | `renderTile` → `tile` (BGRA on macOS) | `paintPartTile`; queued requests for one area are coalesced into the newest |
 | Input | `key`, `textInput`, `mouse`, `selection`, `copy` → `clipboard`, `paste` | `postKeyEvent`, `postWindowExtTextInputEvent` (window 0), `postMouseEvent`, `set*Selection`, `getTextSelection`, `paste` |
+| Read-only view | `viewReadOnly`; answered with `viewReadOnlyUnavailable` by a LibreOffice without the call | `setViewReadOnly` on the current view (`getView`): the view takes no typed text while the document stays writable; what else it refuses in 26.8.3.1 is in `_agent_guidelines/build.md` |
 | Commands | `uno`, `commandValues` → `values`, `view`, `setPart` | `postUnoCommand` from a second isolate (a modal dialog blocks the call until it closes), `getCommandValues`, `setClientZoom` / `setClientVisibleArea`, `setPart` |
 | Callbacks | `callback` (name and payload, uninterpreted) | every `LOK_CALLBACK_*` except the password ones |
 | Dialogs | `windowOpened`, `windowChanged`, `paintWindow` → `windowPixels`, `windowMouse`, `windowKey`, `windowTextInput`, `windowClose`, `jsDialog`; `dialogMode json` and `dialogEvent` answered with `jsonDialogsUnavailable` | `WINDOW` callbacks, `paintWindow(DPI)`, `postWindow*Event`, `postWindow` (close) |

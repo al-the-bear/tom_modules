@@ -409,4 +409,87 @@ void main() {
     );
     expect(await h.close(), 0);
   }, skip: _skip);
+
+  /// Waits [pause], then for a ping's answer, so that what LibreOffice did
+  /// after the commands sent before has arrived.
+  Future<void> settle(
+    Helper h, {
+    Duration pause = const Duration(seconds: 2),
+  }) async {
+    await Future<void>.delayed(pause);
+    final id = h.nextId;
+    h.send(OfficePing(id: id));
+    await h.next<OfficePong>(where: (p) => p.id == id);
+  }
+
+  /// Saves to a scratch file (LibreOffice reports the document unmodified
+  /// then), runs [act] and answers whether LibreOffice reported it modified.
+  var resets = 0;
+  Future<bool> modifies(Helper h, void Function() act) async {
+    final reset = await h.save('${scratch.path}/reset-${resets++}.fodt');
+    expect(reset.ok, isTrue, reason: '${reset.error}');
+    await settle(h, pause: const Duration(milliseconds: 500));
+    h.received.removeWhere((m) => m is OfficeCallback);
+    act();
+    await settle(h, pause: const Duration(seconds: 3));
+    return h.received.whereType<OfficeCallback>().any(
+      (c) => c.payload == '.uno:ModifiedStatus=true',
+    );
+  }
+
+  test('OFFICE-HOST-LO-5: viewReadOnly makes LibreOffice refuse typed text '
+      'and editing comes back with false; a click on a check-box content '
+      'control still toggles it (what setViewReadOnly does not cover in '
+      '26.8.3.1, _agent_guidelines/build.md)', () async {
+    // A text document whose first character is a check-box content control.
+    final path = '${scratch.path}/checkbox.fodt';
+    File(path).writeAsStringSync(
+      '<?xml version="1.0" encoding="UTF-8"?>\n'
+      '<office:document '
+      'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+      'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+      'xmlns:loext="urn:org:documentfoundation:names:experimental:office:'
+      'xmlns:loext:1.0" office:version="1.3" '
+      'office:mimetype="application/vnd.oasis.opendocument.text">'
+      '<office:body><office:text><text:p><loext:content-control '
+      'loext:checkbox="true" loext:checked="false" '
+      'loext:checked-state="\u2612" loext:unchecked-state="\u2610">\u2610'
+      '</loext:content-control> Accept</text:p><text:p>Body text.</text:p>'
+      '</office:text></office:body></office:document>',
+    );
+    void type(Helper h) {
+      for (final type in OfficeKeyEventType.values) {
+        h.send(OfficeKey(type: type, charCode: 0x58, keyCode: 0));
+      }
+    }
+
+    // The check box's middle: the text area starts at 1418 twips (2.5 cm
+    // margins) and the box is about 215 × 275 twips.
+    void clickBox(Helper h) {
+      for (final type in [OfficeMouseEventType.down, OfficeMouseEventType.up]) {
+        h.send(OfficeMouse(type: type, x: 1518, y: 1556));
+      }
+    }
+
+    final h = await start();
+    await h.open(path);
+    await settle(h);
+    h.send(const OfficeViewReadOnly(readOnly: true));
+    expect(await modifies(h, () => type(h)), isFalse, reason: 'typed text');
+    expect(h.received.whereType<OfficeError>(), isEmpty);
+    expect(
+      await modifies(h, () => clickBox(h)),
+      isTrue,
+      reason:
+          'LibreOffice now refuses the click on a read-only view: update '
+          'build.md and Forge\'s ui_authorization.md',
+    );
+    h.send(const OfficeViewReadOnly(readOnly: false));
+    // Out of the check box (its text takes no typing): Ctrl+End.
+    for (final type in OfficeKeyEventType.values) {
+      h.send(OfficeKey(type: type, charCode: 0, keyCode: 1029 | 0x2000));
+    }
+    expect(await modifies(h, () => type(h)), isTrue, reason: 'editable again');
+    expect(await h.close(), 0);
+  }, skip: _skip);
 }

@@ -1,3 +1,14 @@
+# Changelog
+
+## 0.6.0
+
+- New message `viewReadOnly` (`OfficeViewReadOnly`, code 39, Forge →
+  helper): makes the document's view read-only inside LibreOffice
+  (LibreOfficeKit's `setViewReadOnly`) while the document stays loaded
+  writable, or editable again. A helper older than this refuses the frame
+  as an unknown type and exits, so the editor and the helper are built
+  together.
+
 ## 0.5.0
 
 - `save` gains `keepPassword` (default `true`): for a document opened with a

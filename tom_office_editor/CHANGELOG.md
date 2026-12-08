@@ -25,6 +25,16 @@
   Find & Replace opens the editor's own find bar (`findText`:
   `.uno:ExecuteSearch` with the find command only, `SEARCH_NOT_FOUND`
   shown). Selecting text or cells by dragging works as before.
+- While a document is `isGuardedReadOnly` the controller asks the helper
+  for LibreOffice's view read-only too (`viewReadOnly`, LibreOfficeKit's
+  `setViewReadOnly`), and editable again when it no longer is: when the
+  request starts or ends, when such a document opens (a password, a file
+  that cannot be written) and after a save. A second layer under the
+  guards: LibreOffice 26.8.3.1 then refuses typed text, but a click on a
+  form field or a content control's check box still toggles it. A
+  LibreOffice without the call answers `viewReadOnlyUnavailable` and is not
+  asked again; the guards hold the document alone. `FakeOfficeHelperChannel`
+  takes `viewReadOnlyAvailable`.
 - In a read-only document the context menu and the ribbon grey out what
   `allowsCommand` refuses.
 - The mouse pointer follows `MOUSE_POINTER`'s CSS names (`pointer`,

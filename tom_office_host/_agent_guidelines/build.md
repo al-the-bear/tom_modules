@@ -115,3 +115,37 @@ tom_forge sample set (`TOM_OFFICE_SAMPLES`, default the quest's
 `samples/files`); without them it skips. Each helper it starts loads
 LibreOffice (about 1.5–3 GB of memory with a document), so it needs free
 memory: on a machine short of it, process starts stall.
+
+## What setViewReadOnly covers
+
+`viewReadOnly` calls LibreOfficeKit's `setViewReadOnly` on the helper's view.
+The office editor sends it while it holds a document read-only that
+LibreOffice holds writable (`isGuardedReadOnly`), under its own guards. What
+a read-only view refuses was checked against LibreOffice 26.8.3.1 on macOS
+(2026-12-08): each route on a document opened writable with the view set
+read-only, the document saved to a scratch file before each route (so
+`.uno:ModifiedStatus=true` names the route that changed it).
+
+| Route | Writer | Calc | Impress |
+| --- | --- | --- | --- |
+| A key with a character (`key` with `charCode`) | refused | refused | — |
+| Input-method text (`textInput`) | refused | — | — |
+| Return, Backspace, Delete (`key` without a character) | change it | Delete changes it | — |
+| `paste` | changes it | changes it | changes it |
+| Editing UNO commands (`.uno:Bold`, `.uno:InsertPagebreak`, `.uno:InsertRows`, `.uno:InsertPage`, `.uno:DeletePage`, Replace All through `.uno:ExecuteSearch`) | change it | change it | change it |
+| Dialog commands (`.uno:SearchDialog`, `.uno:FontDialog`, `.uno:FormatCellDialog`, `.uno:PageSetup`) | the dialog opens | the dialog opens | the dialog opens |
+| A click on a check-box content control or a legacy form check box (`FORMCHECKBOX`) | toggles it | — | — |
+
+Drags and a double click followed by typing changed nothing in the check,
+but not because of the read-only view (they did not change the scratch
+documents either way), so they say nothing about it. After
+`viewReadOnly false` every route edits again.
+
+So a read-only view is a second layer under the editor's guards, not a
+replacement: the guards drop every route above but the click on a check box,
+which the read-only view does not stop either (the tom_forge todo
+`forgero7d_alhi-office-guarded-click-gap-after-view-read-only` decides how to
+close it). `OFFICE-HOST-LO-5` keeps the typed text refused, editing back
+after `false`, and the click on a check-box content control still toggling
+it: it fails once a later LibreOffice refuses the click, and then this
+section and Forge's `ui_authorization.md` are to be updated.

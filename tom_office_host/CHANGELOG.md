@@ -1,3 +1,13 @@
+# Changelog
+
+## 0.5.0
+
+- `viewReadOnly` (protocol 0.6.0) calls LibreOfficeKit's `setViewReadOnly`
+  on the document's view (`getView`); a LibreOffice whose document class
+  lacks the call answers `viewReadOnlyUnavailable`. What a read-only view
+  refuses in LibreOffice 26.8.3.1 (typed text only) is recorded in
+  `_agent_guidelines/build.md` and kept by `OFFICE-HOST-LO-5`.
+
 ## 0.4.0
 
 - A `save` with `keepPassword: false` of a document opened with a password

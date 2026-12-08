@@ -45,6 +45,7 @@ void main() {
       LokDocumentSlot.postWindowExtTextInputEvent,
     );
     expect(names.indexOf('paintWindowDPI'), LokDocumentSlot.paintWindowDPI);
+    expect(names.indexOf('setViewReadOnly'), LokDocumentSlot.setViewReadOnly);
   });
 
   test('LOK-SLOTS-2: a slot is present only inside nSize', () {

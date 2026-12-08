@@ -876,6 +876,100 @@ void main() {
       await closeEditor(tester, c);
     });
 
+    testWidgets('OE-RO-9: a document held read-only by the guards asks the '
+        "helper for LibreOffice's view read-only (viewReadOnly), and "
+        'editable again when the request ends; a document LibreOffice loads '
+        'read-only is not asked', (tester) async {
+      final host = TestHost();
+      final c = await openEditor(tester, host);
+      final channel = host.helper.last;
+      List<bool> asked(FakeOfficeHelperChannel channel) => [
+        for (final m in channel.sentOf<OfficeViewReadOnly>()) m.readOnly,
+      ];
+      expect(asked(channel), isEmpty, reason: 'an editable document');
+      channel.callback('STATE_CHANGED', '.uno:ModifiedStatus=true');
+      await tester.pump();
+
+      c.setReadOnly(true);
+      await settle(tester);
+      expect(c.isGuardedReadOnly, isTrue);
+      expect(asked(channel), [true]);
+      c.typeText('x');
+      expect(channel.sentOf<OfficeKey>(), isEmpty, reason: 'the guards stay');
+
+      c.setReadOnly(false);
+      await settle(tester);
+      expect(asked(channel), [true, false]);
+      expect(host.helper.channels, hasLength(1), reason: 'still loaded');
+
+      // Clean now: the request reloads it read-only, LibreOffice holds it.
+      channel.callback('STATE_CHANGED', '.uno:ModifiedStatus=false');
+      await tester.pump();
+      c.setReadOnly(true);
+      await settle(tester);
+      expect(host.helper.channels, hasLength(2), reason: 'reloaded');
+      expect(c.isGuardedReadOnly, isFalse);
+      expect(asked(host.helper.last), isEmpty);
+      expect(asked(channel), [true, false], reason: 'nothing to the old one');
+      await closeEditor(tester, c);
+    });
+
+    testWidgets('OE-RO-10: a document opened with a password asks for the '
+        'view read-only when it opens', (tester) async {
+      final host = TestHost(
+        helper: FakeOfficeHelperLauncher(
+          channelFor: () => FakeOfficeHelperChannel(password: 'secret'),
+        ),
+      );
+      final c = await openEditor(tester, host);
+      expect(c.state, TomOfficeEditorState.password);
+      c.answerPassword('secret');
+      await settle(tester);
+      expect(c.state, TomOfficeEditorState.open);
+      expect(c.readOnlyReason, TomOfficeReadOnlyReason.passwordProtected);
+      expect(c.isGuardedReadOnly, isTrue);
+      expect(
+        [
+          for (final m in host.helper.last.sentOf<OfficeViewReadOnly>())
+            m.readOnly,
+        ],
+        [true],
+      );
+      await closeEditor(tester, c);
+    });
+
+    testWidgets('OE-RO-11: a LibreOffice without setViewReadOnly is asked '
+        'once; the guards hold the document alone, without a notice', (
+      tester,
+    ) async {
+      final host = TestHost(
+        helper: FakeOfficeHelperLauncher(
+          channelFor: () =>
+              FakeOfficeHelperChannel(viewReadOnlyAvailable: false),
+        ),
+      );
+      final c = await openEditor(tester, host);
+      final channel = host.helper.last;
+      channel.callback('STATE_CHANGED', '.uno:ModifiedStatus=true');
+      await tester.pump();
+      final notices = host.notices.length;
+
+      c.setReadOnly(true);
+      await settle(tester);
+      expect(channel.sentOf<OfficeViewReadOnly>(), hasLength(1));
+      expect(host.notices, hasLength(notices), reason: 'no notice');
+      expect(c.state, TomOfficeEditorState.open);
+      c.typeText('x');
+      expect(channel.sentOf<OfficeKey>(), isEmpty, reason: 'the guards hold');
+
+      c.setReadOnly(false);
+      await settle(tester);
+      c.setReadOnly(true);
+      await settle(tester);
+      expect(channel.sentOf<OfficeViewReadOnly>(), hasLength(1));
+      await closeEditor(tester, c);
+    });
+
     testWidgets('OE-PW-1: a wrong password asks again; the right one opens '
         'read-only; Save as copy keeps the password (DPOE-3)', (tester) async {
       late FakeOfficeHelperChannel channel;

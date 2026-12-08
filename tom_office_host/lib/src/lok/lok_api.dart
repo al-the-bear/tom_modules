@@ -229,6 +229,11 @@ abstract interface class LokDocument {
   /// `paste`.
   bool paste(String mimeType, String data);
 
+  /// `setViewReadOnly` on the current view (`getView`): the view takes no
+  /// edit inside LibreOffice while the document stays writable, or takes
+  /// edits again. False when this LibreOffice lacks the call.
+  bool setViewReadOnly(bool readOnly);
+
   /// `postUnoCommand` with `notifyWhenFinished`, from another thread (a
   /// second isolate): some dialogs run modally inside it and block the
   /// calling thread until they close.

@@ -117,6 +117,7 @@ class FakeDocument implements LokDocument {
   int _part = 0;
   bool saveOk = true;
   bool hasExtTextInput = true;
+  bool hasViewReadOnly = true;
 
   /// Called when a UNO command is posted; completes when it "returns".
   Future<void> Function(String command, String args)? onUno;
@@ -207,6 +208,13 @@ class FakeDocument implements LokDocument {
   bool paste(String mimeType, String data) {
     calls.add('paste $mimeType $data');
     return mimeType != 'image/png';
+  }
+
+  @override
+  bool setViewReadOnly(bool readOnly) {
+    if (!hasViewReadOnly) return false;
+    calls.add('viewReadOnly $readOnly');
+    return true;
   }
 
   @override

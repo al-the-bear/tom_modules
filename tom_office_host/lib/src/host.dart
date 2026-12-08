@@ -441,6 +441,13 @@ class OfficeHost {
         if (!_document.paste(mimeType, data)) {
           throw _Refused('pasteFailed', 'LibreOffice refused $mimeType');
         }
+      case OfficeViewReadOnly(:final readOnly):
+        if (!_document.setViewReadOnly(readOnly)) {
+          throw const _Refused(
+            'viewReadOnlyUnavailable',
+            'this LibreOffice has no setViewReadOnly',
+          );
+        }
     }
   }
 

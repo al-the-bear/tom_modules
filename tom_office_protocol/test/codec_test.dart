@@ -214,6 +214,7 @@ final List<OfficeMessage> samples = [
     data: {'text/plain;charset=utf-8': 'Hallo\nWelt', 'text/html': '<b>x</b>'},
   ),
   const OfficePaste(mimeType: 'text/html', data: '<p>pasted</p>'),
+  const OfficeViewReadOnly(readOnly: true),
 ];
 
 void main() {
@@ -239,7 +240,8 @@ void main() {
         'save', 'saved', 'windowOpened', 'windowChanged', 'paintWindow', //
         'windowPixels', 'windowMouse', 'windowKey', 'windowTextInput', //
         'windowClose', 'jsDialog', 'dialogEvent', 'dialogMode', 'ping', //
-        'pong', 'close', 'closed', 'error', 'copy', 'clipboard', 'paste',
+        'pong', 'close', 'closed', 'error', 'copy', 'clipboard', 'paste', //
+        'viewReadOnly',
       ]);
     });
 
