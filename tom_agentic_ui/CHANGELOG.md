@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `PromptQueueView.readOnly` and `readOnlyTooltip`: a host that lets the
+  user only read the queue disables Send next, Retry, Move up, Move down and
+  Remove, under its tooltip; the items stay shown.
+
 ## 0.1.0
 
 - The agent and chat views and controllers over `tom_core_agentic`, taken
