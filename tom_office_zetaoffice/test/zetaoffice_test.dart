@@ -489,4 +489,126 @@ void main() {
     );
     expect(zetaOfficeReason('  '), 'ZetaOffice gave no reason.');
   });
+
+  testWidgets('ZO-17: a document held read-only before it starts is loaded '
+      'read-only; save, undo and redo are refused', (tester) async {
+    final tab = _Tab(cache: TomZetaOfficeCacheState.ready);
+    tab.controller.setReadOnly(true);
+    await tab.pump(tester);
+    final page = tab.channel.loaded.single;
+    expect(page.toString(), '${FakeZetaOfficeServing.page}?readOnly=1');
+    tab.channel.emit({'type': 'ready'});
+    tab.channel.emit({
+      'type': 'loaded',
+      'kind': 'text',
+      'product': 'ZetaOffice 24.2.8.0.beta1',
+      'readOnly': true,
+      'unsaved': false,
+    });
+    tab.channel.emit({'type': 'history', 'canUndo': true, 'canRedo': true});
+    await tester.pump();
+    final c = tab.controller;
+    expect((c.isReadOnly, c.isLoadedReadOnly), (true, true));
+    expect(c.isSwitchingReadOnly, isFalse, reason: 'already read-only');
+    tab.answerSaves(utf8.encode('never'));
+    expect(await _drive(tester, c.save()), TomOfficeSaveOutcome.refused);
+    await _drive(tester, c.undo());
+    await _drive(tester, c.redo());
+    expect(tab.channel.calls, isEmpty, reason: 'nothing reached the page');
+    expect(await tab.host.text(), 'original');
+    await tab.close(tester);
+  });
+
+  testWidgets('ZO-18: an open document with unsaved changes is switched '
+      'read-only with them, refuses save, and saves them once editable '
+      'again', (tester) async {
+    final tab = _Tab(cache: TomZetaOfficeCacheState.ready);
+    await tab.pump(tester);
+    await tab.loaded(tester);
+    final c = tab.controller;
+    tab.channel.emit({'type': 'modified', 'value': true});
+    await tester.pump();
+    expect(c.isDirty, isTrue);
+
+    c.setReadOnly(true);
+    await tester.pump();
+    expect(tab.channel.calls, ['setReadOnly(true)']);
+    expect(c.isSwitchingReadOnly, isTrue);
+    expect(await _drive(tester, c.save()), TomOfficeSaveOutcome.refused);
+    // LibreOffice loaded the copy read-only; its modified flag is gone.
+    tab.channel
+      ..emit({
+        'type': 'loaded',
+        'kind': 'text',
+        'product': 'ZetaOffice 24.2.8.0.beta1',
+        'readOnly': true,
+        'unsaved': true,
+      })
+      ..emit({'type': 'modified', 'value': false});
+    await tester.pump();
+    expect((c.isLoadedReadOnly, c.isSwitchingReadOnly), (true, false));
+    expect(c.isDirty, isTrue, reason: 'the unsaved changes came along');
+    expect(await _drive(tester, c.save()), TomOfficeSaveOutcome.refused);
+    expect(tab.channel.calls, ['setReadOnly(true)'], reason: 'no save sent');
+
+    c.setReadOnly(false);
+    await tester.pump();
+    expect(tab.channel.calls.last, 'setReadOnly(false)');
+    tab.channel
+      ..emit({
+        'type': 'loaded',
+        'kind': 'text',
+        'product': 'ZetaOffice 24.2.8.0.beta1',
+        'readOnly': false,
+        'unsaved': true,
+      })
+      ..emit({'type': 'modified', 'value': true});
+    await tester.pump();
+    expect((c.isReadOnly, c.isLoadedReadOnly, c.isDirty), (false, false, true));
+    tab.answerSaves(utf8.encode('kept changes'));
+    expect(await _drive(tester, c.save()), TomOfficeSaveOutcome.saved);
+    await tester.pump();
+    expect(await _drive(tester, tab.host.text()), 'kept changes');
+    expect(c.isDirty, isFalse);
+    await tab.close(tester);
+  });
+
+  testWidgets('ZO-19: a switch the page cannot make is reported once; the '
+      'request stays held', (tester) async {
+    final tab = _Tab(cache: TomZetaOfficeCacheState.ready);
+    await tab.pump(tester);
+    await tab.loaded(tester);
+    final c = tab.controller;
+    c.setReadOnly(true);
+    await tester.pump();
+    tab.channel.emit({
+      'type': 'error',
+      'code': 'setReadOnlyFailed',
+      'message': 'IOException',
+    });
+    await tester.pump();
+    expect(c.isSwitchingReadOnly, isFalse);
+    expect(tab.host.notices.last.$1, 'error');
+    expect(tab.host.notices.last.$2, contains('could not be switched'));
+    expect(c.isReadOnly, isTrue);
+    expect(await _drive(tester, c.save()), TomOfficeSaveOutcome.refused);
+
+    // A page that loads it in the other mode than asked is not asked again
+    // and again.
+    c.setReadOnly(false);
+    c.setReadOnly(true);
+    await tester.pump();
+    final asked = tab.channel.calls.length;
+    tab.channel.emit({
+      'type': 'loaded',
+      'kind': 'text',
+      'product': 'ZetaOffice 24.2.8.0.beta1',
+      'readOnly': false,
+      'unsaved': false,
+    });
+    await tester.pump();
+    expect(tab.channel.calls.length, asked, reason: 'no retry loop');
+    expect(tab.host.notices.last.$2, contains('could not be switched'));
+    await tab.close(tester);
+  });
 }

@@ -156,6 +156,23 @@ class TomZetaOfficeController extends ChangeNotifier {
   Uri? get pageUri => _page;
   Uri? _page;
 
+  /// Whether the document is held read-only at the host's request
+  /// ([setReadOnly]): save, undo and redo are refused, and ZetaOffice shows
+  /// the document read-only (LibreOffice refuses every edit and greys out
+  /// its editing commands, without *Edit Document*). Selecting, copying,
+  /// finding, scrolling and zooming work.
+  bool get isReadOnly => _readOnly;
+  bool _readOnly = false;
+
+  /// Whether the document ZetaOffice shows is loaded read-only (LibreOffice's
+  /// own state, as the page last reported it).
+  bool get isLoadedReadOnly => _loadedReadOnly;
+  bool _loadedReadOnly = false;
+
+  /// The mode the page was last asked to switch the document to, until it
+  /// reports the document loaded again.
+  bool? _switchingTo;
+
   final _notices = StreamController<TomOfficeNotice>.broadcast();
 
   /// Notices to show; the view hands them to the host.
@@ -260,6 +277,9 @@ class TomZetaOfficeController extends ChangeNotifier {
     _conflict = false;
     _unsaved = false;
     _dirty = _canUndo = _canRedo = false;
+    _loadedReadOnly = false;
+    _switchingTo = null;
+    _mismatchAccepted = false;
     try {
       _revision = await host.files.revisionOf(host.filePath);
       if (_revision == null) {
@@ -273,6 +293,12 @@ class TomZetaOfficeController extends ChangeNotifier {
         onSave: _receiveSave,
         onSaveCopy: _receiveCopy,
       );
+      // Asked before the start: the page loads it read-only at once.
+      if (_readOnly) {
+        _page = _page!.replace(
+          queryParameters: {..._page!.queryParameters, 'readOnly': '1'},
+        );
+      }
       _startedAt = DateTime.now();
       _startTimer?.cancel();
       _startTimer = Timer(startTimeout, () {
@@ -335,7 +361,10 @@ class TomZetaOfficeController extends ChangeNotifier {
         if (_product != null && _product!.trim().isNotEmpty) {
           unawaited(files.recordProduct(_product!.trim()));
         }
+        _onLoadedMode(m);
         _set(TomZetaOfficeState.open);
+        notifyListeners();
+        _syncReadOnly();
       case 'modified':
         final dirty = m['value'] == true;
         if (dirty) _unsaved = false;
@@ -366,7 +395,17 @@ class TomZetaOfficeController extends ChangeNotifier {
         final code = '${m['code'] ?? ''}';
         final message = '${m['message'] ?? ''}';
         zetaTrail('page error $code');
-        if (_state == TomZetaOfficeState.starting) {
+        if (code == 'setReadOnlyFailed') {
+          // The document stays as it was; the guards still hold a
+          // read-only request.
+          _switchingTo = null;
+          _notice(
+            '${host.name} could not be switched '
+            '${_readOnly ? 'to read-only' : 'back to editing'}: $message',
+            kind: 'error',
+          );
+          notifyListeners();
+        } else if (_state == TomZetaOfficeState.starting) {
           _fail(switch (code) {
             'notIsolated' =>
               'ZetaOffice needs a cross-origin isolated page: $message',
@@ -384,14 +423,80 @@ class TomZetaOfficeController extends ChangeNotifier {
     }
   }
 
+  // ---------------------------------------------------------- read-only
+
+  /// Holds the document read-only ([readOnly] true) or lets it be edited
+  /// again, at the host's request (the user's authorization grades the
+  /// editor `read`). An open document is loaded again in the asked mode
+  /// from a copy in the page's memory, its unsaved changes kept (they are
+  /// saved once it is editable again); a starting one opens in it.
+  void setReadOnly(bool readOnly) {
+    if (readOnly == _readOnly) return;
+    _readOnly = readOnly;
+    zetaTrail('read-only ${readOnly ? 'on' : 'off'}');
+    notifyListeners();
+    host.historyChanged();
+    _syncReadOnly();
+  }
+
+  /// Whether the page is switching the document between read-only and
+  /// editing.
+  bool get isSwitchingReadOnly => _switchingTo != null;
+
+  void _onLoadedMode(Map<String, Object?> m) {
+    _loadedReadOnly = m['readOnly'] == true;
+    if (m['unsaved'] == true && !_unsaved) {
+      // The changes came along in the copy; read-only, LibreOffice may not
+      // keep the document's modified flag.
+      _unsaved = true;
+      host.historyChanged();
+    }
+    final asked = _switchingTo;
+    _switchingTo = null;
+    if (asked != null && asked != _loadedReadOnly) {
+      zetaTrail('the page could not switch the document');
+      _notice(
+        '${host.name} could not be switched '
+        '${asked ? 'to read-only' : 'back to editing'}.',
+        kind: 'error',
+      );
+      // Not asked again: the request stays held by the guards.
+      _mismatchAccepted = true;
+    }
+  }
+
+  bool _mismatchAccepted = false;
+
+  /// Asks the page for the requested mode when the open document is in the
+  /// other one.
+  void _syncReadOnly() {
+    if (_state != TomZetaOfficeState.open || _switchingTo != null) return;
+    if (_loadedReadOnly == _readOnly) {
+      _mismatchAccepted = false;
+      return;
+    }
+    if (_mismatchAccepted) return;
+    final channel = _channel;
+    if (channel == null) return;
+    _switchingTo = _readOnly;
+    zetaTrail('switching to ${_readOnly ? 'read-only' : 'editing'}');
+    notifyListeners();
+    unawaited(channel.call('setReadOnly', [_readOnly]));
+  }
+
   // ------------------------------------------------------------- saving
 
   /// Saves: ZetaOffice stores the document in place in its own format
   /// (`store()`, which clears the modified flag), the page posts the bytes,
   /// and they replace the file while it is the one read. A failed or
-  /// timed-out save is reported and leaves the document dirty.
+  /// timed-out save is reported and leaves the document dirty. Refused
+  /// while the document is read-only ([isReadOnly]) or being switched.
   Future<TomOfficeSaveOutcome> save() async {
-    if (_state != TomZetaOfficeState.open) return TomOfficeSaveOutcome.refused;
+    if (_state != TomZetaOfficeState.open ||
+        _readOnly ||
+        _switchingTo != null) {
+      return TomOfficeSaveOutcome.refused;
+    }
     final channel = _channel;
     if (channel == null) return TomOfficeSaveOutcome.refused;
     _set(TomZetaOfficeState.saving);
@@ -541,14 +646,18 @@ class TomZetaOfficeController extends ChangeNotifier {
 
   // ------------------------------------------------------------ history
 
-  /// ZetaOffice's undo (`.uno:Undo`).
+  /// ZetaOffice's undo (`.uno:Undo`); none while read-only.
   Future<void> undo() async {
-    if (_state == TomZetaOfficeState.open) await _channel?.call('undo');
+    if (_state == TomZetaOfficeState.open && !_readOnly) {
+      await _channel?.call('undo');
+    }
   }
 
-  /// ZetaOffice's redo (`.uno:Redo`).
+  /// ZetaOffice's redo (`.uno:Redo`); none while read-only.
   Future<void> redo() async {
-    if (_state == TomZetaOfficeState.open) await _channel?.call('redo');
+    if (_state == TomZetaOfficeState.open && !_readOnly) {
+      await _channel?.call('redo');
+    }
   }
 
   // ---------------------------------------------------- external changes
@@ -587,6 +696,7 @@ class TomZetaOfficeController extends ChangeNotifier {
     _startTimer?.cancel();
     final wasDirty = isDirty || _canUndo;
     _dirty = _unsaved = _canUndo = _canRedo = false;
+    _switchingTo = null;
     _set(TomZetaOfficeState.processGone);
     _notice(
       'The web content process showing ${host.name} was ended by the '
@@ -639,6 +749,17 @@ class TomZetaOfficeController extends ChangeNotifier {
   /// Test hook: runs [source] in the page.
   Future<void> runInPageForTest(String source) async =>
       _channel?.call('run', [source]);
+
+  /// Test hook: tries what a user of a read-only document could through
+  /// ZetaOffice's dispatcher (*Edit Document*, typing, deleting, *Replace
+  /// All*) and answers what the document is then: `readOnly` (LibreOffice
+  /// still holds it read-only), `modified`, `unchanged` (its text) and
+  /// `results` (each command's outcome).
+  Future<Map<String, Object?>> probeReadOnlyForTest() async {
+    final answer = pageMessagesForTest.firstWhere((m) => m['type'] == 'probe');
+    await _channel?.call('probeReadOnly');
+    return answer.timeout(const Duration(seconds: 30));
+  }
 
   /// Test hook: the document's text (a text document's body, a sheet's A1,
   /// a slide's first shape).

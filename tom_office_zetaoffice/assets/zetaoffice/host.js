@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 //
 // The main thread of TomZetaOfficeView's page. The query names the cached
-// ZetaOffice files (`zeta`), the document (`doc`, `name`) and where the saved
-// bytes go (`save`, `copy`). Everything the page says goes to Dart through the
+// ZetaOffice files (`zeta`), the document (`doc`, `name`), where the saved
+// bytes go (`save`, `copy`) and whether it opens read-only (`readOnly=1`). Everything the page says goes to Dart through the
 // `forge` JavaScript handler; Dart calls `window.forgeBridge`.
 'use strict';
 (function () {
@@ -14,7 +14,11 @@
   const name = params.get('name') || 'document';
   const saveUrl = params.get('save');
   const copyUrl = params.get('copy');
+  const readOnly = params.get('readOnly') === '1';
   const dir = '/tmp/office';
+  // The copies a switch between read-only and editing loads, each in a
+  // folder of its own so the file keeps its name.
+  let held = 0;
   const docPath = dir + '/' + name;
 
   function post(message) {
@@ -81,9 +85,19 @@
     },
     undo() { send({ cmd: 'undo' }); },
     redo() { send({ cmd: 'redo' }); },
-    // Test hooks: an edit through UNO, and the text read back.
+    // The document loaded again read-only (true) or for editing (false),
+    // its unsaved changes kept.
+    setReadOnly(value) {
+      held += 1;
+      const folder = dir + '/held/' + held;
+      try { fs().mkdirTree(folder); } catch (e) { /* there already */ }
+      send({ cmd: 'setReadOnly', readOnly: !!value, url: 'file://' + folder + '/' + name, filter: filters[ext] || '' });
+    },
+    // Test hooks: an edit through UNO, the text read back, and what a
+    // read-only document refuses.
     edit(text) { send({ cmd: 'edit', text: String(text) }); },
     read() { send({ cmd: 'read' }); },
+    probeReadOnly() { send({ cmd: 'probeReadOnly' }); },
     // Test hook: runs [source] in the page (the evaluation's measuring
     // scripts post their results through the forge handler themselves).
     run(source) { (0, eval)(String(source)); },
@@ -131,7 +145,7 @@
         const bytes = new Uint8Array(await response.arrayBuffer());
         try { fs().mkdirTree(dir + '/copy'); } catch (e) { /* there already */ }
         fs().writeFile(docPath, bytes);
-        port.postMessage({ cmd: 'load', url: 'file://' + docPath, name });
+        port.postMessage({ cmd: 'load', url: 'file://' + docPath, name, readOnly });
       } catch (e) {
         post({ type: 'error', code: 'loadFailed', message: String(e) });
       }

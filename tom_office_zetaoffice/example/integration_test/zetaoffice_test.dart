@@ -184,4 +184,81 @@ void main() {
     expect(File(path).readAsBytesSync(), before, reason: 'file untouched');
     await _drive(tester, z.close(), 'close');
   }, timeout: const Timeout(Duration(minutes: 10)));
+
+  testWidgets('ZO-IT-3: a document switched read-only refuses what a user '
+      'tries, keeps its unsaved changes and saves them once it is editable '
+      'again', (tester) async {
+    await tester.pumpWidget(const ZetaOfficeExampleApp());
+    final page = tester.state<ZetaOfficeExamplePageState>(
+      find.byType(ZetaOfficeExamplePage),
+    );
+    // `--dart-define=ZETA_SNAPSHOTS=<folder>` keeps a picture of each
+    // read-only document (LibreOffice's read-only bar).
+    const snapshots = String.fromEnvironment('ZETA_SNAPSHOTS');
+    for (final sample in samples) {
+      // The sheet is switched without unsaved changes (the copy route).
+      final dirty = sample != 'sheet.xlsx';
+      _step('--- read-only $sample (unsaved changes: $dirty)');
+      final first = 'ZETARO${sample.split('.').first.toUpperCase()}ONE';
+      final second = 'ZETARO${sample.split('.').first.toUpperCase()}TWO';
+      final z = await _open(tester, page, () => page.openSample(sample));
+      final path = page.filePath!;
+      if (dirty) {
+        await _drive(tester, z.editForTest(first), 'edit');
+        await _until(tester, () => z.isDirty, 'dirty', seconds: 60);
+      }
+
+      z.setReadOnly(true);
+      await _until(
+        tester,
+        () => z.isLoadedReadOnly && !z.isSwitchingReadOnly,
+        'read-only',
+        seconds: 120,
+      );
+      expect(z.isDirty, dirty, reason: '$sample: unsaved changes kept');
+      if (dirty) {
+        expect(await _drive(tester, z.readForTest(), 'read'), contains(first));
+      }
+      final probe = await _drive(tester, z.probeReadOnlyForTest(), 'probe');
+      _step('probe: $probe');
+      expect(probe['readOnly'], isTrue, reason: '$sample: no Edit Document');
+      expect(probe['unchanged'], isTrue, reason: '$sample: nothing edited');
+      final results = probe['results'] as Map? ?? const {};
+      for (final command in ['.uno:RunMacro', '.uno:Save', '.uno:SaveAs']) {
+        expect(results[command], 'refused', reason: '$sample: $command');
+      }
+      for (final command in ['.uno:Copy', '.uno:SearchDialog']) {
+        expect(results[command], 'offered', reason: '$sample: $command');
+      }
+      if (snapshots.isNotEmpty) {
+        await tester.pump(const Duration(seconds: 2));
+        final png = await _drive(tester, z.snapshotForTest(), 'snapshot');
+        if (png != null) {
+          File('$snapshots/read_only_$sample.png').writeAsBytesSync(png);
+        }
+      }
+      final refused = await _drive(tester, z.save(), 'save');
+      expect(refused.name, 'refused', reason: '$sample: no save');
+
+      z.setReadOnly(false);
+      await _until(
+        tester,
+        () => !z.isLoadedReadOnly && !z.isSwitchingReadOnly,
+        'editable',
+        seconds: 120,
+      );
+      expect(z.isDirty, dirty, reason: '$sample: still unsaved');
+      await _drive(tester, z.editForTest(second), 'edit');
+      await _until(tester, () => z.isDirty, 'dirty', seconds: 60);
+      final outcome = await _drive(tester, z.save(), 'save', seconds: 180);
+      expect(outcome.name, 'saved', reason: '$sample: save');
+      final saved = await _zipText(tester, path);
+      expect(saved, contains(second), reason: '$sample: the new change');
+      if (dirty) {
+        expect(saved, contains(first), reason: '$sample: the kept change');
+      }
+      _step('read-only $sample ok');
+    }
+    await _drive(tester, page.zeta!.close(), 'close');
+  }, timeout: const Timeout(Duration(minutes: 30)));
 }

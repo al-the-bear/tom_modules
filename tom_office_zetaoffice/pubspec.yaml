@@ -5,7 +5,7 @@ description: >-
   office editor's host interface, the download and cache of ZetaOffice's
   files, the local server that hands them to the webview; fakes for tests
   (testing.dart). License: BSD-3-Clause.
-version: 0.1.0
+version: 0.2.0
 publish_to: none
 repository: https://github.com/al-the-bear/tom_modules
 
