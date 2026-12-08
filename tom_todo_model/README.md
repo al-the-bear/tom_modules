@@ -36,7 +36,7 @@ document section.
     which stays out of the todo and reminder handling until it gets a todo
     status. `TomTodoStatus.isOpen`, `needsAttention` and `isTerminal` group
     them.
-  - **Item types.** `todo`, `reminder` and `issue` are stored (`itemTypes`);
+  - **Item types.** `todo`, `reminder`, `issue` and `dependency-change` are stored (`itemTypes`);
     `journal-entry`, `mindmap-node` and `email` are computed by
     `types([TomItemTypeContext])` from the item's memberships, its home and
     its mail extension, and cannot be set (`addType` refuses them).
@@ -112,7 +112,7 @@ order); in the model they are `TomItemWorkflow` fields.
 | `product` | `product` | any todo | a product id of the todo's quest (`tomProductIdPattern`); no default |
 | `release` | `release` | a release todo | `<product>@<version>` (`tomReleasePattern`) |
 | `release_phase` | `releasePhase` | a release phase todo | the phase id it serves |
-| `change_item` | `changeItem` | a todo planned into a release | `<product>@<version>#CI-<n>` (`tomChangeItemPattern`) |
+| `change_item` | `changeItem` | a todo planned into a release | `<product>@<version>#<change item id>`, the id of its entry in the release's `PRM` change set (`CHI-ITEM-<n>`; `tomChangeItemPattern` accepts any list-item id) |
 | `phases` | `phases` | a group | a list of non-empty lists of member ids |
 | `group_kind` | `groupKind` (`TomTodoGroupKind`) | a group | `release`, `release_phase` or `candidates`; none for an ordinary group |
 | `work_type` | `workType` | a group | the process that runs it when queued, or `none` |
@@ -159,6 +159,13 @@ when absent), `reporter` (`login` or `name`), `report` (`repo`, `number`,
 `at`) and `migrated_from` (`repo`, `number`, `ids`). Only an issue may carry
 an issue id, `<KEY>-<date code><two letters>[<letter>]`
 (`tomIssueIdPattern`).
+
+**The dependency change item.** An item of the stored type
+`dependency-change` is an entry of the dependency changes of a release's
+`PRM` (tom_specs_model, schema `dependency-change`), never an entry of a todo
+file: its specification fields are under `spec`. Only it may carry a
+dependency change id, `DEP-<n>` (`tomDependencyChangeIdPattern`,
+`tomIsDependencyChangeId`).
 
 **What `check()` refuses on one item:**
 - a `group_kind` on a todo that is no group; a release todo without

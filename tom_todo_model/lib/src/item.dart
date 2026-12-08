@@ -38,6 +38,11 @@ enum TomItemType {
   /// [TomItem.issue] extension; only an issue may carry an issue id.
   issue('issue', stored: true),
 
+  /// Stored: a dependency change, an entry of the dependency changes of a
+  /// release's `PRM` (tom_specs_model); only it may carry a dependency change
+  /// id, `DEP-<n>` ([tomDependencyChangeIdPattern]).
+  dependencyChange('dependency-change', stored: true),
+
   /// Computed: the item is a member of a journal.
   journalEntry('journal-entry', stored: false),
 
@@ -52,8 +57,8 @@ enum TomItemType {
   /// The name in the files and the specifications.
   final String wire;
 
-  /// True for `todo`, `reminder` and `issue`, the types written into the
-  /// files.
+  /// True for `todo`, `reminder`, `issue` and `dependency-change`, the types
+  /// written into the files.
   final bool stored;
 
   /// True for the types answered from memberships and extensions.
@@ -640,7 +645,8 @@ class TomItemWorkflow {
   /// The phase id a release phase todo serves.
   String? releasePhase;
 
-  /// The change item this todo is, `<product>@<version>#CI-<n>`.
+  /// The change item this todo is, `<product>@<version>#<change item id>`
+  /// (`CHI-ITEM-<n>`, its entry in the release's `PRM`).
   String? changeItem;
 
   /// The process that runs the group when it is queued (a process id), or
@@ -825,7 +831,7 @@ class TomItemWorkflow {
     }
     if (changeItem != null && !tomChangeItemRe.hasMatch(changeItem!)) {
       throw FormatException(
-        'Todo "change_item" must read <product>@<version>#CI-<n>: "$changeItem"',
+        'Todo "change_item" must read <product>@<version>#<change item id>: "$changeItem"',
       );
     }
     if (releasePhase != null && !tomFolderNameRe.hasMatch(releasePhase!)) {
@@ -1661,7 +1667,8 @@ class TomItem {
         if (switch (type) {
           TomItemType.todo ||
           TomItemType.reminder ||
-          TomItemType.issue => hasStoredType(type),
+          TomItemType.issue ||
+          TomItemType.dependencyChange => hasStoredType(type),
           TomItemType.journalEntry => kinds.contains(TomContainerKind.journal),
           TomItemType.mindmapNode =>
             context.home == TomContainerKind.mindmap ||
@@ -1765,6 +1772,13 @@ class TomItem {
     if (tomIsIssueId(id) && !hasStoredType(TomItemType.issue)) {
       throw FormatException(
         'The issue id "$id" is accepted only on an item of type "issue"',
+      );
+    }
+    if (tomIsDependencyChangeId(id) &&
+        !hasStoredType(TomItemType.dependencyChange)) {
+      throw FormatException(
+        'The dependency change id "$id" is accepted only on an item of type '
+        '"dependency-change"',
       );
     }
     _checkPointer();

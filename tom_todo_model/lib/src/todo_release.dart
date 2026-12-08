@@ -14,9 +14,16 @@ const String tomProductIdPattern = r'^[a-z][a-z0-9_]*$';
 /// and a digit).
 const String tomReleasePattern = r'^[a-z][a-z0-9_]*@v?\d[A-Za-z0-9._+-]*$';
 
-/// A change item of a release, `<product>@<version>#CI-<n>`.
+/// A change item of a release, `<product>@<version>#<change item id>`: the id
+/// of its entry in the release's `PRM` change set, `CHI-ITEM-<n>`. Any list
+/// item id is accepted; that it names an item of that release is the `PRM`'s
+/// check.
 const String tomChangeItemPattern =
-    r'^[a-z][a-z0-9_]*@v?\d[A-Za-z0-9._+-]*#CI-[1-9]\d*$';
+    r'^[a-z][a-z0-9_]*@v?\d[A-Za-z0-9._+-]*#[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[1-9]\d*$';
+
+/// A dependency change's id, `DEP-<n>`: its key in the dependency changes of
+/// a release's `PRM`. Accepted only on an item of type `dependency-change`.
+const String tomDependencyChangeIdPattern = r'^DEP-[1-9][0-9]*$';
 
 /// A todo of a quest, `<quest>/<id>`.
 const String tomQualifiedTodoPattern = r'^[A-Za-z0-9][A-Za-z0-9_-]*/[^/\s]+$';
@@ -24,6 +31,10 @@ const String tomQualifiedTodoPattern = r'^[A-Za-z0-9][A-Za-z0-9_-]*/[^/\s]+$';
 final RegExp tomProductIdRe = RegExp(tomProductIdPattern);
 final RegExp tomReleaseRe = RegExp(tomReleasePattern);
 final RegExp tomChangeItemRe = RegExp(tomChangeItemPattern);
+final RegExp tomDependencyChangeIdRe = RegExp(tomDependencyChangeIdPattern);
+
+/// Whether [id] is a dependency change id ([tomDependencyChangeIdPattern]).
+bool tomIsDependencyChangeId(String id) => tomDependencyChangeIdRe.hasMatch(id);
 final RegExp tomQualifiedTodoRe = RegExp(tomQualifiedTodoPattern);
 
 /// A name the workspace uses as a folder: a process, a phase, a quest or a
@@ -509,7 +520,7 @@ class TomTodoSpec {
       for (final c in changeItems) {
         if (!tomChangeItemRe.hasMatch('$c')) {
           throw FormatException(
-            'Todo "spec.changeItems" entries read <product>@<version>#CI-<n>: "$c"',
+            'Todo "spec.changeItems" entries read <product>@<version>#<change item id>: "$c"',
           );
         }
       }

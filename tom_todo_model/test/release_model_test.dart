@@ -144,7 +144,7 @@ void main() {
         id: 'a1',
         workflow: TomItemWorkflow(
           product: 'tom_uam',
-          changeItem: 'tom_uam@1.1.0#CI-3',
+          changeItem: 'tom_uam@1.1.0#CHI-ITEM-3',
           workAnalysis: 'Extend the export handler.',
           guidelines: const {
             'dart': ['packages'],
@@ -159,10 +159,10 @@ void main() {
             'form': 'change',
             'interface': 'TenantExport',
             'neededBy': {
-              'changeItems': ['tom_uam@1.1.0#CI-3'],
+              'changeItems': ['tom_uam@1.1.0#CHI-ITEM-3'],
               'stages': ['gate2'],
             },
-            'changeItems': ['tom_core@2.0.0#CI-1'],
+            'changeItems': ['tom_core@2.0.0#CHI-ITEM-1'],
             'generated': [
               {
                 'todo': 'tom_core/b1',
@@ -226,7 +226,7 @@ void main() {
           resolution: 'Fixed in CI-3',
           duplicateOf: 'UAM-algfAa',
           candidate: 'tom_uam/cand3_algh-export',
-          changeItems: const ['tom_uam@1.1.0#CI-3'],
+          changeItems: const ['tom_uam@1.1.0#CHI-ITEM-3'],
           tests: [
             {
               'project': 'tom_uam_server',
@@ -625,10 +625,10 @@ void main() {
         refused('change_item'),
       );
       expect(
-        () => TomItemWorkflow(changeItem: 'tom_uam#CI-3'),
+        () => TomItemWorkflow(changeItem: 'tom_uam#CHI-ITEM-3'),
         refused('change_item'),
       );
-      TomItemWorkflow(changeItem: 'tom_uam@1.1.0#CI-3');
+      TomItemWorkflow(changeItem: 'tom_uam@1.1.0#CHI-ITEM-3');
       expect(
         () => TomItemWorkflow(release: 'tom_uam@latest'),
         refused('"release"'),
@@ -748,6 +748,34 @@ void main() {
       );
       expect(tomIsTodoId('UAM-alghAb'), isFalse);
     });
+
+    test('a dependency change id only on a dependency-change item', () {
+      expect(
+        () => TomItem(id: 'DEP-3'),
+        refused('accepted only on an item of type "dependency-change"'),
+      );
+      final entry = TomItem(
+        id: 'DEP-3',
+        itemTypes: const ['dependency-change'],
+      );
+      expect(entry.types(), {TomItemType.dependencyChange});
+      expect(
+        TomItemType.tryWire('dependency-change'),
+        TomItemType.dependencyChange,
+      );
+      expect(tomIsDependencyChangeId('DEP-12'), isTrue);
+      expect(tomIsDependencyChangeId('DEP-0'), isFalse);
+      expect(tomIsDependencyChangeId('dep-3'), isFalse);
+      expect(tomIsTodoId('DEP-3'), isFalse);
+    });
+
+    test('a change item names any PRM list item id', () {
+      TomItemWorkflow(changeItem: 'tom_uam@1.1.0#CHI-ITEM-12');
+      expect(
+        () => TomItemWorkflow(changeItem: 'tom_uam@1.1.0#chi-item-1'),
+        refused('change_item'),
+      );
+    });
   });
 
   group('RM-5 the issue item\'s check', () {
@@ -808,7 +836,7 @@ void main() {
         reporter: {'name': 'Al'},
         report: {'repo': 'al-the-bear/tom_uam', 'number': 1},
         candidate: 'tom_uam/c1',
-        changeItems: const ['tom_uam@1.0.0#CI-1'],
+        changeItems: const ['tom_uam@1.0.0#CHI-ITEM-1'],
         tests: [
           {'project': 'tom_uam', 'scanned': '2026-12-07'},
         ],

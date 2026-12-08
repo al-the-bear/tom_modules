@@ -68,7 +68,7 @@ class TomItemIssue {
   /// The candidate todo it is planned through, `<quest>/<id>`.
   String? candidate;
 
-  /// The change items that fix it, `<product>@<version>#CI-<n>`.
+  /// The change items that fix it, `<product>@<version>#<change item id>`.
   List<String> changeItems;
 
   /// `[{project, module, ids, scanned, spec_sections}]`: the tests of it.
@@ -150,7 +150,7 @@ class TomItemIssue {
     for (final c in changeItems) {
       if (!tomChangeItemRe.hasMatch(c)) {
         throw FormatException(
-          'Issue "change_items" entries read <product>@<version>#CI-<n>: "$c"',
+          'Issue "change_items" entries read <product>@<version>#<change item id>: "$c"',
         );
       }
     }

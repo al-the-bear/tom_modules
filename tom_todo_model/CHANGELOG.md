@@ -1,5 +1,18 @@
 # Changelog
 
+## 7.1.0
+
+- **The dependency change item.** The stored item type `dependency-change`
+  (`TomItemType.dependencyChange`): an entry of the dependency changes of a
+  release's `PRM`. Only it may carry a dependency change id, `DEP-<n>`
+  (`tomDependencyChangeIdPattern`, `tomIsDependencyChangeId`); `check()`
+  refuses the id on any other item. The todo schema 1.1 has the same rule.
+- **Change items name the `PRM`'s item id.** `tomChangeItemPattern` reads
+  `<product>@<version>#<change item id>` and accepts any list-item id
+  (`CHI-ITEM-<n>` in the `PRM`); the item it names is the `PRM`'s check.
+
+A new value of `TomItemType`: an exhaustive `switch` over it adds the case.
+
 ## 7.0.0
 
 The release model: products, releases, processes on todos, reference
