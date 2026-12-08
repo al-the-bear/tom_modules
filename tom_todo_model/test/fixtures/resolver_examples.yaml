@@ -1,0 +1,72 @@
+# The resolver's shared example list: the Dart resolver (`TomTodoResolver`,
+# test/resolver_examples_test.dart) and its TypeScript twin
+# (tom_vscode_extension src/utils/todoResolver.ts, its RV tests) read the same
+# quests and must answer every case the same.
+#
+# quests:   quest -> todo file name -> its todos (the files' `todos:` lists).
+# resolve:  `quest`/`id` resolved: `record` (`<quest>/<id>`, or null), `chain`
+#           (the todos followed, in order) and the finding codes, in order.
+# members:  `quest`/`id` with its members resolved recursively: `all` (every
+#           member's record ref, depth first; a member that does not resolve
+#           is left out) and the finding codes met on the way.
+# releases: the release todos `quest`/`id` belongs to (derived membership).
+# check:    the codes the rules across todos report over all quests, sorted,
+#           each once.
+
+quests:
+  tom_uam:
+    todos.tom_uam.todo.yaml:
+      - {id: rel, title: rel, description: x, status: group, comprised_of: [ph1, direct], group_kind: release, release: tom_uam@1.1.0, product: tom_uam}
+      - {id: ph1, title: ph1, description: x, status: group, comprised_of: [pgrp], group_kind: release_phase, release_phase: gate2}
+      - {id: direct, title: direct, description: x, status: group, comprised_of: [a1, a2]}
+      - {id: a1, title: a1, description: x, status: not-started}
+      - {id: a2, title: a2, description: x, status: completed}
+      - {id: pgrp, ref: tom_core/pgrp}
+      - {id: stale, ref: tom_core/stale}
+      - {id: gone, ref: tom_core/gone}
+      - {id: archived1, ref: tom_core/archived1}
+      - {id: nowhere, ref: tom_core/nowhere}
+      - {id: twice, ref: tom_core/twice}
+      - {id: cyc1, title: cyc1, description: x, status: group, comprised_of: [cyc2]}
+      - {id: cyc2, title: cyc2, description: x, status: group, comprised_of: [tom_core/cycp]}
+    issues.tom_uam.todo.yaml:
+      - {id: UAM-alghAb, title: An issue, description: x, status: not-started, item_types: [issue]}
+    session-todo.mbp.tom_uam.todo.yaml:
+      - {id: wt-1, title: wt-1, description: x, status: not-started}
+  tom_core:
+    todos.tom_core.todo.yaml:
+      - {id: pgrp, title: pgrp, description: x, status: group, comprised_of: [c1, tom_uam/a1]}
+      - {id: c1, title: c1, description: x, status: not-started}
+      - {id: new-id, title: new-id, description: x, status: not-started}
+      - {id: twice, ref: tom_vscode/twice}
+      - {id: cycp, title: cycp, description: x, status: group, comprised_of: [tom_uam/cyc1]}
+    todos-archived.tom_core.todo.yaml:
+      - {id: archived1, title: archived1, description: x, status: completed}
+    todos-deleted.tom_core.todo.yaml:
+      - {id: stale, title: "stale: renamed to new-id", description: Renamed 2026-12-01 to new-id., status: cancelled}
+      - {id: gone, title: gone, description: x, status: cancelled}
+
+resolve:
+  - {quest: tom_uam, id: a1, record: tom_uam/a1, chain: [tom_uam/a1], findings: []}
+  - {quest: tom_uam, id: pgrp, record: tom_core/pgrp, chain: [tom_uam/pgrp, tom_core/pgrp], findings: []}
+  - {quest: tom_uam, id: archived1, record: tom_core/archived1, chain: [tom_uam/archived1, tom_core/archived1], findings: []}
+  - {quest: tom_uam, id: UAM-alghAb, record: tom_uam/UAM-alghAb, chain: [tom_uam/UAM-alghAb], findings: []}
+  - {quest: tom_uam, id: stale, record: tom_core/new-id, chain: [tom_uam/stale, tom_core/stale, tom_core/new-id], findings: [refStale]}
+  - {quest: tom_uam, id: gone, record: tom_core/gone, chain: [tom_uam/gone, tom_core/gone], findings: [refDeleted]}
+  - {quest: tom_uam, id: nowhere, record: null, chain: [tom_uam/nowhere, tom_core/nowhere], findings: [refMissing]}
+  - {quest: tom_uam, id: twice, record: null, chain: [tom_uam/twice, tom_core/twice], findings: [refToRef]}
+  - {quest: tom_uam, id: wt-1, record: null, chain: [tom_uam/wt-1], findings: [refMissing]}
+
+members:
+  - {quest: tom_uam, id: direct, all: [tom_uam/a1, tom_uam/a2], findings: []}
+  - {quest: tom_uam, id: rel, all: [tom_uam/ph1, tom_core/pgrp, tom_core/c1, tom_uam/a1, tom_uam/direct, tom_uam/a1, tom_uam/a2], findings: []}
+  - {quest: tom_uam, id: cyc1, all: [tom_uam/cyc2, tom_core/cycp, tom_uam/cyc1], findings: [refCycle]}
+
+releases:
+  - {quest: tom_core, id: pgrp, releases: [tom_uam/rel]}
+  - {quest: tom_uam, id: pgrp, releases: [tom_uam/rel]}
+  - {quest: tom_uam, id: direct, releases: [tom_uam/rel]}
+  - {quest: tom_uam, id: ph1, releases: [tom_uam/rel]}
+  - {quest: tom_uam, id: cyc1, releases: []}
+
+check: [refCycle, refDeleted, refMissing, refStale, refToRef]
