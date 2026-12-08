@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:tom_office_protocol/tom_office_protocol.dart';
 import 'package:tom_ui_support/tom_ui_support.dart';
 
@@ -355,6 +356,7 @@ class TomOfficeEditorWidgetState extends State<TomOfficeEditor> {
               ),
             ],
           ),
+        if (_c.findBarOpen) _FindBar(controller: _c),
         if (conflict != null)
           TomOfficeBar(
             key: const ValueKey('office-conflict'),
@@ -406,6 +408,109 @@ class TomOfficeEditorWidgetState extends State<TomOfficeEditor> {
           onZoom: (z) => setState(() => _zoom = z),
         ),
       ],
+    );
+  }
+}
+
+/// The editor's own find bar ([TomOfficeEditorController.findText]): finds
+/// without replacing, so it works where LibreOffice's Find & Replace is
+/// closed (a guarded read-only document). Enter finds the next match,
+/// Shift+Enter the previous one, Escape closes it.
+class _FindBar extends StatefulWidget {
+  const _FindBar({required this.controller});
+
+  final TomOfficeEditorController controller;
+
+  @override
+  State<_FindBar> createState() => _FindBarState();
+}
+
+class _FindBarState extends State<_FindBar> {
+  final _text = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.requestFocus();
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _find({bool backward = false}) =>
+      widget.controller.findText(_text.text, backward: backward);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    return Material(
+      key: const ValueKey('office-find-bar'),
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(
+                    LogicalKeyboardKey.enter,
+                    shift: true,
+                  ): () =>
+                      _find(backward: true),
+                  const SingleActivator(LogicalKeyboardKey.escape):
+                      c.closeFindBar,
+                },
+                child: TextField(
+                  key: const ValueKey('office-find-field'),
+                  controller: _text,
+                  focusNode: _focus,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    hintText: 'Find',
+                  ),
+                  onSubmitted: (_) {
+                    _find();
+                    _focus.requestFocus();
+                  },
+                ),
+              ),
+            ),
+            if (c.findNotFound)
+              const Padding(
+                key: ValueKey('office-find-not-found'),
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Text('Not found'),
+              ),
+            IconButton(
+              key: const ValueKey('office-find-previous'),
+              tooltip: 'Previous match',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _find(backward: true),
+              icon: const Icon(Icons.keyboard_arrow_up, size: 20),
+            ),
+            IconButton(
+              key: const ValueKey('office-find-next'),
+              tooltip: 'Next match',
+              visualDensity: VisualDensity.compact,
+              onPressed: _find,
+              icon: const Icon(Icons.keyboard_arrow_down, size: 20),
+            ),
+            IconButton(
+              key: const ValueKey('office-find-close'),
+              tooltip: 'Close',
+              visualDensity: VisualDensity.compact,
+              onPressed: c.closeFindBar,
+              icon: const Icon(Icons.close, size: 20),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

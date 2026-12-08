@@ -175,7 +175,9 @@ class _CommandButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller;
     final enabled =
-        _usable(c, edits: control.edits) && c.isEnabled(control.command);
+        _usable(c, edits: control.edits) &&
+        c.allowsCommand(control.command) &&
+        c.isEnabled(control.command);
     return IconButton(
       key: ValueKey('ribbon-${control.id}'),
       tooltip: control.label,

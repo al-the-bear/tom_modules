@@ -566,7 +566,8 @@ class TomOfficeDocumentViewState extends State<TomOfficeDocumentView>
         items.add(
           CheckedPopupMenuItem<String>(
             value: command,
-            enabled: e.enabled && command != null,
+            // A read-only document greys out what would change it.
+            enabled: e.enabled && command != null && _c.allowsCommand(command),
             checked: e.checked,
             height: 32,
             child: Text('$indent${e.text}'),
@@ -716,21 +717,39 @@ class TomOfficeDocumentViewState extends State<TomOfficeDocumentView>
 
   // --------------------------------------------------------------- build
 
+  /// LibreOffice's pointer: `MOUSE_POINTER` carries CSS cursor names
+  /// (`text`, `pointer`, `col-resize`); VCL's names are kept as well.
   MouseCursor get _cursor => switch (_c.mousePointer.toLowerCase()) {
-    'text' => SystemMouseCursors.text,
-    'hand' || 'refhand' => SystemMouseCursors.click,
+    'text' || 'vertical-text' => SystemMouseCursors.text,
+    'pointer' || 'hand' || 'refhand' => SystemMouseCursors.click,
     'move' => SystemMouseCursors.move,
+    'n-resize' ||
+    's-resize' ||
+    'ns-resize' ||
+    'row-resize' ||
     'nsize' ||
     'ssize' ||
     'rowresize' ||
     'vsplit' => SystemMouseCursors.resizeUpDown,
+    'w-resize' ||
+    'e-resize' ||
+    'ew-resize' ||
+    'col-resize' ||
     'wsize' ||
     'esize' ||
     'colresize' ||
     'hsplit' => SystemMouseCursors.resizeLeftRight,
-    'nwsize' || 'sesize' => SystemMouseCursors.resizeUpLeftDownRight,
-    'nesize' || 'swsize' => SystemMouseCursors.resizeUpRightDownLeft,
-    'cross' => SystemMouseCursors.precise,
+    'nw-resize' ||
+    'se-resize' ||
+    'nwse-resize' ||
+    'nwsize' ||
+    'sesize' => SystemMouseCursors.resizeUpLeftDownRight,
+    'ne-resize' ||
+    'sw-resize' ||
+    'nesw-resize' ||
+    'nesize' ||
+    'swsize' => SystemMouseCursors.resizeUpRightDownLeft,
+    'crosshair' || 'cross' => SystemMouseCursors.precise,
     'wait' => SystemMouseCursors.wait,
     _ => SystemMouseCursors.basic,
   };

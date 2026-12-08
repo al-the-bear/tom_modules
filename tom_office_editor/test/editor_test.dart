@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Peter Nicolai Alexis Kyaw
 // SPDX-License-Identifier: BSD-3-Clause
 
+import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -555,6 +556,323 @@ void main() {
       expect(c.isDirty, isTrue, reason: 'the changes are still there');
       c.typeText('x');
       expect(channel.sentOf<OfficeKey>(), isNotEmpty);
+      await closeEditor(tester, c);
+    });
+
+    testWidgets('OE-RO-5: a document held read-only with unsaved changes '
+        "closes LibreOffice's windows, drops their input, refuses the "
+        'commands that open one and finds through the find bar', (
+      tester,
+    ) async {
+      final host = TestHost();
+      final c = await openEditor(tester, host);
+      final channel = host.helper.last;
+      List<int> closed() => [
+        for (final w in channel.sentOf<OfficeWindowClose>()) w.windowId,
+      ];
+      List<String> commands() => [
+        for (final u in channel.sentOf<OfficeUno>()) u.command,
+      ];
+      OfficeWindowOpened window(int id, String kind) => OfficeWindowOpened(
+        windowId: id,
+        kind: kind,
+        title: 'Window $id',
+        width: 300,
+        height: 120,
+      );
+
+      // Find & Replace is open when the request comes.
+      channel.emit(window(1, 'dialog'));
+      channel.callback('STATE_CHANGED', '.uno:ModifiedStatus=true');
+      await settle(tester);
+      expect(c.windows, hasLength(1));
+      expect(c.isGuardedReadOnly, isFalse);
+
+      c.setReadOnly(true);
+      await settle(tester);
+      expect(host.helper.channels, hasLength(1), reason: 'not reloaded');
+      expect(c.isGuardedReadOnly, isTrue);
+      expect(closed(), [1]);
+      expect(c.windows, isEmpty);
+      expect(host.notices.last.$2, contains("dialogs are closed"));
+
+      // A window LibreOffice opens now is closed at once; a tooltip stays,
+      // and takes no input.
+      channel.emit(window(2, 'dialog'));
+      channel.emit(window(3, 'tooltip'));
+      await settle(tester);
+      expect(closed(), [1, 2]);
+      expect([for (final w in c.windows) w.id], [3]);
+      c.windowKey(3, VclKey.enter);
+      c.windowText(3, 'x');
+      c.windowMouse(3, OfficeMouseEventType.down, 5, 5);
+      expect(channel.sentOf<OfficeWindowKey>(), isEmpty);
+      expect(channel.sentOf<OfficeWindowMouse>(), isEmpty);
+
+      // The commands that open a dialog are refused; Find & Replace opens
+      // the editor's find bar instead.
+      expect(c.allowsCommand('.uno:WordCountDialog'), isFalse);
+      expect(c.allowsCommand('.uno:Bold'), isFalse);
+      expect(c.allowsCommand('.uno:Copy'), isTrue);
+      c.uno('.uno:WordCountDialog');
+      c.find();
+      await tester.pump();
+      expect(commands(), isNot(contains('.uno:WordCountDialog')));
+      expect(commands(), isNot(contains('.uno:SearchDialog')));
+      expect(c.findBarOpen, isTrue);
+      expect(find.byKey(const ValueKey('office-find-bar')), findsOneWidget);
+
+      // The find bar finds, forward and backward, and never replaces.
+      await tester.enterText(
+        find.byKey(const ValueKey('office-find-field')),
+        'doc',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('office-find-previous')));
+      await tester.pump();
+      final searches = [
+        for (final u in channel.sentOf<OfficeUno>())
+          if (u.command == '.uno:ExecuteSearch')
+            (jsonDecode(u.args) as Map).cast<String, Object?>(),
+      ];
+      expect(searches, hasLength(2));
+      for (final (i, backward) in [(0, false), (1, true)]) {
+        expect(searches[i]['SearchItem.SearchString'], {
+          'type': 'string',
+          'value': 'doc',
+        });
+        expect(searches[i]['SearchItem.Backward'], {
+          'type': 'boolean',
+          'value': backward,
+        });
+        expect(searches[i]['SearchItem.Command'], {'type': 'long', 'value': 0});
+      }
+      channel.callback('SEARCH_NOT_FOUND', 'doc');
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('office-find-not-found')),
+        findsOneWidget,
+      );
+      // A search command of its own (3 = replace all) is refused.
+      c.uno(
+        '.uno:ExecuteSearch',
+        '{"SearchItem.Command":{"type":"long","value":3}}',
+      );
+      expect(commands().where((u) => u == '.uno:ExecuteSearch'), hasLength(2));
+      await tester.tap(find.byKey(const ValueKey('office-find-close')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('office-find-bar')), findsNothing);
+
+      // The request ends: the dialogs are LibreOffice's again.
+      c.setReadOnly(false);
+      await settle(tester);
+      expect(c.isGuardedReadOnly, isFalse);
+      c.uno('.uno:WordCountDialog');
+      c.find();
+      expect(commands().sublist(commands().length - 2), [
+        '.uno:WordCountDialog',
+        '.uno:SearchDialog',
+      ]);
+      channel.emit(window(4, 'dialog'));
+      await settle(tester);
+      expect(closed(), [1, 2], reason: 'no longer closed');
+      c.windowKey(4, VclKey.enter);
+      expect(channel.sentOf<OfficeWindowKey>(), isNotEmpty);
+      await closeEditor(tester, c);
+    });
+
+    testWidgets('OE-RO-6: a document held read-only with unsaved changes '
+        'drops the drags that could move content; clicking and selecting '
+        'text by dragging keep working', (tester) async {
+      final host = TestHost();
+      final c = await openEditor(tester, host);
+      final channel = host.helper.last;
+      channel.callback('STATE_CHANGED', '.uno:ModifiedStatus=true');
+      await tester.pump();
+      c.setReadOnly(true);
+      await settle(tester);
+      expect(c.isGuardedReadOnly, isTrue);
+
+      const down = OfficeMouseEventType.down;
+      const move = OfficeMouseEventType.move;
+      const up = OfficeMouseEventType.up;
+      var seen = 0;
+      // The mouse events LibreOffice got since the last call.
+      List<(OfficeMouseEventType, int, int)> sent() {
+        final all = channel.sentOf<OfficeMouse>();
+        final fresh = [for (final m in all.skip(seen)) (m.type, m.x, m.y)];
+        seen = all.length;
+        return fresh;
+      }
+
+      void drag(int x, int y, int toX, int toY) {
+        c.mouse(down, x, y);
+        c.mouse(move, toX, toY);
+        c.mouse(up, toX, toY);
+      }
+
+      sent();
+      // Dragging the selected text would move it: dropped as a whole, even
+      // where LibreOffice's pointer is a text pointer.
+      channel.callback('TEXT_SELECTION', '1000, 1000, 2000, 300');
+      channel.callback('MOUSE_POINTER', 'text');
+      await tester.pump();
+      drag(1500, 1100, 1500, 4000);
+      expect(sent(), isEmpty);
+
+      // A click on the selection goes on as a click where it was pressed.
+      c.mouse(down, 1500, 1100);
+      c.mouse(move, 1505, 1102);
+      c.mouse(up, 1505, 1102);
+      expect(sent(), [(down, 1500, 1100), (up, 1500, 1100)]);
+
+      // Selecting text by dragging from outside the selection works.
+      drag(5000, 5000, 7000, 5000);
+      expect(sent(), [
+        (down, 5000, 5000),
+        (move, 7000, 5000),
+        (up, 7000, 5000),
+      ]);
+
+      // A selected shape: dragging it is dropped.
+      channel.callback('TEXT_SELECTION', '');
+      channel.callback('GRAPHIC_SELECTION', '8000, 8000, 1000, 1000');
+      await tester.pump();
+      drag(8500, 8500, 9500, 9500);
+      expect(sent(), isEmpty);
+
+      // Where LibreOffice's pointer is no text pointer (a table's border,
+      // an image not selected yet) a drag is dropped too; a hover goes on.
+      channel.callback('GRAPHIC_SELECTION', 'EMPTY');
+      channel.callback('MOUSE_POINTER', 'col-resize');
+      await tester.pump();
+      drag(3000, 3000, 3600, 3000);
+      expect(sent(), isEmpty);
+      c.mouse(move, 100, 100, buttons: 0);
+      expect(sent(), [(move, 100, 100)]);
+
+      // The request ends: dragging the selection reaches LibreOffice again.
+      c.setReadOnly(false);
+      await settle(tester);
+      sent();
+      channel.callback('TEXT_SELECTION', '1000, 1000, 2000, 300');
+      await tester.pump();
+      drag(1500, 1100, 1500, 4000);
+      expect(sent(), [
+        (down, 1500, 1100),
+        (move, 1500, 4000),
+        (up, 1500, 4000),
+      ]);
+      await closeEditor(tester, c);
+    });
+
+    testWidgets('OE-RO-7: a spreadsheet held read-only with unsaved changes '
+        "drops presses on the fill handle; cells are selected by dragging", (
+      tester,
+    ) async {
+      final host = TestHost(
+        filePath: '/docs/sheet.xlsx',
+        helper: FakeOfficeHelperLauncher(
+          channelFor: () => FakeOfficeHelperChannel(
+            opened: const OfficeOpened(
+              docType: OfficeDocType.spreadsheet,
+              parts: 1,
+              partNames: ['Sheet1'],
+              currentPart: 0,
+              width: 27411,
+              height: 14535,
+              tileMode: OfficePixelFormat.bgra,
+            ),
+          ),
+        ),
+      );
+      final c = await openEditor(tester, host);
+      final channel = host.helper.last;
+      channel.callback('STATE_CHANGED', '.uno:ModifiedStatus=true');
+      channel.callback('CELL_CURSOR', '2000, 1000, 1000, 300, 1, 3');
+      channel.callback('MOUSE_POINTER', 'default');
+      await tester.pump();
+      c.setReadOnly(true);
+      await settle(tester);
+      final before = channel.sentOf<OfficeMouse>().length;
+
+      // Dragging from a cell selects a range.
+      c.mouse(OfficeMouseEventType.down, 500, 500);
+      c.mouse(OfficeMouseEventType.move, 4000, 500);
+      c.mouse(OfficeMouseEventType.up, 4000, 500);
+      expect(channel.sentOf<OfficeMouse>().length, before + 3);
+
+      // The fill handle (the cell cursor's bottom-right corner) fills on a
+      // drag or a double-click: dropped, also as a click.
+      c.mouse(OfficeMouseEventType.down, 3000, 1300);
+      c.mouse(OfficeMouseEventType.move, 3000, 5000);
+      c.mouse(OfficeMouseEventType.up, 3000, 5000);
+      c.mouse(OfficeMouseEventType.down, 3005, 1295, count: 2);
+      c.mouse(OfficeMouseEventType.up, 3005, 1295, count: 2);
+      expect(channel.sentOf<OfficeMouse>().length, before + 3);
+      await closeEditor(tester, c);
+    });
+
+    testWidgets('OE-RO-8: a document held read-only with unsaved changes '
+        'greys out the context menu entries and ribbon buttons that would '
+        'change it or open a dialog', (tester) async {
+      final host = TestHost();
+      final c = await openEditor(tester, host);
+      final channel = host.helper.last;
+      channel.callback('STATE_CHANGED', '.uno:ModifiedStatus=true');
+      await tester.pump();
+      c.setReadOnly(true);
+      await settle(tester);
+
+      // A right-click on the page goes on as a click.
+      final view = find.byKey(const ValueKey('office-tiles'));
+      await tester.tapAt(
+        tester.getCenter(view),
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pump();
+      expect(channel.sentOf<OfficeMouse>().map((m) => m.buttons), [4, 4]);
+      channel.callback(
+        'CONTEXT_MENU',
+        '{"menu": [{"text": "~Copy", "type": "command", "command": '
+            '".uno:Copy", "enabled": "true"}, {"text": "Cu~t", "type": '
+            '"command", "command": ".uno:Cut", "enabled": "true"}, {"text": '
+            '"~Word Count", "type": "command", "command": '
+            '".uno:WordCountDialog", "enabled": "true"}]}',
+      );
+      await settle(tester);
+      Finder item(String text) => find.ancestor(
+        of: find.text(text),
+        matching: find.byType(CheckedPopupMenuItem<String>),
+      );
+      bool enabled(String text) =>
+          tester.widget<CheckedPopupMenuItem<String>>(item(text)).enabled;
+      expect(enabled('Copy'), isTrue);
+      expect(enabled('Cut'), isFalse);
+      expect(enabled('Word Count'), isFalse);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(item('Copy'));
+      await settle(tester);
+      expect(channel.sentOf<OfficeUno>().last.command, '.uno:Copy');
+
+      // The ribbon: Find & Replace opens the find bar, Word count is grey.
+      final findButton = find.byKey(const ValueKey('ribbon-find'));
+      await tester.ensureVisible(findButton);
+      await tester.pump();
+      await tester.tap(findButton);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('office-find-bar')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ribbon-tab-Review')));
+      await tester.pump();
+      final wordCount = find.byKey(const ValueKey('ribbon-wordCount'));
+      await tester.ensureVisible(wordCount);
+      await tester.pump();
+      expect(tester.widget<IconButton>(wordCount).onPressed, isNull);
+
+      c.setReadOnly(false);
+      await settle(tester);
+      expect(tester.widget<IconButton>(wordCount).onPressed, isNotNull);
       await closeEditor(tester, c);
     });
 

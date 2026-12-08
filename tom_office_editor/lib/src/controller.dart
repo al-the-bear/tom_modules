@@ -219,6 +219,10 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// LibreOffice for): the host's request when the helper said hello.
   bool _loadedReadOnly = false;
 
+  /// Whether LibreOffice holds the document read-only itself: loaded so at
+  /// the host's request, or read-only on its own (`opened.readOnly`).
+  bool _libreOfficeReadOnly = false;
+
   /// The part to show again once a reload for [setReadOnly] has opened the
   /// document.
   int? _reopenPart;
@@ -295,6 +299,16 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// Whether the document is read-only.
   bool get isReadOnly => readOnlyReason != null;
 
+  /// Whether the document is read-only while LibreOffice holds it writable:
+  /// it had unsaved changes when [setReadOnly] came, or it was opened with a
+  /// password or from a file that is not writable. Only the editor's guards
+  /// keep it as it is, so besides dropping input they close LibreOffice's
+  /// windows (dialogs such as Find & Replace, a cell's list), drop the
+  /// input to them, refuse the commands that open one, drop drags that
+  /// could move content (see [mouse]) and offer find through the editor's
+  /// own find bar ([findText]).
+  bool get isGuardedReadOnly => isReadOnly && !_libreOfficeReadOnly;
+
   /// Whether the host asks for the document read-only.
   bool get readOnlyRequested => _hostReadOnly;
 
@@ -303,12 +317,16 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// follow at once. An open document without unsaved changes is loaded
   /// again in that mode, so LibreOffice itself refuses edits (its dialogs,
   /// dragging text) or takes them again; the part shown stays. One with
-  /// unsaved changes stays loaded as it is: [isReadOnly] drops its input and
-  /// refuses saving, and its changes are there again when the request ends.
+  /// unsaved changes stays loaded as it is and is held by the editor's
+  /// guards ([isGuardedReadOnly]): its input is dropped, LibreOffice's
+  /// windows are closed, saving is refused, and its changes are there again
+  /// when the request ends.
   void setReadOnly(bool readOnly) {
     if (readOnly == _hostReadOnly) return;
     officeTrail('host read-only: $readOnly');
     _hostReadOnly = readOnly;
+    _heldPress = null;
+    _closeWindowsWhileGuarded();
     notifyListeners();
     _loadInRequestedMode();
   }
@@ -500,6 +518,8 @@ class TomOfficeEditorController extends ChangeNotifier {
     _cellFormula = '';
     _cellAddress = '';
     _contextMenu = null;
+    _heldPress = null;
+    _findNotFound = false;
     _progress = null;
     _states.clear();
     _fonts = null;
@@ -654,6 +674,7 @@ class TomOfficeEditorController extends ChangeNotifier {
     final writable = await host.files.isWritable(host.filePath);
     // The host's request is not the document's own reason: it is
     // [readOnlyReason]'s first, and may end while the document is open.
+    _libreOfficeReadOnly = opened.readOnly || _loadedReadOnly;
     _readOnlyReason = switch (true) {
       _ when opened.lockedBy != null => TomOfficeReadOnlyReason.locked,
       _ when askedToModify && opened.readOnly =>
@@ -945,6 +966,8 @@ class TomOfficeEditorController extends ChangeNotifier {
       case 'UNO_COMMAND_RESULT':
         _onUnoResult(payload);
         changed = false;
+      case 'SEARCH_NOT_FOUND':
+        _findNotFound = true;
       default:
         changed = false;
     }
@@ -1258,6 +1281,15 @@ class TomOfficeEditorController extends ChangeNotifier {
   }
 
   /// A mouse event at [x], [y] twips. A hover move is not input.
+  ///
+  /// While the document is [isGuardedReadOnly], a press that could start a
+  /// drag moving or changing content is held back: one on the text
+  /// selection or the selected shape, and one where LibreOffice's pointer
+  /// is not a text pointer (a cell in a spreadsheet counts as one). Released
+  /// where it was pressed, it goes on as a click; moved, the whole gesture
+  /// is dropped. A press on a spreadsheet cell cursor's fill handle is
+  /// dropped as a whole. Selecting text or cells by dragging from
+  /// elsewhere works as before.
   void mouse(
     OfficeMouseEventType type,
     int x,
@@ -1267,6 +1299,21 @@ class TomOfficeEditorController extends ChangeNotifier {
     int modifiers = 0,
   }) {
     if (!_live) return;
+    if (isGuardedReadOnly &&
+        _holdsPress(type, x, y, count, buttons, modifiers)) {
+      return;
+    }
+    _sendMouse(type, x, y, count, buttons, modifiers);
+  }
+
+  void _sendMouse(
+    OfficeMouseEventType type,
+    int x,
+    int y,
+    int count,
+    int buttons,
+    int modifiers,
+  ) {
     _send(
       OfficeMouse(
         type: type,
@@ -1280,6 +1327,104 @@ class TomOfficeEditorController extends ChangeNotifier {
     if (type != OfficeMouseEventType.move || buttons != 0) _markInput();
   }
 
+  /// The press held back in a guarded read-only document ([mouse]).
+  _HeldPress? _heldPress;
+
+  /// How far a held press may move, in pixels, and still be a click.
+  static const _clickSlop = 4;
+
+  /// How near a press must be to the fill handle or a shape's frame, in
+  /// pixels, to count as on it.
+  static const _handleReach = 8;
+
+  int _pixelTwips(int pixels) =>
+      (pixels * kTwipsPerPixel * 100 / _zoom).round();
+
+  /// Whether [mouse] holds the event back (see there); sends the click of a
+  /// held press released in place.
+  bool _holdsPress(
+    OfficeMouseEventType type,
+    int x,
+    int y,
+    int count,
+    int buttons,
+    int modifiers,
+  ) {
+    final held = _heldPress;
+    switch (type) {
+      case OfficeMouseEventType.down:
+        final press = _pressAt(x, y);
+        if (press == _Press.drag) return false;
+        officeTrail('read-only: press held (${press.name})');
+        _heldPress = _HeldPress(
+          x: x,
+          y: y,
+          count: count,
+          buttons: buttons,
+          modifiers: modifiers,
+          clickable: press == _Press.click,
+        );
+        return true;
+      case OfficeMouseEventType.move:
+        if (held == null) return false;
+        final slop = _pixelTwips(_clickSlop);
+        if ((x - held.x).abs() > slop || (y - held.y).abs() > slop) {
+          held.moved = true;
+        }
+        return true;
+      case OfficeMouseEventType.up:
+        if (held == null) return false;
+        _heldPress = null;
+        if (held.clickable && !held.moved) {
+          for (final event in [
+            OfficeMouseEventType.down,
+            OfficeMouseEventType.up,
+          ]) {
+            _sendMouse(
+              event,
+              held.x,
+              held.y,
+              held.count,
+              held.buttons,
+              held.modifiers,
+            );
+          }
+        } else {
+          officeTrail('read-only: drag dropped');
+        }
+        return true;
+    }
+  }
+
+  /// What a press at [x], [y] twips may do in a guarded read-only document.
+  _Press _pressAt(int x, int y) {
+    final reach = _pixelTwips(_handleReach);
+    final cell = _cellCursor?.rect;
+    if (cell != null &&
+        (x - (cell.x + cell.w)).abs() <= reach &&
+        (y - (cell.y + cell.h)).abs() <= reach) {
+      return _Press.none; // the fill handle: a drag or double-click fills
+    }
+    if (_selection.any((r) => _contains(r, x, y, 0))) return _Press.click;
+    final graphic = _graphic;
+    if (graphic != null && _contains(graphic, x, y, reach)) {
+      return _Press.click;
+    }
+    return switch (_mousePointer.toLowerCase()) {
+      'text' || 'vertical-text' => _Press.drag,
+      'default' ||
+      'arrow' ||
+      'cell' when _docType == OfficeDocType.spreadsheet => _Press.drag,
+      _ => _Press.click,
+    };
+  }
+
+  static bool _contains(OfficeTwipRect r, int x, int y, int reach) =>
+      x >= r.x - reach &&
+      x <= r.x + r.w + reach &&
+      y >= r.y - reach &&
+      y <= r.y + r.h + reach;
+
   /// Drags a text selection handle (`type` 0 start, 1 end) or a shape's
   /// frame to [x], [y] twips.
   void dragSelection(OfficeSelectionKind kind, int type, int x, int y) {
@@ -1291,17 +1436,39 @@ class TomOfficeEditorController extends ChangeNotifier {
 
   final _unoPending = <String, _UnoPending>{};
 
-  /// Runs a UNO command (`.uno:Bold`), with JSON [args].
+  /// Runs a UNO command (`.uno:Bold`), with JSON [args]. A command
+  /// [allowsCommand] refuses is dropped; Find & Replace opens the editor's
+  /// find bar instead while the document is [isGuardedReadOnly].
   void uno(String command, [String args = '']) {
     if (!_live) return;
-    if (isReadOnly && !_readOnlyCommands.contains(command)) return;
+    if (command == _searchDialog && isGuardedReadOnly) {
+      openFindBar();
+      return;
+    }
+    if (!allowsCommand(command)) return;
     _unoPending[command] = _UnoPending();
     _send(OfficeUno(id: _nextId++, command: command, args: args));
     _markInput();
   }
 
+  /// Whether [uno] runs [command] now: every command in an editable
+  /// document; in a read-only one only those that change nothing, and
+  /// while it is [isGuardedReadOnly] none that opens one of LibreOffice's
+  /// dialogs (Find & Replace opens the find bar then). Menus and buttons
+  /// grey out what it refuses.
+  bool allowsCommand(String command) {
+    if (!isReadOnly) return true;
+    if (!_readOnlyCommands.contains(command)) return false;
+    return !isGuardedReadOnly || !_dialogCommands.contains(command);
+  }
+
+  static const _searchDialog = '.uno:SearchDialog';
+
+  /// The read-only commands that open a dialog of LibreOffice's.
+  static const _dialogCommands = {'.uno:WordCountDialog'};
+
   static const _readOnlyCommands = {
-    '.uno:SearchDialog',
+    _searchDialog,
     '.uno:WordCountDialog',
     '.uno:ControlCodes',
     '.uno:BrowseView',
@@ -1424,6 +1591,12 @@ class TomOfficeEditorController extends ChangeNotifier {
   }
 
   void _onWindowOpened(OfficeWindowOpened w) {
+    if (isGuardedReadOnly && w.kind != _tooltip) {
+      officeTrail('window ${w.windowId} ${w.kind} closed: read-only');
+      _send(OfficeWindowClose(windowId: w.windowId));
+      _noticeWindowsClosed();
+      return;
+    }
     _lastWindow = w;
     if (_dialogMode == TomOfficeDialogMode.json) {
       officeTrail('dialog ${w.windowId} came as a window in JSON mode');
@@ -1527,7 +1700,32 @@ class TomOfficeEditorController extends ChangeNotifier {
     if (_windowDirty.remove(windowId)) _paintWindow(windowId);
   }
 
-  /// A mouse event at [x], [y] pixels in window [windowId].
+  static const _tooltip = 'tooltip';
+
+  /// In a guarded read-only document ([isGuardedReadOnly]) LibreOffice's
+  /// windows other than tooltips are closed: a dialog or a cell's list can
+  /// change the document, and which of them change nothing cannot be told
+  /// from the outside (Find & Replace finds and replaces).
+  void _closeWindowsWhileGuarded() {
+    if (!isGuardedReadOnly || !_live) return;
+    final open = [
+      for (final w in _windows.values)
+        if (w.kind != _tooltip) w.id,
+    ];
+    if (open.isEmpty) return;
+    for (final id in open) {
+      officeTrail('window $id closed: read-only');
+      _send(OfficeWindowClose(windowId: id));
+    }
+    _noticeWindowsClosed();
+  }
+
+  void _noticeWindowsClosed() => _notice(
+    "LibreOffice's dialogs are closed while ${host.name} is read-only.",
+  );
+
+  /// A mouse event at [x], [y] pixels in window [windowId]. Dropped while
+  /// the document is [isGuardedReadOnly], as all input to windows is.
   void windowMouse(
     int windowId,
     OfficeMouseEventType type,
@@ -1537,7 +1735,7 @@ class TomOfficeEditorController extends ChangeNotifier {
     int buttons = 1,
     int modifiers = 0,
   }) {
-    if (!_windows.containsKey(windowId)) return;
+    if (!_windows.containsKey(windowId) || isGuardedReadOnly) return;
     _send(
       OfficeWindowMouse(
         windowId: windowId,
@@ -1554,7 +1752,7 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// A key without text ([keyCode] with its VCL modifier bits) in window
   /// [windowId], down and up.
   void windowKey(int windowId, int keyCode, {int charCode = 0}) {
-    if (!_windows.containsKey(windowId)) return;
+    if (!_windows.containsKey(windowId) || isGuardedReadOnly) return;
     for (final type in OfficeKeyEventType.values) {
       _send(
         OfficeWindowKey(
@@ -1652,8 +1850,58 @@ class TomOfficeEditorController extends ChangeNotifier {
     }
   }
 
-  /// Opens LibreOffice's Find & Replace (Cmd+F).
-  void find() => uno('.uno:SearchDialog');
+  /// Opens LibreOffice's Find & Replace (Cmd+F), or the editor's find bar
+  /// while the document is [isGuardedReadOnly].
+  void find() => uno(_searchDialog);
+
+  /// Whether the editor's find bar shows.
+  bool get findBarOpen => _findBarOpen;
+  bool _findBarOpen = false;
+
+  /// Whether the last [findText] found nothing (`SEARCH_NOT_FOUND`).
+  bool get findNotFound => _findNotFound;
+  bool _findNotFound = false;
+
+  /// Shows the editor's find bar.
+  void openFindBar() {
+    if (_findBarOpen) return;
+    _findBarOpen = true;
+    notifyListeners();
+  }
+
+  /// Hides the editor's find bar.
+  void closeFindBar() {
+    if (!_findBarOpen) return;
+    _findBarOpen = false;
+    _findNotFound = false;
+    notifyListeners();
+  }
+
+  /// Selects the next (or, [backward], the previous) match of [text]:
+  /// `.uno:ExecuteSearch` with search command 0, *find*, which changes
+  /// nothing; runs in a read-only document too. [uno] does not run
+  /// `.uno:ExecuteSearch` for a read-only document, since its other
+  /// commands replace.
+  void findText(String text, {bool backward = false}) {
+    if (!_live || text.isEmpty) return;
+    _findNotFound = false;
+    _send(
+      OfficeUno(
+        id: _nextId++,
+        command: '.uno:ExecuteSearch',
+        args: jsonEncode({
+          'SearchItem.SearchString': {'type': 'string', 'value': text},
+          'SearchItem.Backward': {'type': 'boolean', 'value': backward},
+          'SearchItem.Command': {'type': 'long', 'value': _searchFind},
+        }),
+      ),
+    );
+    _markInput();
+    notifyListeners();
+  }
+
+  /// `SvxSearchCmd::FIND`.
+  static const _searchFind = 0;
 
   /// *Insert image*: the host's file picker, then `.uno:InsertGraphic`.
   Future<void> insertImage() async {
@@ -1934,6 +2182,35 @@ class TomOfficeEditorController extends ChangeNotifier {
 
 final class _UnoPending {
   bool stateSeen = false;
+}
+
+/// What a press may do in a guarded read-only document
+/// ([TomOfficeEditorController.mouse]): start a drag, only click, or
+/// nothing.
+enum _Press { drag, click, none }
+
+/// A press held back in a guarded read-only document.
+final class _HeldPress {
+  _HeldPress({
+    required this.x,
+    required this.y,
+    required this.count,
+    required this.buttons,
+    required this.modifiers,
+    required this.clickable,
+  });
+
+  final int x;
+  final int y;
+  final int count;
+  final int buttons;
+  final int modifiers;
+
+  /// Whether it goes on as a click when released in place.
+  final bool clickable;
+
+  /// Whether it moved beyond a click.
+  bool moved = false;
 }
 
 /// One header of a spreadsheet's rows or columns: its label and where it

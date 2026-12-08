@@ -14,6 +14,21 @@
   is open.
 - A document loaded read-only at the host's request is no longer reported
   `locked` once the request ends.
+- A read-only document LibreOffice holds writable (`isGuardedReadOnly`: one
+  with unsaved changes when `setReadOnly` came, one opened with a password
+  or from a file that cannot be written) is held by the editor's guards
+  beyond its input: LibreOffice's windows other than tooltips are closed
+  when they open and take no input, the commands that open a dialog are
+  refused (`allowsCommand`), a press on the text selection, a selected
+  shape or where LibreOffice's pointer is no text pointer only clicks (a
+  drag from it is dropped), a press on a cell's fill handle is dropped, and
+  Find & Replace opens the editor's own find bar (`findText`:
+  `.uno:ExecuteSearch` with the find command only, `SEARCH_NOT_FOUND`
+  shown). Selecting text or cells by dragging works as before.
+- In a read-only document the context menu and the ribbon grey out what
+  `allowsCommand` refuses.
+- The mouse pointer follows `MOUSE_POINTER`'s CSS names (`pointer`,
+  `col-resize`, `n-resize`, `crosshair`, …) besides VCL's.
 
 ## 0.8.0
 
