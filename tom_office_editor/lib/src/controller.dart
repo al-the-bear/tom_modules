@@ -310,7 +310,9 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// view read-only too (`viewReadOnly`, LibreOfficeKit's
   /// `setViewReadOnly`), a second layer under the guards: LibreOffice
   /// 26.8.3.1 then refuses typed text, but not a click on a form field or
-  /// a content control's check box, which still toggles it.
+  /// a content control's check box, which still toggles it. That gap is
+  /// accepted: a plain click goes through so that placing the cursor,
+  /// following a link and selecting a shape keep working.
   bool get isGuardedReadOnly => isReadOnly && !_libreOfficeReadOnly;
 
   /// What the helper was last asked: LibreOffice's view read-only. False

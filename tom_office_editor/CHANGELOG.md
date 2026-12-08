@@ -31,7 +31,9 @@
   request starts or ends, when such a document opens (a password, a file
   that cannot be written) and after a save. A second layer under the
   guards: LibreOffice 26.8.3.1 then refuses typed text, but a click on a
-  form field or a content control's check box still toggles it. A
+  form field or a content control's check box still toggles it (accepted:
+  a plain click goes through, so placing the cursor, following a link and
+  selecting a shape keep working; `OE-RO-12` keeps it so). A
   LibreOffice without the call answers `viewReadOnlyUnavailable` and is not
   asked again; the guards hold the document alone. `FakeOfficeHelperChannel`
   takes `viewReadOnlyAvailable`.

@@ -970,6 +970,47 @@ void main() {
       await closeEditor(tester, c);
     });
 
+    testWidgets('OE-RO-12: a document held read-only by the guards lets a '
+        'plain click through where the pointer is a text pointer, as on a '
+        "form check box (it may toggle it; tom_forge's forgero7d decided to "
+        'leave that)', (tester) async {
+      final host = TestHost();
+      final c = await openEditor(tester, host);
+      final channel = host.helper.last;
+      channel.callback('STATE_CHANGED', '.uno:ModifiedStatus=true');
+      await tester.pump();
+      c.setReadOnly(true);
+      await settle(tester);
+      expect(c.isGuardedReadOnly, isTrue);
+      expect(channel.sentOf<OfficeViewReadOnly>().last.readOnly, isTrue);
+
+      // LibreOffice shows the text pointer over a check-box content control
+      // or a legacy form check box, outside any selection.
+      channel.callback('TEXT_SELECTION', '');
+      channel.callback('GRAPHIC_SELECTION', 'EMPTY');
+      channel.callback('MOUSE_POINTER', 'text');
+      await tester.pump();
+      final before = channel.sentOf<OfficeMouse>().length;
+      List<(OfficeMouseEventType, int, int, int)> sent() => [
+        for (final m in channel.sentOf<OfficeMouse>().skip(before))
+          (m.type, m.x, m.y, m.count),
+      ];
+
+      const down = OfficeMouseEventType.down;
+      const up = OfficeMouseEventType.up;
+      c.mouse(down, 2500, 2500);
+      c.mouse(up, 2500, 2500);
+      c.mouse(down, 2500, 2500, count: 2);
+      c.mouse(up, 2500, 2500, count: 2);
+      expect(sent(), [
+        (down, 2500, 2500, 1),
+        (up, 2500, 2500, 1),
+        (down, 2500, 2500, 2),
+        (up, 2500, 2500, 2),
+      ], reason: 'the click reaches LibreOffice unchanged, at once');
+      await closeEditor(tester, c);
+    });
+
     testWidgets('OE-PW-1: a wrong password asks again; the right one opens '
         'read-only; Save as copy keeps the password (DPOE-3)', (tester) async {
       late FakeOfficeHelperChannel channel;

@@ -143,9 +143,11 @@ documents either way), so they say nothing about it. After
 
 So a read-only view is a second layer under the editor's guards, not a
 replacement: the guards drop every route above but the click on a check box,
-which the read-only view does not stop either (the tom_forge todo
-`forgero7d_alhi-office-guarded-click-gap-after-view-read-only` decides how to
-close it). `OFFICE-HOST-LO-5` keeps the typed text refused, editing back
+which the read-only view does not stop either. That gap is accepted: the
+tom_forge todo `forgero7d_alhi-office-guarded-click-gap-after-view-read-only`
+decided to leave it, so that a plain click keeps placing the cursor,
+following a link and selecting a shape (the editor's `OE-RO-12` keeps the
+click going through). `OFFICE-HOST-LO-5` keeps the typed text refused, editing back
 after `false`, and the click on a check-box content control still toggling
 it: it fails once a later LibreOffice refuses the click, and then this
 section and Forge's `ui_authorization.md` are to be updated.
