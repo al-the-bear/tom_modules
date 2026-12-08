@@ -1,36 +1,86 @@
 # Changelog
 
-## Unreleased
+## 7.0.0
 
 The release model: products, releases, processes on todos, reference
-entries, the issue item and the status `failed`. Released by its own step;
-the version is chosen then. Every consumer moves to it before a writer writes
-a new key, since readers refuse unknown keys.
+entries, the issue item, the status `failed` and the resource notation.
 
-- New keys (all optional, in `TomItemWorkflow`): `work_analysis`, `product`,
-  `release`, `release_phase`, `change_item`, `phases`, `group_kind`,
-  `work_type`, `remind_target`, `remind_prompt`, `spec`,
-  `origin_correlation_id`, `internal_correlation_id`, `guidelines_text`
-  (directly after `guidelines`), `revisioning_mode`, `review`, `on_event`,
-  `processes`; `on_done.finished_prompt` after `instructions`. Value types
-  `TomTodoProcess`, `TomTodoProcessMove`, `TomTodoEvent`, `TomTodoSpec`,
-  `TomTodoGroupKind`, `TomTodoRevisioningMode`, `TomTodoReview`; patterns
-  `tomProductIdPattern`, `tomReleasePattern`, `tomChangeItemPattern`.
-- Reference entries: `TomItem.ref` (`id` and `ref: <quest>/<id>` only).
-- The issue item: `TomItemType.issue`, `TomTodoItemTypes.issue`, the
-  extension `issue:` (`TomItemIssue`), `tomIssueIdPattern`, and the file
-  family `TomTodoFileFamily.issues` with `TomTodoFileName.product`.
-- `TomTodoStatus.failed`, with `isOpen`, `needsAttention`, `isTerminal`.
+**Breaking for Dart code, not for files.** No key changes its meaning and
+every file written for 6.x reads unchanged. The new enum values
+(`TomTodoStatus.failed`, `TomItemType.issue`, `TomTodoFileFamily.issues`)
+make an exhaustive `switch` over those enums incomplete, so a consumer adds
+their cases when it moves to `^7.0.0`. Readers refuse unknown keys: every
+consumer moves to 7.0.0 before any writer writes a new key.
+
+New keys, all optional (`TomItemWorkflow` unless named otherwise; in the flat
+form after the keys they belong with, `TomItem.fields`):
+
+- `ref` (`TomItem.ref`): a **reference entry** — exactly `id` and
+  `ref: <quest>/<id>`, standing for the todo of that id in another quest
+  (the record); its id is the record's.
+- `processes` (`TomTodoProcess`, `TomTodoProcessMove`): the processes started
+  on the todo, the only place their state is kept — `process`, `owner`,
+  `run`, `position` (the process stack), `variables` (its run parameters),
+  `status` (a state-only process's flow status) and `history` (`{status or
+  position, at, by}`, newest last, capped at the flow facet's `historyLimit`,
+  default 10); unique by process and owner.
+- `on_event` (`TomTodoEvent`): events besides the completion — `when` a core
+  status change, a flow status change or a member added; `action` takes
+  `on_done`'s actions and `dependency_update`.
+- `product`: the product the todo belongs to, a product id of the quest's
+  `quest.yaml`.
+- `group_kind` (`TomTodoGroupKind`): `release` (the release todo, with
+  `release` and `product`; one per release, a member of no group),
+  `release_phase` (a member of exactly one release todo, with
+  `release_phase`) or `candidates` (the product's candidates group, with
+  `product`).
+- `release`: `<product>@<version>`, on a release todo.
+- `release_phase`: the phase id a release phase todo serves.
+- `work_type`: the process that runs a group when it is queued, or `none`.
+- `change_item`: `<product>@<version>#CI-<n>`, the change item a todo is.
+- `spec` (`TomTodoSpec`): the link into the specifications (`provider`,
+  `form`, `interface`, `neededBy`, `changeItems`, `generated`; other keys
+  kept).
+- `phases`: a group's phases, each a non-empty list of member ids; every
+  member in exactly one, a dependency only on earlier phases.
+- `revisioning_mode` (`TomTodoRevisioningMode`): `main`,
+  `releasebranch-strict` or `releasebranch-free`.
+- `review` (`TomTodoReview`): `review`, `no_review` or `default`.
+- `work_analysis`: how the todo is done (Markdown).
+- `origin_correlation_id`, `internal_correlation_id`: the issue links of a
+  todo raised from an issue.
+- `remind_target`, `remind_prompt`: a reminder also delivered as a prompt to
+  that quest and run.
+- `guidelines_text`: a Markdown guideline sent after the aspect guidelines;
+  directly after `guidelines`.
+- `on_done.finished_prompt` (`TomTodoOnDone.finishedPrompt`): queued in the
+  same quest and run directly after the todo; after `instructions`.
+- `issue` (`TomItemIssue`): the issue item's extension — `severity`,
+  `reporter`, `report`, `labels`, `context`, `expected`, `root_cause`,
+  `resolution`, `duplicate_of`, `candidate`, `change_items`, `tests`,
+  `mirror`, `migrated_from`; with the stored type `issue`
+  (`TomItemType.issue`, `TomTodoItemTypes.issue`), the issue id
+  (`tomIssueIdPattern`, accepted only on an issue) and the file family
+  `TomTodoFileFamily.issues` (`issues<sibling>.[<product>.]<quest>.todo.yaml`,
+  `TomTodoFileName.product`).
+
+Also:
+
+- `TomTodoStatus.failed`: open, needs attention, not terminal
+  (`isOpen`, `needsAttention`, `isTerminal`).
 - `check()` refuses what one item can break of the release rules;
-  `TomTodoResolver` resolves pointers, members and release membership and
-  checks the rules across todos.
-- The resource notation: `TomTodoResource` (`git://`, `git-release://`,
-  `named://`; parse, normal form, `fromRemote`, `overlaps`), older forms
-  mapped never narrower, short forms refused;
-  `TomItemWorkflow.resourceWarnings()` and `normaliseResources()`.
-- The flat field set has 86 fields. Switches over `TomTodoStatus`,
-  `TomItemType` or `TomTodoFileFamily` need the new values. Webwork's item
-  format specification (D1 §3.5.6) follows through its own update.
+  `TomTodoResolver` (over a `TomTodoSource`) resolves pointers and rename
+  stubs, expands nested groups, answers the derived release membership and
+  checks the rules across todos (`refMissing`, `refDeleted`, `refStale`,
+  `refToRef`, `refCycle`, the release, phase and pointer rules).
+- The resource notation `TomTodoResource` (`git://`, `git-release://`,
+  `named://`; normal form, `fromRemote`, `overlaps`), older forms mapped never
+  narrower, short forms refused; `TomItemWorkflow.resourceWarnings()` and
+  `normaliseResources()`.
+- The flat field set has 86 fields.
+- Webwork's item format specification (D1 §3.5.6) follows through Webwork's
+  update todo (webwork/13f_cex1_alas-update-todos-collab-tools); until then
+  model and specification differ in exactly these keys.
 
 ## 6.1.0
 
