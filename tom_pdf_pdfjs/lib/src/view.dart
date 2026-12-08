@@ -313,9 +313,12 @@ class TomPdfJsViewState extends State<TomPdfJsView> {
   Widget _toolbar(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final enabled = _c.state == TomPdfJsState.open && !_c.isReadOnly;
+    // While the host asks for a read-only document, what would change it is
+    // shown disabled with the host's reason.
+    final refused = _c.readOnlyTooltip;
     Widget tool(int t, IconData icon, String tip, String key) => IconButton(
       key: ValueKey('pdfjs-tool-$key'),
-      tooltip: tip,
+      tooltip: t == TomPdfJsTool.none ? tip : refused ?? tip,
       iconSize: 18,
       isSelected: _c.tool == t,
       color: _c.tool == t ? scheme.primary : null,
@@ -356,14 +359,14 @@ class TomPdfJsViewState extends State<TomPdfJsView> {
             const VerticalDivider(width: 16),
             IconButton(
               key: const ValueKey('pdfjs-undo'),
-              tooltip: 'Undo',
+              tooltip: refused ?? 'Undo',
               iconSize: 18,
               icon: const Icon(Icons.undo),
               onPressed: _c.canUndo ? () => unawaited(_c.undo()) : null,
             ),
             IconButton(
               key: const ValueKey('pdfjs-redo'),
-              tooltip: 'Redo',
+              tooltip: refused ?? 'Redo',
               iconSize: 18,
               icon: const Icon(Icons.redo),
               onPressed: _c.canRedo ? () => unawaited(_c.redo()) : null,

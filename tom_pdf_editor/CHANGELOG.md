@@ -1,3 +1,18 @@
+# Changelog
+
+## Unreleased
+
+- `TomPdfEditorController.setReadOnly(readOnly, tooltip:)`: the host's
+  read-only request can start and end while the document is open (Forge:
+  the authorization grade `read`). A field being typed into is committed
+  first, the annotation tool goes back to selecting; no annotation, form,
+  undo, redo or save edit meanwhile; unsaved edits stay. `hostReadOnly` is a
+  getter now, `readOnlyTooltip` the text `TomPdfEditor` shows on the tools,
+  colours, note editing, delete, undo and redo it greys out.
+- `canUndo` and `canRedo` are false while read-only (undoing changes the
+  document); `undo` and `redo` do nothing then.
+- Test PDF-RO-1.
+
 ## 0.2.0
 
 - The engines moved out, one package each: the PDFium engine

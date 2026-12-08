@@ -113,11 +113,12 @@ class TomPdfJsController extends ChangeNotifier {
   TomPdfJsController(
     this.host, {
     this.mode = TomPdfJsMode.components,
-    this.hostReadOnly = false,
+    bool hostReadOnly = false,
     TomLocalContentServer? server,
     AssetBundle? bundle,
     this.testBaseUri,
-  }) : _server = server ?? TomLocalContentServer.shared,
+  }) : _hostReadOnly = hostReadOnly,
+       _server = server ?? TomLocalContentServer.shared,
        _bundle = bundle ?? rootBundle;
 
   /// Offline for widget tests under a fake clock, where no server can bind:
@@ -136,8 +137,20 @@ class TomPdfJsController extends ChangeNotifier {
   /// How much of pdf.js's interface shows.
   final TomPdfJsMode mode;
 
-  /// Whether the host asked for a read-only document.
-  final bool hostReadOnly;
+  /// Whether the host asks for a read-only document ([setReadOnly]).
+  bool get hostReadOnly => _hostReadOnly;
+  bool _hostReadOnly;
+
+  /// What the views show on the controls the host's read-only request
+  /// disables (Forge: its not-permitted tooltip), or `null`.
+  String? get readOnlyTooltip => _hostReadOnly ? _readOnlyTooltip : null;
+  String? _readOnlyTooltip;
+
+  bool _writable = true;
+
+  /// The `readonly` the page was loaded with: pdf.js's annotation editor is
+  /// off in a page loaded read-only and cannot be turned on later.
+  bool? _pageReadOnly;
 
   final TomLocalContentServer _server;
   final AssetBundle _bundle;
@@ -199,14 +212,16 @@ class TomPdfJsController extends ChangeNotifier {
   /// Whether pdf.js's annotation storage holds unsaved changes.
   bool get isDirty => _dirty;
 
-  /// Whether pdf.js's history can undo.
-  bool get canUndo => _canUndo;
+  /// Whether pdf.js's history can undo (never while read-only: undoing
+  /// changes the document).
+  bool get canUndo => _canUndo && !_readOnly;
 
-  /// Whether it can redo.
-  bool get canRedo => _canRedo;
+  /// Whether it can redo (never while read-only).
+  bool get canRedo => _canRedo && !_readOnly;
 
   /// Whether the document is read-only (the host asked, or the file cannot
-  /// be written): the tools are hidden, *Save as copy* is offered.
+  /// be written): the tools are disabled, the page takes no annotation or
+  /// form edit, *Save as copy* is offered.
   bool get isReadOnly => _readOnly;
 
   /// Whether the first pages carry text (`null` until checked).
@@ -292,7 +307,8 @@ class TomPdfJsController extends ChangeNotifier {
         _fail('could not open: ${host.name} does not exist');
         return;
       }
-      _readOnly = hostReadOnly || !await host.files.isWritable(host.filePath);
+      _writable = await host.files.isWritable(host.filePath);
+      _readOnly = _hostReadOnly || !_writable;
       if (testBaseUri != null) {
         _offlineStarted = true;
         pdfJsTrail('offline (test) start, ${mode.name}');
@@ -380,8 +396,9 @@ class TomPdfJsController extends ChangeNotifier {
   }
 
   /// Forge's host page from pdf.js's `viewer.html`: the options script
-  /// before the viewer starts, the bridge after it, and in `integrated`
-  /// mode the stylesheet hiding what the shell does.
+  /// before the viewer starts, the bridge after it, the read-only
+  /// stylesheet, and in `integrated` mode the stylesheet hiding what the
+  /// shell does.
   @visibleForTesting
   static String hostPage(String viewerHtml, {required bool integrated}) {
     const viewer = '<script src="viewer.mjs" type="module"></script>';
@@ -394,12 +411,11 @@ class TomPdfJsController extends ChangeNotifier {
       '<script src="forge/options.js"></script>\n  $viewer\n'
       '  <script src="forge/generic.mjs" type="module"></script>',
     );
-    if (integrated) {
-      page = page.replaceFirst(
-        css,
-        '$css\n    <link rel="stylesheet" href="forge/integrated.css" />',
-      );
-    }
+    page = page.replaceFirst(
+      css,
+      '$css\n    <link rel="stylesheet" href="forge/read_only.css" />'
+      '${integrated ? '\n    <link rel="stylesheet" href="forge/integrated.css" />' : ''}',
+    );
     return page;
   }
 
@@ -410,9 +426,54 @@ class TomPdfJsController extends ChangeNotifier {
     _messages = channel.messages.listen(_onMessage);
     if (_site == null && !_offlineStarted) await start();
     if (_site == null && !_offlineStarted) return;
-    pdfJsTrail('load the ${mode.name} page');
+    await _loadPage(channel);
+  }
+
+  Future<void> _loadPage(TomPdfJsChannel channel) async {
+    pdfJsTrail('load the ${mode.name} page (readOnly $_readOnly)');
+    _pageReadOnly = _readOnly;
     await channel.load(pageUri);
   }
+
+  /// The host asks for a read-only document ([readOnly] true), or ends that
+  /// request (Forge: the authorization grade `read` starts or ends);
+  /// [tooltip] is what the views show on the controls this disables, the
+  /// page's own annotation tools included. An open document follows at once
+  /// and keeps its unsaved changes, which a save writes once the request
+  /// has ended: the page takes no annotation or form edit, undo, redo and
+  /// save are refused. Selecting, copying, finding, paging and zooming go
+  /// on.
+  Future<void> setReadOnly(bool readOnly, {String? tooltip}) async {
+    _readOnlyTooltip = tooltip;
+    if (_hostReadOnly == readOnly) {
+      notifyListeners();
+      return;
+    }
+    _hostReadOnly = readOnly;
+    // Before start, start decides.
+    if (_site == null && !_offlineStarted) return;
+    final was = _readOnly;
+    _readOnly = _hostReadOnly || !_writable;
+    if (_readOnly == was) return;
+    pdfJsTrail('read-only $_readOnly');
+    if (_readOnly) _tool = TomPdfJsTool.none;
+    host.historyChanged();
+    notifyListeners();
+    final channel = _channel;
+    if (channel == null) return;
+    if (!_readOnly && _pageReadOnly == true) {
+      // The page was loaded with pdf.js's annotation editor off, which only
+      // a new page turns on; a document read-only since its page loaded has
+      // no unsaved changes to lose.
+      _set(TomPdfJsState.starting);
+      await _loadPage(channel);
+      return;
+    }
+    await _sendReadOnly();
+  }
+
+  Future<void> _sendReadOnly() =>
+      _call('setReadOnly', [_readOnly, readOnlyTooltip]);
 
   /// Lets go of the webview (another controller takes it over, or the view
   /// left the tree and its webview is gone): the page's messages no longer
@@ -454,6 +515,9 @@ class TomPdfJsController extends ChangeNotifier {
           _dirty = false;
           _set(TomPdfJsState.open);
           notifyListeners();
+          // The page refuses edits only once told (also when loaded
+          // read-only: pdf.js's form fields stay editable there).
+          if (_readOnly) unawaited(_sendReadOnly());
           final pending = _pendingView;
           _pendingView = null;
           if (pending != null) unawaited(_applyView(pending));
@@ -728,11 +792,17 @@ class TomPdfJsController extends ChangeNotifier {
 
   // ------------------------------------------------------- editing, finding
 
-  /// pdf.js's undo.
-  Future<void> undo() => _call('undo');
+  /// pdf.js's undo (refused while read-only).
+  Future<void> undo() async {
+    if (_readOnly) return;
+    await _call('undo');
+  }
 
-  /// pdf.js's redo.
-  Future<void> redo() => _call('redo');
+  /// pdf.js's redo (refused while read-only).
+  Future<void> redo() async {
+    if (_readOnly) return;
+    await _call('redo');
+  }
 
   /// Chooses an annotation tool ([TomPdfJsTool]); ignored when read-only.
   Future<void> setTool(int tool) async {
@@ -791,7 +861,7 @@ class TomPdfJsController extends ChangeNotifier {
     final channel = _channel;
     if (channel == null) return;
     try {
-      await channel.load(pageUri);
+      await _loadPage(channel);
     } catch (e, s) {
       pdfReport(e, s, 'reloading the pdf.js page');
       _fail('could not reload the pdf.js view: $e');

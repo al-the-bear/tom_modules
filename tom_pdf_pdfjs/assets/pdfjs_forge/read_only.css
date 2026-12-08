@@ -1,0 +1,21 @@
+/*
+ * Forge's read-only state of a pdf.js page (bridge.mjs, `setReadOnly`): the
+ * root element has the class `forge-read-only`. pdf.js's annotation editors
+ * and its own annotation tool buttons take no pointer, the buttons are shown
+ * disabled (their tooltip is the host's reason, set by the bridge), the undo
+ * bar after a deletion is hidden. A file of its own: viewer.html's CSP
+ * (`style-src 'self'`) refuses an inline style.
+ */
+html.forge-read-only #editorModeButtons *,
+html.forge-read-only .annotationEditorLayer,
+html.forge-read-only .annotationEditorLayer * {
+  pointer-events: none !important;
+}
+
+html.forge-read-only #editorModeButtons {
+  opacity: 0.4;
+}
+
+html.forge-read-only #editorUndoBar {
+  display: none !important;
+}

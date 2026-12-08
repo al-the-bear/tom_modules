@@ -158,9 +158,13 @@ void main() {
         expect(answer.status, 200, reason: mode.name);
         expect(answer.type, 'text/html');
         final html = utf8.decode(answer.body);
+        // Every page links the read-only stylesheet (viewer.html's CSP
+        // refuses an inline style).
+        expect(html, contains('read_only.css'), reason: mode.name);
         if (mode == TomPdfJsMode.components) {
           expect(html, contains('components.mjs'));
         } else {
+          expect(html, contains('href="forge/read_only.css"'));
           expect(html, contains('<script src="forge/options.js"></script>'));
           expect(html, contains('forge/generic.mjs'));
           // Everything else is pdf.js's viewer.html as it is.
@@ -202,6 +206,11 @@ void main() {
         () => _get(site.uriOf('pdfjs/web/forge/integrated.css')),
       ))!;
       expect(utf8.decode(css.body), contains('#printButton'));
+      final readOnlyCss = (await tester.runAsync(
+        () => _get(site.uriOf('pdfjs/web/forge/read_only.css')),
+      ))!;
+      expect(readOnlyCss.status, 200);
+      expect(utf8.decode(readOnlyCss.body), contains('forge-read-only'));
       final missing = (await tester.runAsync(
         () => _get(site.uriOf('pdfjs/web/nothing.js')),
       ))!;
@@ -293,6 +302,10 @@ void main() {
       expect(rig.channel.loads.single.queryParameters['readonly'], '1');
       await rig.open(tester);
       expect(find.text('Read-only.'), findsOneWidget);
+      // The page is told to refuse form edits too (pdf.js's own read-only
+      // start leaves form fields editable).
+      expect(rig.channel.calls.last.$1, 'setReadOnly');
+      expect(rig.channel.calls.last.$2, [true, null]);
       expect(
         tester
             .widget<IconButton>(find.byKey(const ValueKey('pdfjs-tool-ink')))
@@ -307,6 +320,96 @@ void main() {
       expect(
         utf8.decode(rig.files.read('/docs/sample (copy).pdf')!),
         '%PDF-original%annotated',
+      );
+    });
+  });
+
+  group('PDFJS-RO the host\'s read-only request', () {
+    testWidgets('PDFJS-RO-1: an open document made read-only keeps its '
+        'unsaved changes in the page (no reload): the page is told with the '
+        'tooltip, tools, undo, redo and save are refused and greyed out with '
+        'it; ending the request tells the page and enables them', (
+      tester,
+    ) async {
+      final rig = _Rig();
+      await rig.pump(tester);
+      await rig.open(tester);
+      final c = rig.controller;
+      rig.channel.send({'type': 'history', 'canUndo': true, 'canRedo': true});
+      rig.channel.send({'type': 'modified', 'value': true});
+      await rig.settle(tester);
+      await tester.runAsync(() => c.setTool(TomPdfJsTool.ink));
+      final loads = rig.channel.loads.length;
+
+      await tester.runAsync(() => c.setReadOnly(true, tooltip: 'Not yours'));
+      await rig.settle(tester);
+      expect(c.isReadOnly, isTrue);
+      expect(c.readOnlyTooltip, 'Not yours');
+      expect(c.tool, TomPdfJsTool.none);
+      expect(c.isDirty, isTrue, reason: 'the changes stay');
+      expect(rig.channel.loads.length, loads);
+      expect(rig.channel.calls.last.$1, 'setReadOnly');
+      expect(rig.channel.calls.last.$2, [true, 'Not yours']);
+      expect(c.canUndo, isFalse);
+      expect(c.canRedo, isFalse);
+      final calls = rig.channel.calls.length;
+      await tester.runAsync(c.undo);
+      await tester.runAsync(c.redo);
+      await tester.runAsync(() => c.setTool(TomPdfJsTool.highlight));
+      await tester.runAsync(c.save);
+      expect(rig.channel.calls.length, calls, reason: 'nothing reached it');
+      for (final key in [
+        'pdfjs-tool-ink',
+        'pdfjs-tool-highlight',
+        'pdfjs-undo',
+        'pdfjs-redo',
+      ]) {
+        final b = tester.widget<IconButton>(find.byKey(ValueKey(key)));
+        expect(b.onPressed, isNull, reason: key);
+        expect(b.tooltip, 'Not yours', reason: key);
+      }
+      expect(find.text('Read-only.'), findsOneWidget);
+
+      await tester.runAsync(() => c.setReadOnly(false));
+      await rig.settle(tester);
+      expect(c.isReadOnly, isFalse);
+      expect(c.readOnlyTooltip, isNull);
+      expect(rig.channel.loads.length, loads, reason: 'no reload');
+      expect(rig.channel.calls.last.$2, [false, null]);
+      expect(c.canUndo, isTrue);
+      await tester.tap(find.byKey(const ValueKey('pdfjs-undo')));
+      await rig.settle(tester);
+      expect(rig.channel.callNames.last, 'undo');
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(const ValueKey('pdfjs-undo')))
+            .tooltip,
+        'Undo',
+      );
+    });
+
+    testWidgets('PDFJS-RO-2: asked before the start, the page loads '
+        'read-only and is told after loading; ending the request loads the '
+        'page anew writable (pdf.js turns its annotation editor on only in a '
+        'new page)', (tester) async {
+      final rig = _Rig();
+      await rig.controller.setReadOnly(true, tooltip: 'Not yours');
+      await rig.pump(tester);
+      expect(rig.channel.loads.single.queryParameters['readonly'], '1');
+      await rig.open(tester);
+      expect(rig.channel.calls.last.$2, [true, 'Not yours']);
+      await tester.runAsync(() => rig.controller.setReadOnly(false));
+      await rig.settle(tester);
+      expect(rig.channel.loads, hasLength(2));
+      expect(rig.channel.loads.last.queryParameters['readonly'], '0');
+      expect(rig.controller.state, TomPdfJsState.starting);
+      await rig.open(tester);
+      expect(rig.controller.state, TomPdfJsState.open);
+      expect(rig.controller.isReadOnly, isFalse);
+      expect(
+        rig.channel.callNames.last,
+        'open',
+        reason: 'a writable page is not told read-only',
       );
     });
   });

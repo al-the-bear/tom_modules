@@ -150,15 +150,25 @@ final class PdfViewPosition {
 /// What a host drives: open, save, undo, redo, find, the dirty state. It has
 /// the shape of `TomOfficeEditorController`.
 class TomPdfEditorController extends ChangeNotifier {
-  /// A controller over [host]; [readOnly] is the host asking for a
-  /// read-only document.
-  TomPdfEditorController(this.host, {this.hostReadOnly = false});
+  /// A controller over [host]; [hostReadOnly] is the host asking for a
+  /// read-only document from the start ([setReadOnly] changes it later).
+  TomPdfEditorController(this.host, {bool hostReadOnly = false})
+    : _hostReadOnly = hostReadOnly;
 
   /// The host.
   final TomPdfEditorHost host;
 
-  /// Whether the host asked for a read-only document.
-  final bool hostReadOnly;
+  /// Whether the host asks for a read-only document.
+  bool get hostReadOnly => _hostReadOnly;
+  bool _hostReadOnly;
+
+  /// What the views show on the controls the host's read-only request
+  /// disables (Forge: its not-permitted tooltip), or `null`: they are then
+  /// disabled as for a document that cannot be written.
+  String? get readOnlyTooltip => _hostReadOnly ? _readOnlyTooltip : null;
+  String? _readOnlyTooltip;
+
+  bool _writable = true;
 
   TomPdfEditorState _state = TomPdfEditorState.idle;
   TomPdfEngine? _engine;
@@ -264,11 +274,12 @@ class TomPdfEditorController extends ChangeNotifier {
 
   TomPdfEdit? _topEdit;
 
-  /// Whether undo is possible.
-  bool get canUndo => history.canUndo && !history.isApplying;
+  /// Whether undo is possible: never while read-only, as undoing changes
+  /// the document.
+  bool get canUndo => history.canUndo && !history.isApplying && !isReadOnly;
 
-  /// Whether redo is possible.
-  bool get canRedo => history.canRedo && !history.isApplying;
+  /// Whether redo is possible (never while read-only).
+  bool get canRedo => history.canRedo && !history.isApplying && !isReadOnly;
 
   /// The label of the edit [undo] reverts.
   String? get undoLabel => history.canUndo ? _topEdit?.label : null;
@@ -374,14 +385,41 @@ class TomPdfEditorController extends ChangeNotifier {
       return;
     }
     _password = password;
+    _writable = await host.files.isWritable(host.filePath);
     _info = info;
-    _readOnly = hostReadOnly
-        ? TomPdfReadOnlyReason.hostAsked
-        : (await host.files.isWritable(host.filePath)
-              ? null
-              : TomPdfReadOnlyReason.notWritable);
+    _readOnly = _readOnlyReason();
     _set(TomPdfEditorState.open);
     _afterOpen();
+  }
+
+  TomPdfReadOnlyReason? _readOnlyReason() => _hostReadOnly
+      ? TomPdfReadOnlyReason.hostAsked
+      : (_writable ? null : TomPdfReadOnlyReason.notWritable);
+
+  /// The host asks for a read-only document ([readOnly] true), or ends that
+  /// request (Forge: the authorization grade `read` starts or ends);
+  /// [tooltip] is what the views show on the controls this disables. An open
+  /// document follows at once and keeps its unsaved edits, which a save
+  /// writes once the request has ended: a field being typed into is
+  /// committed first, the annotation tool goes back to selecting, and no
+  /// annotation, form field, undo, redo or save changes it meanwhile.
+  /// Selecting, copying, finding, paging and zooming go on.
+  Future<void> setReadOnly(bool readOnly, {String? tooltip}) async {
+    _readOnlyTooltip = tooltip;
+    if (_hostReadOnly == readOnly) {
+      notifyListeners();
+      return;
+    }
+    pdfTrail('host read-only $readOnly');
+    _hostReadOnly = readOnly;
+    if (_info != null) _readOnly = _readOnlyReason();
+    if (readOnly) {
+      _tool = PdfAnnotationTool.select;
+      _selectedAnnotation = null;
+      // What was typed into the focused field stays, as an unsaved edit.
+      await releaseFormFocus();
+    }
+    _historyChanged();
   }
 
   void _afterOpen() {

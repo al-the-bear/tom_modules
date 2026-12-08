@@ -127,6 +127,118 @@ export function installBridge(adapter) {
     true,
   );
 
+  // Read-only (the host asked, or the file cannot be written): the page
+  // takes no annotation or form edit. pdf.js has no such state for an open
+  // document (its own read-only start only keeps the annotation editor off,
+  // form fields stay editable), so the bridge refuses the input itself:
+  // pdf.js's editors and their tool buttons take no pointer, form fields
+  // take no click, key or text (text fields turn readonly when focused, so
+  // they can still be selected and copied), and pdf.js's own undo, redo
+  // and delete keys are dropped. Text selection, links, finding, paging
+  // and zooming stay.
+  // The styles are read_only.css (the pages link it; viewer.html's CSP
+  // refuses an inline style); the events are refused here as well, so the
+  // state holds without them.
+  let readOnly = false;
+  const formField =
+    ".annotationLayer :is(input, textarea, select, button, [contenteditable])";
+  const isFormField = (t) => !!t?.closest?.(formField);
+  const isEditTarget = (t) =>
+    !!t?.closest?.(`${formField}, .annotationEditorLayer, #editorModeButtons`);
+  // An input of pdf.js's own interface (the page number box): it edits no
+  // document.
+  const isPageControl = (t) =>
+    !!t?.closest?.("input, textarea, select, [contenteditable]") &&
+    !isEditTarget(t);
+  const refuse = (e) => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  for (const type of [
+    "pointerdown",
+    "mousedown",
+    "click",
+    "dblclick",
+    "beforeinput",
+    "paste",
+    "cut",
+    "drop",
+    "dragstart",
+  ]) {
+    window.addEventListener(
+      type,
+      (e) => {
+        if (readOnly && isEditTarget(e.target)) refuse(e);
+      },
+      true,
+    );
+  }
+  window.addEventListener(
+    "focusin",
+    (e) => {
+      const t = e.target;
+      if (!readOnly || !isFormField(t) || !("readOnly" in t) || t.readOnly) {
+        return;
+      }
+      t.readOnly = true;
+      t.dataset.forgeReadOnly = "1";
+    },
+    true,
+  );
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (!readOnly) return;
+      const key = e.key.toLowerCase();
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && !e.altKey && (key === "z" || key === "y")) {
+        refuse(e); // pdf.js's own undo and redo
+        return;
+      }
+      if (isPageControl(e.target)) return;
+      if (isFormField(e.target)) {
+        // Moving on and copying stay; nothing else reaches the field.
+        if (key === "tab" || key === "escape") return;
+        if (mod && (key === "c" || key === "a")) return;
+        refuse(e);
+        return;
+      }
+      if (key === "backspace" || key === "delete") refuse(e);
+    },
+    true,
+  );
+
+  function applyReadOnly(on, tooltip) {
+    readOnly = !!on;
+    document.documentElement.classList.toggle("forge-read-only", readOnly);
+    // pdf.js's tool buttons show the host's reason instead of their own
+    // tooltip while disabled.
+    for (const b of document.querySelectorAll("#editorModeButtons button")) {
+      if (readOnly) {
+        if (!("forgeTitle" in b.dataset)) b.dataset.forgeTitle = b.title;
+        if (tooltip) b.title = String(tooltip);
+        b.setAttribute("aria-disabled", "true");
+      } else if ("forgeTitle" in b.dataset) {
+        b.title = b.dataset.forgeTitle;
+        delete b.dataset.forgeTitle;
+        b.removeAttribute("aria-disabled");
+      }
+    }
+    if (readOnly) {
+      adapter.uiManager?.unselectAll?.();
+      // The annotation editor is on only in a page loaded writable.
+      if (adapter.uiManager) adapter.setTool(0);
+      const focused = document.activeElement;
+      if (isEditTarget(focused)) focused.blur();
+    } else {
+      for (const t of document.querySelectorAll("[data-forge-read-only]")) {
+        t.readOnly = false;
+        delete t.dataset.forgeReadOnly;
+      }
+    }
+    trail(`read-only ${readOnly}`);
+  }
+
   async function hasText(pdf) {
     for (let i = 1; i <= Math.min(3, pdf.numPages); i++) {
       const page = await pdf.getPage(i);
@@ -245,11 +357,21 @@ export function installBridge(adapter) {
     },
 
     undo() {
+      if (readOnly) return;
       bus.dispatch("editingaction", { source: window, name: "undo" });
     },
 
     redo() {
+      if (readOnly) return;
       bus.dispatch("editingaction", { source: window, name: "redo" });
+    },
+
+    /**
+     * Read-only on or off; [tooltip] is shown on pdf.js's own annotation
+     * tool buttons while they are disabled.
+     */
+    setReadOnly(on, tooltip) {
+      applyReadOnly(on, tooltip);
     },
 
     /** Searches; [options]: caseSensitive, entireWord, again, previous. */
@@ -268,6 +390,7 @@ export function installBridge(adapter) {
 
     /** Chooses an annotation tool (pdf.js's AnnotationEditorType). */
     setTool(mode) {
+      if (readOnly && mode !== 0) return;
       adapter.setTool(mode);
     },
 
@@ -288,6 +411,9 @@ export function installBridge(adapter) {
     adapter,
     get document() {
       return doc;
+    },
+    get readOnly() {
+      return readOnly;
     },
     /** Selects the text of the first [chars] characters of a text layer. */
     selectText(pageNumber, chars) {

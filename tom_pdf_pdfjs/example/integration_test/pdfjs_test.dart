@@ -26,6 +26,20 @@ final _samples =
     '${Directory.current.path}/../../../../_ai/quests/tom_forge/ideas/'
         'office_and_pdf_integration_prototype/samples/files';
 
+/// pdf.js's own annotation tool buttons take no pointer and show the host's
+/// reason (the full and integrated modes).
+const _toolButtonsDisabled =
+    'Array.from(document.querySelectorAll("#editorModeButtons button"))'
+    '.every((b) => getComputedStyle(b).pointerEvents === "none" && '
+    'b.title === "Not permitted")';
+
+/// They take the pointer again, with their own tooltips.
+const _toolButtonsEnabled =
+    'getComputedStyle(document.getElementById("editorInkButton"))'
+    '.pointerEvents !== "none" && document.getElementById("editorInkButton")'
+    '.title !== "Not permitted" && document.getElementById("editorInkButton")'
+    '.title.length > 0';
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   late Directory dir;
@@ -55,9 +69,13 @@ void main() {
   Future<(TomPdfJsController, TomPdfJsViewState)> open(
     WidgetTester tester,
     String path,
-    TomPdfJsMode mode,
-  ) async {
+    TomPdfJsMode mode, {
+    String? readOnlyTooltip,
+  }) async {
     final c = TomPdfJsController(DesktopPdfHost(path), mode: mode);
+    if (readOnlyTooltip != null) {
+      await c.setReadOnly(true, tooltip: readOnlyTooltip);
+    }
     await tester.pumpWidget(PdfJsExampleApp(controller: c));
     await waitFor(
       tester,
@@ -256,6 +274,255 @@ void main() {
         what: 'the saved value shown after the reopen',
       );
       await f.close();
+      await c.close();
+    });
+  }
+
+  for (final mode in TomPdfJsMode.values) {
+    testWidgets('PDFJS-MAC-RO-${mode.name}: made read-only with an unsaved '
+        'field value, the page refuses a check box click, typing into a text '
+        'field, ink, pdf.js\'s own undo and delete keys; copying, selecting '
+        'and finding go on; pdf.js\'s tool buttons are disabled with the '
+        'tooltip; editable again, the kept value and new edits are saved', (
+      tester,
+    ) async {
+      final path = copy('pdf-form.pdf');
+      final (c, view) = await open(tester, path, mode);
+      const text1 = '.annotationLayer [name="Text1"]';
+      const box = '.annotationLayer input[type="checkbox"]';
+      await waitFor(
+        tester,
+        () => js(view, '!!document.querySelector(\'$text1\')'),
+        what: 'the form fields',
+      );
+      expect(
+        await js(view, 'forgeBridge.test.fillField("Text1", "kept")'),
+        isTrue,
+      );
+      await waitFor(tester, () async => c.isDirty, what: 'the unsaved value');
+
+      await c.setReadOnly(true, tooltip: 'Not permitted');
+      expect(await js(view, 'forgeBridge.test.readOnly'), isTrue);
+      final storage = await view.evaluate('forgeBridge.test.storage().count');
+
+      // A click on the check box does not toggle it.
+      expect(
+        await js(
+          view,
+          '(() => { const b = document.querySelector(\'$box\'); '
+          'const was = b.checked; b.click(); return b.checked === was; })()',
+        ),
+        isTrue,
+        reason: '${mode.name}: check box click refused',
+      );
+      // Typing into the text field: the field turns readonly when focused,
+      // keys and inserted text are refused.
+      expect(
+        await js(
+          view,
+          '(() => { const t = document.querySelector(\'$text1\'); t.focus(); '
+          'const k = new KeyboardEvent("keydown", {key: "a", bubbles: true, '
+          'cancelable: true}); t.dispatchEvent(k); '
+          'document.execCommand("insertText", false, "X"); '
+          'const ok = k.defaultPrevented && t.readOnly && t.value === "kept"; '
+          't.blur(); return ok; })()',
+        ),
+        isTrue,
+        reason: '${mode.name}: typing refused',
+      );
+      // Copying passes; pdf.js's own undo and delete keys do not.
+      expect(
+        await js(
+          view,
+          '(() => { const t = document.querySelector(\'$text1\'); '
+          'const key = (k, meta) => { const e = new KeyboardEvent("keydown", '
+          '{key: k, metaKey: meta, bubbles: true, cancelable: true}); '
+          't.dispatchEvent(e); return e.defaultPrevented; }; '
+          'const copy = key("c", true); '
+          'const body = (k, meta) => { const e = new KeyboardEvent("keydown", '
+          '{key: k, metaKey: meta, bubbles: true, cancelable: true}); '
+          'document.getElementById("viewerContainer").dispatchEvent(e); '
+          'return e.defaultPrevented; }; '
+          'return !copy && body("z", true) && body("Backspace", false); })()',
+        ),
+        isTrue,
+        reason: '${mode.name}: copy passes, undo and delete keys refused',
+      );
+      // Ink: the tool refused here and in the page; a stroke draws nothing.
+      await c.setTool(TomPdfJsTool.ink);
+      expect(c.tool, TomPdfJsTool.none);
+      await js(view, 'forgeBridge.setTool(15); true');
+      await tester.pump(const Duration(milliseconds: 300));
+      await js(view, 'forgeBridge.test.pointer(1, "pointerdown", 0.2, 0.8)');
+      await js(view, 'forgeBridge.test.pointer(1, "pointermove", 0.4, 0.82)');
+      await js(view, 'forgeBridge.test.pointer(1, "pointerup", 0.4, 0.82)');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        await view.evaluate('forgeBridge.test.storage().count'),
+        storage,
+        reason: '${mode.name}: nothing new in the annotation storage',
+      );
+      if (mode != TomPdfJsMode.components) {
+        expect(
+          await js(view, _toolButtonsDisabled),
+          isTrue,
+          reason: '${mode.name}: pdf.js\'s tool buttons disabled',
+        );
+      }
+      // Save refused: the file is as it was.
+      final before = File(path).readAsBytesSync();
+      await c.save();
+      expect(File(path).readAsBytesSync(), before);
+      expect(c.isDirty, isTrue, reason: 'the unsaved value stays');
+
+      // Editable again (no reload: the page was loaded writable).
+      await c.setReadOnly(false);
+      expect(await js(view, 'forgeBridge.test.readOnly'), isFalse);
+      expect(
+        await js(
+          view,
+          '(() => { const b = document.querySelector(\'$box\'); b.click(); '
+          'return b.checked; })()',
+        ),
+        isTrue,
+        reason: '${mode.name}: the check box takes a click again',
+      );
+      expect(
+        await js(view, 'document.querySelector(\'$text1\').readOnly'),
+        isFalse,
+      );
+      if (mode != TomPdfJsMode.components) {
+        expect(
+          await js(view, _toolButtonsEnabled),
+          isTrue,
+          reason: '${mode.name}: pdf.js\'s tool buttons enabled again',
+        );
+      }
+      // Ink is drawn again.
+      final inkBefore = await view.evaluate('forgeBridge.test.storage().count');
+      await c.setTool(TomPdfJsTool.ink);
+      await tester.pump(const Duration(milliseconds: 300));
+      await js(view, 'forgeBridge.test.pointer(1, "pointerdown", 0.2, 0.8)');
+      for (var i = 1; i <= 10; i++) {
+        await js(
+          view,
+          'forgeBridge.test.pointer(1, "pointermove", ${0.2 + i * 0.03}, '
+          '${0.8 + (i.isEven ? 0.02 : -0.02)})',
+        );
+      }
+      await js(view, 'forgeBridge.test.pointer(1, "pointerup", 0.5, 0.8)');
+      await c.setTool(TomPdfJsTool.none);
+      await waitFor(
+        tester,
+        () async =>
+            (await view.evaluate('forgeBridge.test.storage().count') as num) >
+            (inkBefore! as num),
+        what: '${mode.name}: ink after read-only',
+      );
+      await saved(tester, c, '${mode.name} pdf-form read-only');
+      final engine = await PdfiumEngine.acquire(
+        const TomPdfiumLocator().locate().path!,
+      );
+      final doc = (await engine.open(path)).info!.handle;
+      final fields = await engine.formFields(doc, 0);
+      await engine.close(doc);
+      await engine.release();
+      expect(fields.firstWhere((x) => x.name == 'Text1').value, 'kept');
+      expect(
+        fields.firstWhere((x) => x.type == PdfFieldType.checkbox).checked,
+        isTrue,
+      );
+      await c.close();
+    });
+  }
+
+  for (final mode in TomPdfJsMode.values) {
+    testWidgets('PDFJS-MAC-RO2-${mode.name}: opened read-only, the page is '
+        'loaded with pdf.js\'s annotation editor off and told to refuse '
+        'edits; selecting and finding go on, a stroke draws nothing; ending '
+        'the request loads the page anew and ink is drawn', (tester) async {
+      final path = copy('pdf-text.pdf');
+      final (c, view) = await open(
+        tester,
+        path,
+        mode,
+        readOnlyTooltip: 'Not permitted',
+      );
+      expect(c.isReadOnly, isTrue);
+      await waitFor(
+        tester,
+        () => js(view, 'forgeBridge.test.readOnly'),
+        what: '${mode.name}: the page told read-only',
+      );
+      await waitFor(
+        tester,
+        () => js(
+          view,
+          '!!document.querySelector(\'.page[data-page-number="1"] '
+          '.textLayer span\')',
+        ),
+        what: 'the text layer',
+      );
+      expect(await js(view, 'forgeBridge.test.selectText(1, 4)'), isTrue);
+      expect(
+        await js(view, 'document.getSelection().toString().length > 0'),
+        isTrue,
+        reason: '${mode.name}: text selected while read-only',
+      );
+      final word = await view.evaluate(
+        '(Array.from(document.querySelectorAll(\'.page[data-page-number="1"] '
+        '.textLayer span\')).map((s) => s.textContent).join(" ")'
+        '.match(/[A-Za-z]{4,}/) || [""])[0]',
+      );
+      expect(word, isA<String>());
+      expect(word, isNotEmpty);
+      await c.find(word! as String);
+      await waitFor(
+        tester,
+        () async => (c.findCount?.total ?? 0) > 0,
+        what: '${mode.name}: find while read-only',
+      );
+      final storage = await view.evaluate('forgeBridge.test.storage().count');
+      await js(view, 'forgeBridge.setTool(15); true');
+      await js(view, 'forgeBridge.test.pointer(1, "pointerdown", 0.2, 0.5)');
+      await js(view, 'forgeBridge.test.pointer(1, "pointermove", 0.4, 0.52)');
+      await js(view, 'forgeBridge.test.pointer(1, "pointerup", 0.4, 0.52)');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(await view.evaluate('forgeBridge.test.storage().count'), storage);
+      expect(c.isDirty, isFalse);
+
+      final generation = c.generation;
+      await c.setReadOnly(false);
+      await waitFor(
+        tester,
+        () async =>
+            c.state == TomPdfJsState.open &&
+            await js(view, '!forgeBridge.test.readOnly') &&
+            await js(
+              view,
+              '!!document.querySelector(\'.page[data-page-number="1"] '
+              '.annotationEditorLayer\')',
+            ),
+        what: '${mode.name}: the page loaded anew',
+      );
+      expect(c.generation, greaterThanOrEqualTo(generation));
+      await c.setTool(TomPdfJsTool.ink);
+      await tester.pump(const Duration(milliseconds: 300));
+      await js(view, 'forgeBridge.test.pointer(1, "pointerdown", 0.2, 0.55)');
+      for (var i = 1; i <= 10; i++) {
+        await js(
+          view,
+          'forgeBridge.test.pointer(1, "pointermove", ${0.2 + i * 0.03}, '
+          '${0.55 + (i.isEven ? 0.02 : -0.02)})',
+        );
+      }
+      await js(view, 'forgeBridge.test.pointer(1, "pointerup", 0.5, 0.55)');
+      await c.setTool(TomPdfJsTool.none);
+      await waitFor(
+        tester,
+        () async => c.isDirty,
+        what: '${mode.name}: ink after the page loaded anew',
+      );
       await c.close();
     });
   }

@@ -925,6 +925,88 @@ void main() {
       }
     }
 
+    testWidgets('PDF-RO-1: the host\'s read-only request on an open document: '
+        'the field being typed into is committed, a click on a field, an '
+        'annotation, undo, redo and save change nothing, the editing buttons '
+        'are greyed out with the host\'s tooltip, text is still found and '
+        'copied; ending the request makes it editable again', (tester) async {
+      final rig = _Rig(formDoc());
+      await rig.pump(tester);
+      final c = rig.controller;
+      await c.addNote(0, 400, 400, 'kept');
+      await tester.tapAt(centre(rig, tester, field(rig, 'first').rect));
+      await rig.settle(tester);
+      expect(c.formFocus?.name, 'first');
+      await type(tester, '!');
+      await rig.settle(tester);
+
+      await tester.runAsync(() => c.setReadOnly(true, tooltip: 'Not yours'));
+      await rig.settle(tester);
+      expect(c.isReadOnly, isTrue);
+      expect(c.readOnlyReason, TomPdfReadOnlyReason.hostAsked);
+      expect(c.readOnlyTooltip, 'Not yours');
+      expect(c.formFocus, isNull);
+      expect(field(rig, 'first').value, 'old!', reason: 'committed, kept');
+      expect(c.isDirty, isTrue);
+      expect(c.canFill, isFalse);
+      expect(c.canAnnotate, isFalse);
+      expect(c.canUndo, isFalse);
+      expect(c.canRedo, isFalse);
+
+      // A click on the check box, an annotation, undo and save: nothing.
+      await tester.tapAt(centre(rig, tester, field(rig, 'agree').rect));
+      await rig.settle(tester);
+      expect(field(rig, 'agree').checked, isFalse);
+      expect(await tester.runAsync(() => c.addNote(0, 50, 50, 'x')), isNull);
+      await tester.runAsync(c.undo);
+      await rig.settle(tester);
+      expect(field(rig, 'first').value, 'old!');
+      expect(c.annotationsOn(0), hasLength(1));
+      await tester.runAsync(c.save);
+      expect(utf8.decode(rig.files.read(_path)!), '%PDF-original');
+      for (final key in [
+        'pdf-tool-highlight',
+        'pdf-tool-note',
+        'pdf-tool-ink',
+        'pdf-undo',
+        'pdf-redo',
+      ]) {
+        final b = tester.widget<IconButton>(find.byKey(ValueKey(key)));
+        expect(b.onPressed, isNull, reason: key);
+        expect(b.tooltip, 'Not yours', reason: key);
+      }
+      expect(find.text('Read-only.'), findsOneWidget);
+
+      // Finding and copying go on.
+      c.find('form');
+      await rig.settle(tester);
+      expect(c.hits, isNotEmpty);
+      c.hideFind();
+      await tester.runAsync(
+        () => c.selectBetween(0, (x: 0, y: 0), 0, (x: 1000, y: 1000)),
+      );
+      expect(await tester.runAsync(c.selectedText), 'A form');
+
+      await tester.runAsync(() => c.setReadOnly(false));
+      await rig.settle(tester);
+      expect(c.isReadOnly, isFalse);
+      expect(c.readOnlyTooltip, isNull);
+      expect(c.canUndo, isTrue);
+      expect(find.text('Read-only.'), findsNothing);
+      await tester.tapAt(centre(rig, tester, field(rig, 'agree').rect));
+      await rig.settle(tester);
+      expect(field(rig, 'agree').checked, isTrue);
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(const ValueKey('pdf-tool-ink')))
+            .onPressed,
+        isNotNull,
+      );
+      await tester.runAsync(c.save);
+      await rig.settle(tester);
+      expect(utf8.decode(rig.files.read(_path)!), isNot('%PDF-original'));
+    });
+
     testWidgets('PDF-FORM-W1: typed text is committed when the field loses '
         'the focus (Tab), as one history entry; undo and redo', (tester) async {
       final rig = _Rig(formDoc());

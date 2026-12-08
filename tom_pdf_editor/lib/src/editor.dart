@@ -368,9 +368,12 @@ class _AnnotationBar extends StatelessWidget {
     final page = c.selectedAnnotationPage;
     final scheme = Theme.of(context).colorScheme;
     final current = selected?.color ?? c.toolColor(c.tool);
+    // While the host asks for a read-only document, what would change it is
+    // shown disabled with the host's reason.
+    final refused = c.readOnlyTooltip;
     Widget tool(PdfAnnotationTool t, IconData icon, String tip) => IconButton(
       key: ValueKey('pdf-tool-${t.name}'),
-      tooltip: enabled ? tip : 'Annotations are not available',
+      tooltip: enabled ? tip : refused ?? 'Annotations are not available',
       iconSize: 18,
       isSelected: c.tool == t,
       color: c.tool == t ? scheme.primary : null,
@@ -402,34 +405,37 @@ class _AnnotationBar extends StatelessWidget {
             for (final color in kPdfAnnotationColors)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: InkWell(
-                  key: ValueKey('pdf-color-${color.toRadixString(16)}'),
-                  onTap: enabled && colorTarget
-                      ? () {
-                          if (selected != null) {
-                            unawaited(
-                              c.recolorAnnotation(page!, selected.id, color),
-                            );
-                          } else {
-                            c.setToolColor(c.tool, color);
+                child: _RefusedTooltip(
+                  message: enabled ? null : refused,
+                  child: InkWell(
+                    key: ValueKey('pdf-color-${color.toRadixString(16)}'),
+                    onTap: enabled && colorTarget
+                        ? () {
+                            if (selected != null) {
+                              unawaited(
+                                c.recolorAnnotation(page!, selected.id, color),
+                              );
+                            } else {
+                              c.setToolColor(c.tool, color);
+                            }
                           }
-                        }
-                      : null,
-                  child: Container(
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      color: Color(
-                        enabled && colorTarget ? color : color & 0x55FFFFFF,
-                      ),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color:
-                            (current & 0xFFFFFF) == (color & 0xFFFFFF) &&
-                                colorTarget
-                            ? scheme.primary
-                            : scheme.outlineVariant,
-                        width: 2,
+                        : null,
+                    child: Container(
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: Color(
+                          enabled && colorTarget ? color : color & 0x55FFFFFF,
+                        ),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color:
+                              (current & 0xFFFFFF) == (color & 0xFFFFFF) &&
+                                  colorTarget
+                              ? scheme.primary
+                              : scheme.outlineVariant,
+                          width: 2,
+                        ),
                       ),
                     ),
                   ),
@@ -440,39 +446,44 @@ class _AnnotationBar extends StatelessWidget {
               if (selected.kind == PdfAnnotationKind.note)
                 IconButton(
                   key: const ValueKey('pdf-edit-note'),
-                  tooltip: 'Edit note',
+                  tooltip: enabled ? 'Edit note' : refused ?? 'Edit note',
                   iconSize: 18,
                   icon: const Icon(Icons.edit_note),
-                  onPressed: () async {
-                    final text = await showPdfNoteDialog(
-                      context,
-                      initial: selected.contents,
-                    );
-                    if (text != null) {
-                      await c.setNoteText(page!, selected.id, text);
-                    }
-                  },
+                  onPressed: enabled
+                      ? () async {
+                          final text = await showPdfNoteDialog(
+                            context,
+                            initial: selected.contents,
+                          );
+                          if (text != null) {
+                            await c.setNoteText(page!, selected.id, text);
+                          }
+                        }
+                      : null,
                 ),
               IconButton(
                 key: const ValueKey('pdf-delete-annotation'),
-                tooltip: 'Delete (⌫)',
+                tooltip: enabled ? 'Delete (⌫)' : refused ?? 'Delete (⌫)',
                 iconSize: 18,
                 icon: const Icon(Icons.delete_outline),
-                onPressed: () =>
-                    unawaited(c.deleteAnnotation(page!, selected.id)),
+                onPressed: enabled
+                    ? () => unawaited(c.deleteAnnotation(page!, selected.id))
+                    : null,
               ),
             ],
             const Spacer(),
             IconButton(
               key: const ValueKey('pdf-undo'),
-              tooltip: c.canUndo ? 'Undo ${c.undoLabel ?? ''}'.trim() : 'Undo',
+              tooltip:
+                  refused ??
+                  (c.canUndo ? 'Undo ${c.undoLabel ?? ''}'.trim() : 'Undo'),
               iconSize: 18,
               icon: const Icon(Icons.undo),
               onPressed: c.canUndo ? () => unawaited(c.undo()) : null,
             ),
             IconButton(
               key: const ValueKey('pdf-redo'),
-              tooltip: 'Redo',
+              tooltip: refused ?? 'Redo',
               iconSize: 18,
               icon: const Icon(Icons.redo),
               onPressed: c.canRedo ? () => unawaited(c.redo()) : null,
@@ -482,6 +493,20 @@ class _AnnotationBar extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// [child] with a tooltip saying why it is disabled, when [message] is set.
+class _RefusedTooltip extends StatelessWidget {
+  const _RefusedTooltip({required this.message, required this.child});
+
+  final String? message;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = message;
+    return m == null ? child : Tooltip(message: m, child: child);
   }
 }
 

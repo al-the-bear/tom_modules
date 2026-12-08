@@ -1,3 +1,27 @@
+# Changelog
+
+## Unreleased
+
+- `TomPdfJsController.setReadOnly(readOnly, tooltip:)`: the host's read-only
+  request can start and end while the document is open, keeping unsaved
+  changes in the page; a page loaded read-only is loaded anew when it ends.
+  `hostReadOnly` is a getter now, `readOnlyTooltip` the text the components
+  toolbar shows on the tools, undo and redo it greys out.
+- The bridge's `setReadOnly(on, tooltip)`: the page takes no annotation or
+  form edit. pdf.js's own read-only start only keeps its annotation editor
+  off and leaves form fields editable, so a file that cannot be written
+  could be changed through its form fields (a save was refused): the page
+  is now told after every load while read-only. pdf.js's editors and tool
+  buttons take no pointer, form fields no click, key or inserted text,
+  pdf.js's own undo, redo and delete keys are dropped. Its styles are
+  `pdfjs_forge/read_only.css`, linked by every page (viewer.html's CSP
+  refuses an inline style).
+- `canUndo` and `canRedo` are false while read-only; `undo` and `redo` are
+  refused.
+- Tests PDFJS-RO-1, PDFJS-RO-2, PDFJS-BRIDGE-3, PDFJS-SITE-1 and
+  PDFJS-SITE-2 extended; `PDFJS-MAC-RO-<mode>` and `PDFJS-MAC-RO2-<mode>`
+  against pdf.js 6.5.438 in each mode.
+
 ## 0.1.0
 
 - The vendored pdf.js `third_party/pdfjs/6.5.438/build/` (`pdf.mjs`, its worker,
