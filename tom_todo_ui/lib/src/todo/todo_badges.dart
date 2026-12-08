@@ -32,6 +32,8 @@ class TomTodoBadges extends StatelessWidget {
     TomTodoStatus.inProgress ||
     TomTodoStatus.blocked ||
     TomTodoStatus.decisionNeeded ||
+    // The work did not succeed: open, and needs attention.
+    TomTodoStatus.failed ||
     TomTodoStatus.waitingForRepeat ||
     TomTodoStatus.cancelled ||
     // A group of todos is no work itself: the checkbox cannot say that.

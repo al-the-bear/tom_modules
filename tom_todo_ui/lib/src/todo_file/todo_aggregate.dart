@@ -212,6 +212,7 @@ class _AggregateState extends State<TomTodoAggregateView> {
                   TomTodoFileFamily.values, (f) => switch (f) {
                         TomTodoFileFamily.quest => 'Quest todo files',
                         TomTodoFileFamily.session => 'Session todo files',
+                        TomTodoFileFamily.issues => 'Issue files',
                         TomTodoFileFamily.other => 'Other todo files',
                       }, (v) => setState(() => _family = v)),
               SizedBox(
@@ -319,6 +320,8 @@ class TomTodoStatusIcon extends StatelessWidget {
       TomTodoStatus.inProgress => (Icons.timelapse, scheme.primary),
       TomTodoStatus.blocked => (Icons.block, scheme.error),
       TomTodoStatus.decisionNeeded => (Icons.help_outline, scheme.tertiary),
+      // The work did not succeed: open, to be replanned.
+      TomTodoStatus.failed => (Icons.error_outline, scheme.error),
       TomTodoStatus.waitingForRepeat => (Icons.event_repeat, scheme.secondary),
       TomTodoStatus.completed => (Icons.check_circle, scheme.primary),
       TomTodoStatus.cancelled => (Icons.cancel_outlined, scheme.outline),

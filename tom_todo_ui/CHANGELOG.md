@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `tom_todo_model` ^7.0.0: the status `failed` has its badge and icon
+  (`Icons.error_outline`), the `issues` file family its filter label.
 - `TomTodoFileEditor.readOnly` and `readOnlyTooltip`: the host lets the user
   only read the file (his authorization, say). A todo's title, the file's
   keys and the source take no input but stay selectable; changing a status,
