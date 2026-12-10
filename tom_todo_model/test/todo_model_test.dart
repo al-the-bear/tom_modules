@@ -370,7 +370,7 @@ void main() {
     );
 
     test(
-      'COLLAB2-05: a decision without decision_needed reads back as written',
+      'COLLAB2-08: a decision without decision_needed reads back as written',
       () {
         final stored = {'summary': 'Scope', 'decision': 'Narrowed.'};
         expect(TomTodoDecision.fromMap(stored).toMap(), stored);
