@@ -24,6 +24,8 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 
+// LibreOfficeKitInit.h's Windows branch uses assert without including it.
+#include <assert.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
