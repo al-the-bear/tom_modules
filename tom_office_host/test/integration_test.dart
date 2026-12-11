@@ -238,9 +238,15 @@ void main() {
   final helpers = <Helper>[];
 
   setUp(() {
-    scratch = Directory('.dart_tool/test_scratch').absolute
-      ..createSync(recursive: true);
-    scratch = scratch.createTempSync('integration-');
+    // On Windows the profile lies under the system's temporary folder:
+    // inside this package's .dart_tool its path is so deep that
+    // LibreOffice's profile files pass MAX_PATH, and lok_init_2 never
+    // returns.
+    final base = Platform.isWindows
+        ? Directory.systemTemp
+        : (Directory('.dart_tool/test_scratch').absolute
+            ..createSync(recursive: true));
+    scratch = base.createTempSync('integration-');
   });
 
   tearDown(() async {
