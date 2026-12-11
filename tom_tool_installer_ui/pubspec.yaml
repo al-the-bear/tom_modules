@@ -1,0 +1,28 @@
+name: tom_tool_installer_ui
+description: >-
+  The Flutter side of tom_tool_installer: the install help (what is missing,
+  why, the routes this machine can take), the confirmation that shows the
+  publisher, the terms and what goes where before any install runs, and the
+  run's progress and result. LibreOffice's install help is its first user.
+  License: BSD-3-Clause.
+version: 0.1.0
+publish_to: none
+repository: https://github.com/al-the-bear/tom_modules
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The descriptors, routes and runs the widgets show.
+  tom_tool_installer:
+    path: ../../basics/tom_tool_installer
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

@@ -7,26 +7,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_tool_installer/tom_tool_installer.dart';
 
 import '../controller.dart';
-import '../detection/installation.dart';
-
-/// What detection's state says in the tab
-/// (`part-libreoffice-detection`, *The states*).
-String libreOfficeStateMessage(LibreOfficeInstallation installation) =>
-    switch (installation.state) {
-      LibreOfficeState.found =>
-        'LibreOffice ${installation.version ?? ''} is ready.',
-      LibreOfficeState.missing => 'LibreOffice is not installed.',
-      LibreOfficeState.tooOld =>
-        'LibreOffice ${installation.version ?? '?'} is older than '
-            '${installation.minimumVersion ?? kLibreOfficeMinimumVersion}.',
-      LibreOfficeState.damaged =>
-        'LibreOffice at ${installation.bundlePath ?? '?'} cannot be used.',
-      LibreOfficeState.quarantined =>
-        'LibreOffice has not been opened yet. Open it once from Finder to '
-            'confirm it.',
-    };
 
 /// The view of a tab whose detection did not answer `found`.
 class TomOfficeDetectionView extends StatelessWidget {

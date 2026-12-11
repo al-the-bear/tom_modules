@@ -18,11 +18,13 @@ export 'package:tom_office_protocol/tom_office_protocol.dart'
         OfficePixelFormat,
         OfficeSelectionKind;
 
+// LibreOffice's descriptor and detection results, which the editor's API
+// takes and shows (the install package's; its install help is
+// tom_tool_installer_ui's).
+export 'package:tom_tool_installer/tom_tool_installer.dart';
+
 export 'src/callbacks.dart';
 export 'src/controller.dart';
-export 'src/detection/install_run.dart';
-export 'src/detection/installation.dart';
-export 'src/detection/libreoffice_tool.dart';
 export 'src/helper/helper_channel.dart';
 export 'src/host.dart';
 export 'src/input/vcl_keys.dart';
@@ -32,7 +34,6 @@ export 'src/office_editor_trail.dart'
     show kOfficeEditorDebug, officeTrail, officeReport;
 export 'src/tiles/tile_cache.dart';
 export 'src/widgets/dialog_layer.dart';
-export 'src/widgets/install_help.dart';
 export 'src/widgets/document_view.dart';
 export 'src/widgets/office_editor.dart';
 export 'src/widgets/panels.dart';

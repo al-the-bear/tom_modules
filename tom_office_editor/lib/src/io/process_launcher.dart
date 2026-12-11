@@ -9,8 +9,8 @@ import 'package:path/path.dart' as p;
 import 'package:tom_basics/native_binaries.dart';
 import 'package:tom_file_session/io.dart';
 import 'package:tom_office_protocol/tom_office_protocol.dart';
+import 'package:tom_tool_installer/tom_tool_installer.dart';
 
-import '../detection/installation.dart';
 import '../helper/helper_channel.dart';
 import '../office_editor_trail.dart';
 

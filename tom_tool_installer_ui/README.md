@@ -1,0 +1,36 @@
+# Tom Tool Installer UI
+
+The Flutter side of `tom_tool_installer`: the install help a user gets when a
+tool is missing, too old or unusable, the confirmation every install needs, and
+the run's progress and result.
+
+| Widget | What |
+| --- | --- |
+| `TomLibreOfficeInstallHelp` | LibreOffice's help (`TomLibreOfficeProblem`: not found, too old, the path set unusable, damaged, not yet confirmed by macOS, or ready, with the *untested version* notice for a newer one): what is missing and why, the platform's warnings and routes, the download page, *Check again*. The host runs a confirmed route (`onInstall`, e.g. `TomRouteInstaller.run`) and opens links (`onOpenDownloadPage`, `onOpenTerms`). |
+| `TomInstallConfirmDialog`, `showTomInstallConfirmation` | Before any route runs: who publishes the tool, under which terms (with their link and notice), what the route installs where, its download and hash check, its commands and how it gets its rights; *Cancel* or *Accept and install*. |
+| `TomInstallRouteCard` | One route: its label and version, what it installs where, its download and commands, its elevation and steps, a missing package manager, its button. |
+| `TomInstallRunView` | A run: running with *Stop*, or its end, and the output as it came. |
+
+`kToolInstallerDebug` switches the trail (prefix `[TI`); errors are reported
+through `FlutterError.reportError` either way.
+
+```dart
+TomLibreOfficeInstallHelp(
+  installation: installation,
+  routeAvailability: installer.routeAvailability,
+  onInstall: (route) => installer.run(route, onExit: detectAgain),
+  onOpenDownloadPage: openInBrowser,
+  onOpenTerms: openInBrowser,
+  onCheckAgain: detectAgain,
+);
+```
+
+## Tests
+
+```sh
+testkit :test
+```
+
+## License
+
+BSD-3-Clause; see [LICENSE](LICENSE).

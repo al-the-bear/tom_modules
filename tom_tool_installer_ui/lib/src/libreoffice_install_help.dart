@@ -5,18 +5,30 @@
 /// set is unusable (`part-libreoffice-detection`, *Installing for the
 /// user*, DPLD-3, DPLD-4): what is missing and why, the platform's install
 /// routes, the confirmation, the run's output and end, the download page,
-/// *Check again*. Any host shows it; the host runs the commands.
+/// *Check again*. Any host shows it; the host runs the commands. Every
+/// install is confirmed in [TomInstallConfirmDialog] first, which names the
+/// publisher, the terms and what goes where.
 library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:tom_tool_installer/tom_tool_installer.dart';
 
-import '../detection/install_run.dart';
-import '../detection/installation.dart';
-import '../detection/libreoffice_tool.dart';
-import '../office_editor_trail.dart';
-import 'panels.dart';
+import 'install_confirmation.dart';
+import 'install_route_card.dart';
+import 'install_run_view.dart';
+import 'tool_installer_trail.dart';
+
+/// The platform [target] is, as a tool platform; `null` on a platform
+/// without a description (Android, iOS, Fuchsia).
+TomToolPlatform? tomToolPlatformOf(TargetPlatform target) => switch (target) {
+  TargetPlatform.macOS => TomToolPlatform.macos,
+  TargetPlatform.linux => TomToolPlatform.linux,
+  TargetPlatform.windows => TomToolPlatform.windows,
+  _ => null,
+};
 
 /// What the install help says is wrong.
 enum TomLibreOfficeProblem {
@@ -72,6 +84,7 @@ class TomLibreOfficeInstallHelp extends StatefulWidget {
     this.onInstall,
     this.onOpenDownloadPage,
     this.onCheckAgain,
+    this.onOpenTerms,
     this.routeAvailability,
   });
 
@@ -86,13 +99,16 @@ class TomLibreOfficeInstallHelp extends StatefulWidget {
 
   /// Runs a route after the user confirmed it; without it the routes are
   /// shown with their commands only.
-  final TomLibreOfficeInstaller? onInstall;
+  final TomInstallRouteRunner? onInstall;
 
   /// Opens the download page (the URL is given).
   final ValueChanged<String>? onOpenDownloadPage;
 
   /// *Check again*: detect again.
   final VoidCallback? onCheckAgain;
+
+  /// Opens the terms' link from the confirmation.
+  final ValueChanged<String>? onOpenTerms;
 
   /// Which routes can run here, by route id (`installRouteAvailability` in
   /// `io.dart`); a route marked `false` is shown with its missing package
@@ -107,13 +123,15 @@ class TomLibreOfficeInstallHelp extends StatefulWidget {
 class _TomLibreOfficeInstallHelpState extends State<TomLibreOfficeInstallHelp> {
   TomInstallRoute? _running;
   TomInstallRoute? _ranRoute;
-  TomLibreOfficeInstallRun? _run;
+  TomInstallRun? _run;
   final _output = StringBuffer();
-  TomLibreOfficeInstallResult? _result;
+  TomInstallResult? _result;
   StreamSubscription<String>? _subscription;
 
   TomToolPlatform get _platform =>
-      widget.platform ?? TomToolPlatform.current ?? TomToolPlatform.macos;
+      widget.platform ??
+      tomToolPlatformOf(defaultTargetPlatform) ??
+      TomToolPlatform.macos;
 
   @override
   void didUpdateWidget(TomLibreOfficeInstallHelp old) {
@@ -133,28 +151,30 @@ class _TomLibreOfficeInstallHelpState extends State<TomLibreOfficeInstallHelp> {
   }
 
   Future<void> _confirmAndRun(TomInstallRoute route) async {
-    officeTrail('install-help confirm ${route.id}');
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => _ConfirmDialog(route: route),
+    toolInstallerTrail('install-help confirm ${route.id}');
+    final confirmed = await showTomInstallConfirmation(
+      context,
+      installable: widget.tool,
+      route: route,
+      onOpenTerms: widget.onOpenTerms,
     );
     if (!mounted) return;
-    if (confirmed != true) {
-      officeTrail('install-help cancelled ${route.id}');
+    if (!confirmed) {
+      toolInstallerTrail('install-help cancelled ${route.id}');
       return;
     }
     final install = widget.onInstall;
     if (install == null) return;
-    officeTrail('install-help run ${route.id}');
-    final TomLibreOfficeInstallRun run;
+    toolInstallerTrail('install-help run ${route.id}');
+    final TomInstallRun run;
     try {
       run = install(route);
     } catch (e, st) {
-      officeReport(e, st, 'install-help: onInstall(${route.id})');
+      toolInstallerReport(e, st, 'install-help: onInstall(${route.id})');
       setState(() {
         _ranRoute = route;
         _output.clear();
-        _result = TomLibreOfficeInstallResult(-1, message: '$e');
+        _result = TomInstallResult(-1, message: '$e');
       });
       return;
     }
@@ -173,13 +193,13 @@ class _TomLibreOfficeInstallHelpState extends State<TomLibreOfficeInstallHelp> {
         if (mounted) setState(() => _output.writeln('$e'));
       },
     );
-    TomLibreOfficeInstallResult result;
+    TomInstallResult result;
     try {
       result = await run.result;
     } catch (e) {
-      result = TomLibreOfficeInstallResult(-1, message: '$e');
+      result = TomInstallResult(-1, message: '$e');
     }
-    officeTrail('install-help end ${route.id}: exit ${result.exitCode}');
+    toolInstallerTrail('install-help end ${route.id}: exit ${result.exitCode}');
     if (!mounted) return;
     setState(() {
       _running = null;
@@ -212,7 +232,7 @@ class _TomLibreOfficeInstallHelpState extends State<TomLibreOfficeInstallHelp> {
               const SizedBox(height: 12),
               Text(
                 title,
-                key: const ValueKey('office-install-title'),
+                key: const ValueKey('tool-install-title'),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium,
               ),
@@ -220,7 +240,7 @@ class _TomLibreOfficeInstallHelpState extends State<TomLibreOfficeInstallHelp> {
                 const SizedBox(height: 8),
                 SelectableText(
                   why,
-                  key: const ValueKey('office-install-why'),
+                  key: const ValueKey('tool-install-why'),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -236,10 +256,9 @@ class _TomLibreOfficeInstallHelpState extends State<TomLibreOfficeInstallHelp> {
                 ),
                 const SizedBox(height: 8),
                 for (final route in routes)
-                  _RouteCard(
+                  TomInstallRouteCard(
                     route: route,
-                    tool: widget.tool,
-                    minimum: spec.minimumVersion,
+                    installable: widget.tool,
                     available: widget.routeAvailability?[route.id] ?? true,
                     onInstall:
                         widget.onInstall == null ||
@@ -261,7 +280,8 @@ class _TomLibreOfficeInstallHelpState extends State<TomLibreOfficeInstallHelp> {
               ],
               if (_ranRoute != null) ...[
                 const SizedBox(height: 16),
-                _RunView(
+                TomInstallRunView(
+                  toolName: widget.tool.name,
                   route: _ranRoute!,
                   output: _output.toString(),
                   result: _result,
@@ -276,10 +296,10 @@ class _TomLibreOfficeInstallHelpState extends State<TomLibreOfficeInstallHelp> {
                 children: [
                   if (widget.onCheckAgain != null)
                     FilledButton(
-                      key: const ValueKey('office-install-check-again'),
+                      key: const ValueKey('tool-install-check-again'),
                       onPressed: _running == null
                           ? () {
-                              officeTrail('install-help check again');
+                              toolInstallerTrail('install-help check again');
                               widget.onCheckAgain!();
                             }
                           : null,
@@ -330,7 +350,7 @@ class _TomLibreOfficeInstallHelpState extends State<TomLibreOfficeInstallHelp> {
       ),
       TomLibreOfficeProblem.none => (
         'LibreOffice ${installation.version ?? ''} is ready.',
-        '',
+        widget.tool.untestedNotice(installation.version ?? '', _platform) ?? '',
       ),
     };
   }
@@ -345,7 +365,7 @@ class _Warnings extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
-      key: const ValueKey('office-install-warnings'),
+      key: const ValueKey('tool-install-warnings'),
       color: scheme.tertiaryContainer,
       borderRadius: BorderRadius.circular(8),
       child: Padding(
@@ -374,245 +394,6 @@ class _Warnings extends StatelessWidget {
                   ],
                 ),
               ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RouteCard extends StatelessWidget {
-  const _RouteCard({
-    required this.route,
-    required this.tool,
-    required this.minimum,
-    required this.available,
-    required this.onInstall,
-    required this.onOpenDownloadPage,
-  });
-
-  final TomInstallRoute route;
-  final TomLibreOfficeTool tool;
-  final String minimum;
-  final bool available;
-  final VoidCallback? onInstall;
-  final VoidCallback? onOpenDownloadPage;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final mono = theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace');
-    final manager = route.packageManager;
-    final download = route.download;
-    return Card(
-      key: ValueKey('office-install-route-${route.id}'),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(route.label, style: theme.textTheme.titleSmall),
-                ),
-                if (route.versionOffered != null)
-                  Text(
-                    'LibreOffice ${route.versionOffered}',
-                    style: theme.textTheme.bodySmall,
-                  ),
-              ],
-            ),
-            if (download != null) ...[
-              const SizedBox(height: 4),
-              SelectableText(download.url(), style: mono),
-              Text(
-                'Checked against its SHA-256: ${download.hashUrl()}',
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
-            for (final line in route.commandLines) ...[
-              const SizedBox(height: 4),
-              SelectableText(line, style: mono),
-            ],
-            if (route.runnable) ...[
-              const SizedBox(height: 4),
-              Text(
-                route.elevation.description,
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
-            const SizedBox(height: 4),
-            for (final (i, step) in route.steps.indexed)
-              Text('${i + 1}. $step'),
-            if (!available && manager != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                'Needs ${manager.name}, which was not found on this '
-                'computer${manager.homepage == null ? '' : ' (${manager.homepage})'}.',
-                key: ValueKey('office-install-unavailable-${route.id}'),
-                style: TextStyle(color: theme.colorScheme.error),
-              ),
-            ],
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: route.runnable
-                  ? FilledButton.tonal(
-                      key: ValueKey('office-install-run-${route.id}'),
-                      onPressed: available ? onInstall : null,
-                      child: Text('Install with ${route.label}'),
-                    )
-                  : OutlinedButton(
-                      key: const ValueKey('office-install-download'),
-                      onPressed: onOpenDownloadPage,
-                      child: const Text('Open the download page'),
-                    ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ConfirmDialog extends StatelessWidget {
-  const _ConfirmDialog({required this.route});
-
-  final TomInstallRoute route;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final mono = theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace');
-    final download = route.download;
-    return AlertDialog(
-      key: const ValueKey('office-install-confirm-dialog'),
-      title: Text('Install LibreOffice with ${route.label}?'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (download != null) ...[
-              Text(
-                'This downloads ${download.fileName()} from '
-                'download.documentfoundation.org, checks its SHA-256 '
-                'against ${download.hashUrl()}, unpacks it and runs:',
-              ),
-            ] else
-              const Text('This runs:'),
-            const SizedBox(height: 8),
-            for (final line in route.commandLines)
-              SelectableText(line, style: mono),
-            const SizedBox(height: 8),
-            Text(
-              route.elevation.description,
-              key: const ValueKey('office-install-confirm-elevation'),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          key: const ValueKey('office-install-cancel'),
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const ValueKey('office-install-confirm'),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Install'),
-        ),
-      ],
-    );
-  }
-}
-
-class _RunView extends StatelessWidget {
-  const _RunView({
-    required this.route,
-    required this.output,
-    required this.result,
-    required this.onStop,
-  });
-
-  final TomInstallRoute route;
-  final String output;
-  final TomLibreOfficeInstallResult? result;
-  final VoidCallback? onStop;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final r = result;
-    final String status;
-    if (r == null) {
-      status = 'Installing with ${route.label}…';
-    } else if (r.ok) {
-      status =
-          'The install with ${route.label} finished. Choose Check again to '
-          'use LibreOffice.';
-    } else {
-      status =
-          'The install with ${route.label} failed (exit ${r.exitCode})'
-          '${r.message == null ? '' : ': ${r.message}'}. '
-          'Check again, or try another route.';
-    }
-    return Card(
-      key: const ValueKey('office-install-run'),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                if (r == null) ...[
-                  const SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  const SizedBox(width: 8),
-                ] else
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Icon(
-                      r.ok ? Icons.check_circle_outline : Icons.error_outline,
-                      size: 16,
-                      color: r.ok ? null : theme.colorScheme.error,
-                    ),
-                  ),
-                Expanded(
-                  child: Text(
-                    status,
-                    key: const ValueKey('office-install-status'),
-                  ),
-                ),
-                if (r == null && onStop != null)
-                  TextButton(
-                    key: const ValueKey('office-install-stop'),
-                    onPressed: onStop,
-                    child: const Text('Stop'),
-                  ),
-              ],
-            ),
-            if (output.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 240),
-                child: SingleChildScrollView(
-                  reverse: true,
-                  child: SelectableText(
-                    output,
-                    key: const ValueKey('office-install-output'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
       ),

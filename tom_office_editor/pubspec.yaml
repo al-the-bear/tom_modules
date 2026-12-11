@@ -17,8 +17,6 @@ dependencies:
     sdk: flutter
   # Path arithmetic (file names, bundle folders).
   path: ^1.9.0
-  # SHA-256 (the detector's file checks).
-  crypto: ^3.0.0
   # Shared utilities.
   tom_basics: ^3.4.0
   # The binary save rules (TomBinaryFiles) the host gives the editor.
@@ -27,6 +25,9 @@ dependencies:
   # Protocol 1: the helper's messages and frame codec.
   tom_office_protocol:
     path: ../tom_office_protocol
+  # LibreOffice's descriptor and detection (tom_tool_installer).
+  tom_tool_installer:
+    path: ../../basics/tom_tool_installer
   # Notices and readable colours.
   tom_ui_support:
     path: ../tom_ui_support

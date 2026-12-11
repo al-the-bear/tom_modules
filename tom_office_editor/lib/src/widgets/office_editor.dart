@@ -8,10 +8,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_office_protocol/tom_office_protocol.dart';
 import 'package:tom_ui_support/tom_ui_support.dart';
+import 'package:tom_tool_installer/tom_tool_installer.dart';
 
 import '../callbacks.dart';
 import '../controller.dart';
-import '../detection/installation.dart';
 import '../office_editor_trail.dart';
 import '../ribbon/ribbon.dart';
 import '../ribbon/ribbon_model.dart';

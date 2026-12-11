@@ -9,8 +9,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 import 'package:tom_office_protocol/tom_office_protocol.dart';
-
-import '../detection/installation.dart';
+import 'package:tom_tool_installer/tom_tool_installer.dart';
 
 /// How a helper ended.
 @immutable

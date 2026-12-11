@@ -8,9 +8,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_office_protocol/tom_office_protocol.dart';
+import 'package:tom_tool_installer/tom_tool_installer.dart';
 
 import 'callbacks.dart';
-import 'detection/installation.dart';
 import 'helper/helper_channel.dart';
 import 'host.dart';
 import 'office_editor_trail.dart';

@@ -5,8 +5,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:tom_office_protocol/tom_office_protocol.dart';
+import 'package:tom_tool_installer/tom_tool_installer.dart';
 
-import '../detection/installation.dart';
 import '../helper/helper_channel.dart';
 
 /// A helper channel without LibreOffice: it answers `hello` at once, `open`

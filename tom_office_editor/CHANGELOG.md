@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **LibreOffice detection and install moved to `tom_tool_installer`** (pure
+  Dart, `tom_ai/basics`) and its install help to `tom_tool_installer_ui`:
+  `TomLibreOfficeTool`, `LibreOfficeInstallation`, `TomLibreOfficeDetector`,
+  `installRouteAvailability` and `libreOfficeStateMessage` come from there
+  (re-exported here, `io.dart` the detector and the route availability);
+  `TomLibreOfficeInstallHelp` is `tom_tool_installer_ui`'s.
+  `compareLibreOfficeVersions` is `compareToolVersions`, the install run
+  types are `TomInstallResult`, `TomInstallRun`, `TomInstallRunController`
+  and `TomInstallRouteRunner`. The editor no longer depends on `crypto`.
 - `TomOfficeEditorController.setReadOnly` changes the host's read-only
   request while the document is open (`readOnlyRequested` reads it; the
   constructor's `readOnly` is its first value). The edit guards follow at
