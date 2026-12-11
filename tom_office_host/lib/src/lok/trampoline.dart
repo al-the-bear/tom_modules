@@ -6,7 +6,7 @@
 ///
 /// Where the dylib is found:
 ///
-/// 1. **Beside the executable** (`libtom_office_host_lok.dylib`): the helper
+/// 1. **Beside the executable** ([kTrampolineFileName]): the helper
 ///    as it lies in the binaries layer, where the `dart build cli` bundle is
 ///    flattened into one folder (DPPK-2).
 /// 2. **Otherwise through Dart's code-asset mapping** (`@Native`): under
@@ -24,8 +24,14 @@ import 'dart:io';
 
 import 'lok_bindings.g.dart';
 
-/// The trampoline's file name.
-const kTrampolineFileName = 'libtom_office_host_lok.dylib';
+/// The trampoline's file name on this platform, as the build hook names it:
+/// `libtom_office_host_lok.dylib` (macOS), `libtom_office_host_lok.so`
+/// (Linux), `tom_office_host_lok.dll` (Windows).
+final kTrampolineFileName = Platform.isWindows
+    ? 'tom_office_host_lok.dll'
+    : Platform.isMacOS
+    ? 'libtom_office_host_lok.dylib'
+    : 'libtom_office_host_lok.so';
 
 /// The Dart listener's native signature: type, the payload copy (freed by
 /// Dart with [tomLokFree]), its length, and the tag given to

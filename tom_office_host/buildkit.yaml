@@ -11,8 +11,7 @@ compiler:
   executables:
     tom_office_host: {release: true}
   compiles:
-    # macOS ARM64 only: the helper runs where LibreOffice runs, and the
-    # prototype targets mbp. `dart build cli` (not `dart compile exe`), since
+    # macOS ARM64: the helper runs where LibreOffice runs. `dart build cli` (not `dart compile exe`), since
     # only it runs the hook that builds the C trampoline. The bundle is
     # flattened into the binaries layer (DPPK-2): the executable and the
     # trampoline side by side; the helper loads the trampoline from beside
@@ -33,6 +32,15 @@ compiler:
         - shell dart run tool/check_hello.dart $TOM_BINARY_PATH/%{target-platform-vs}/tom_office_host --beside
       files: bin/tom_office_host.dart
       platforms: [darwin-arm64]
+    # Linux x64 and Windows x64, each on its own platform (bigbeast,
+    # legiondary01): the bundle copied flattened into the binaries layer
+    # and checked by tool/install_helper.dart (portable, so no shell cp/mv
+    # on Windows). Linux arm64 is not supported.
+    - pipeline:
+        - shell dart build cli -t %{file}
+        - shell dart run tool/install_helper.dart
+      files: bin/tom_office_host.dart
+      platforms: [linux-x64, win32-x64]
 
   postcompile:
     - pipeline:

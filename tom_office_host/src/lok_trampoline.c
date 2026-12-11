@@ -19,7 +19,6 @@
 //    for ever), and records which kinds were asked for. The password never
 //    reaches the Dart listener.
 
-#include <stdatomic.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,16 +30,42 @@
 #define TOM_LOK_CALLBACK_DOCUMENT_PASSWORD 20
 #define TOM_LOK_CALLBACK_DOCUMENT_PASSWORD_TO_MODIFY 21
 
-#define TOM_LOK_EXPORT __attribute__((visibility("default")))
-
 typedef void (*TomLokListener)(int32_t type, char *payload, int64_t length,
                                intptr_t tag);
 
-static _Atomic(TomLokListener) g_listener = NULL;
+// The atomics: C11's <stdatomic.h> with clang and gcc; MSVC's C compiler
+// has it only behind an experimental switch, so there the Interlocked
+// functions (full barriers) stand in.
+#if defined(_MSC_VER)
+#include <windows.h>
+#define TOM_LOK_EXPORT __declspec(dllexport)
+#define strdup _strdup
+typedef volatile LONG tom_atomic_int;
+typedef PVOID volatile tom_atomic_ptr;
+#define tom_store_int(a, v) InterlockedExchange((a), (v))
+#define tom_load_int(a) InterlockedCompareExchange((a), 0, 0)
+#define tom_exchange_int(a, v) InterlockedExchange((a), (v))
+#define tom_or_int(a, v) InterlockedOr((a), (v))
+#define tom_store_ptr(a, v) InterlockedExchangePointer((a), (PVOID)(v))
+#define tom_load_ptr(a) InterlockedCompareExchangePointer((a), NULL, NULL)
+#else
+#include <stdatomic.h>
+#define TOM_LOK_EXPORT __attribute__((visibility("default")))
+typedef atomic_int tom_atomic_int;
+typedef _Atomic(void *) tom_atomic_ptr;
+#define tom_store_int(a, v) atomic_store((a), (v))
+#define tom_load_int(a) atomic_load(a)
+#define tom_exchange_int(a, v) atomic_exchange((a), (v))
+#define tom_or_int(a, v) atomic_fetch_or((a), (v))
+#define tom_store_ptr(a, v) atomic_store((a), (void *)(v))
+#define tom_load_ptr(a) atomic_load(a)
+#endif
+
+static tom_atomic_ptr g_listener = NULL;
 static LibreOfficeKit *g_password_kit = NULL;
 static char *g_password = NULL;
-static atomic_int g_password_armed = 0;
-static atomic_int g_password_asked = 0;
+static tom_atomic_int g_password_armed = 0;
+static tom_atomic_int g_password_asked = 0;
 
 TOM_LOK_EXPORT LibreOfficeKit *tom_lok_init_2(const char *install_path,
                                               const char *user_profile_url) {
@@ -48,7 +73,7 @@ TOM_LOK_EXPORT LibreOfficeKit *tom_lok_init_2(const char *install_path,
 }
 
 TOM_LOK_EXPORT void tom_lok_set_listener(TomLokListener listener) {
-  atomic_store(&g_listener, listener);
+  tom_store_ptr(&g_listener, listener);
 }
 
 // Arms the answer for the next password request ([password] NULL: cancel)
@@ -58,15 +83,15 @@ TOM_LOK_EXPORT void tom_lok_set_password_answer(LibreOfficeKit *kit,
   free(g_password);
   g_password = password ? strdup(password) : NULL;
   g_password_kit = kit;
-  atomic_store(&g_password_asked, 0);
-  atomic_store(&g_password_armed, 1);
+  tom_store_int(&g_password_asked, 0);
+  tom_store_int(&g_password_armed, 1);
 }
 
 // Which password kinds LibreOfficeKit asked for since the last arming:
 // bit 0 the password to open, bit 1 the password to modify; bit 2 when it
 // asked again after the armed answer was used (a wrong password).
 TOM_LOK_EXPORT int tom_lok_password_asked(void) {
-  return atomic_load(&g_password_asked);
+  return tom_load_int(&g_password_asked);
 }
 
 TOM_LOK_EXPORT void tom_lok_callback(int type, const char *payload,
@@ -75,12 +100,12 @@ TOM_LOK_EXPORT void tom_lok_callback(int type, const char *payload,
        type == TOM_LOK_CALLBACK_DOCUMENT_PASSWORD_TO_MODIFY) &&
       g_password_kit != NULL && payload != NULL) {
     int kind = type == TOM_LOK_CALLBACK_DOCUMENT_PASSWORD ? 1 : 2;
-    int armed = atomic_exchange(&g_password_armed, 0);
-    atomic_fetch_or(&g_password_asked, armed ? kind : (kind | 4));
+    int armed = tom_exchange_int(&g_password_armed, 0);
+    tom_or_int(&g_password_asked, armed ? kind : (kind | 4));
     g_password_kit->pClass->setDocumentPassword(g_password_kit, payload,
                                                 armed ? g_password : NULL);
   }
-  TomLokListener listener = atomic_load(&g_listener);
+  TomLokListener listener = (TomLokListener)tom_load_ptr(&g_listener);
   if (listener == NULL) return;
   size_t length = payload ? strlen(payload) : 0;
   char *copy = payload ? strdup(payload) : NULL;

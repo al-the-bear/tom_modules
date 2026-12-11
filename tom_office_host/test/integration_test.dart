@@ -5,8 +5,9 @@
 /// serving protocol 1. Tagged `libreoffice`; skipped where LibreOffice or the
 /// sample set is missing.
 ///
-/// - `TOM_LIBREOFFICE_PROGRAM`: the program folder (default
-///   `/Applications/LibreOffice.app/Contents/Frameworks`).
+/// - `TOM_LIBREOFFICE_PROGRAM`: the program folder (default: where TDF's
+///   installer puts it — `/Applications/LibreOffice.app/Contents/Frameworks`,
+///   the newest `/opt/libreoffice*/program`, `C:\Program Files\LibreOffice\program`).
 /// - `TOM_OFFICE_SAMPLES`: the sample set's `files/` (default: the tom_forge
 ///   quest's `office_and_pdf_integration_prototype/samples/files`).
 @Tags(['libreoffice'])
@@ -21,16 +22,37 @@ import 'package:test/test.dart';
 import 'package:tom_office_protocol/tom_office_protocol.dart';
 
 final _program =
-    Platform.environment['TOM_LIBREOFFICE_PROGRAM'] ??
-    '/Applications/LibreOffice.app/Contents/Frameworks';
+    Platform.environment['TOM_LIBREOFFICE_PROGRAM'] ?? _defaultProgram();
+
+String _defaultProgram() {
+  if (Platform.isWindows) return r'C:\Program Files\LibreOffice\program';
+  if (Platform.isLinux) {
+    final opt = Directory('/opt').existsSync()
+        ? (Directory('/opt')
+              .listSync()
+              .whereType<Directory>()
+              .map((d) => '${d.path}/program')
+              .where((p) => p.contains('libreoffice'))
+              .where((p) => File('$p/libmergedlo.so').existsSync())
+              .toList()
+            ..sort())
+        : const <String>[];
+    return opt.isNotEmpty ? opt.last : '/usr/lib/libreoffice/program';
+  }
+  return '/Applications/LibreOffice.app/Contents/Frameworks';
+}
+
 final _samples =
     Platform.environment['TOM_OFFICE_SAMPLES'] ??
     '${Directory.current.path}/../../../_ai/quests/tom_forge/ideas/'
         'office_and_pdf_integration_prototype/samples/files';
 
 String? get _skip {
-  if (!File('$_program/libmergedlo.dylib').existsSync() &&
-      !File('$_program/libmergedlo.so').existsSync()) {
+  if (![
+    'libmergedlo.dylib',
+    'libmergedlo.so',
+    'mergedlo.dll',
+  ].any((f) => File('$_program${Platform.pathSeparator}$f').existsSync())) {
     return 'LibreOffice is not installed at $_program';
   }
   if (!File('$_samples/letter.docx').existsSync()) {

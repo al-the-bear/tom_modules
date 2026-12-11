@@ -31,7 +31,7 @@ Future<void> main(List<String> args) async {
   final i = args.indexOf('--program');
   final program = i >= 0 && i + 1 < args.length
       ? args[i + 1]
-      : '/Applications/LibreOffice.app/Contents/Frameworks';
+      : _defaultProgram();
   final beside = args.contains('--beside');
 
   final profile = Directory.systemTemp.createTempSync('office-host-check-');
@@ -93,9 +93,7 @@ Future<void> main(List<String> args) async {
   if (failure == null &&
       beside &&
       !source.contains(
-        File(
-          helper,
-        ).resolveSymbolicLinksSync().replaceFirst(RegExp(r'/[^/]+$'), ''),
+        File(File(helper).resolveSymbolicLinksSync()).parent.path,
       )) {
     failure =
         'the trampoline was not loaded from beside the executable: '
@@ -108,4 +106,22 @@ Future<void> main(List<String> args) async {
     exit(1);
   }
   stdout.writeln('check_hello: ok ($source)');
+}
+
+/// LibreOffice's program folder where TDF's installer puts it.
+String _defaultProgram() {
+  if (Platform.isWindows) return r'C:\Program Files\LibreOffice\program';
+  if (Platform.isLinux) {
+    final opt =
+        Directory('/opt')
+            .listSync()
+            .whereType<Directory>()
+            .map((d) => '${d.path}/program')
+            .where((p) => p.contains('libreoffice'))
+            .where((p) => File('$p/libmergedlo.so').existsSync())
+            .toList()
+          ..sort();
+    return opt.isNotEmpty ? opt.last : '/usr/lib/libreoffice/program';
+  }
+  return '/Applications/LibreOffice.app/Contents/Frameworks';
 }
