@@ -19,6 +19,11 @@
 //    for ever), and records which kinds were asked for. The password never
 //    reaches the Dart listener.
 
+// strdup is POSIX: glibc declares it under -std=c11 only with this.
+#if !defined(_MSC_VER) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
