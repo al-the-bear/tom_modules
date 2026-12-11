@@ -4,7 +4,8 @@
 // The C part of tom_office_host, built by hook/build.dart.
 //
 // 1. tom_lok_init_2: the headers' lok_init_2 is a static inline function,
-//    which FFI cannot bind; this exports it unchanged.
+//    which FFI cannot bind; this exports it (on Windows after adding
+//    LibreOffice's program folder to the DLL search path).
 // 2. tom_lok_callback: the callback registered with LibreOfficeKit. It runs
 //    on LibreOffice's threads, and LibreOfficeKit frees the payload when it
 //    returns, so it copies the payload (strdup) and hands the copy to the
@@ -81,6 +82,18 @@ static tom_atomic_int g_password_asked = 0;
 
 TOM_LOK_EXPORT LibreOfficeKit *tom_lok_init_2(const char *install_path,
                                               const char *user_profile_url) {
+#if defined(_MSC_VER)
+  // The libraries mergedlo.dll needs lie in LibreOffice's program folder,
+  // which Windows does not search for a process started elsewhere: add it
+  // to the DLL search path first (soffice.exe has it as its own folder).
+  if (install_path != NULL) {
+    wchar_t *folder = lok_string_to_wide_string(install_path);
+    if (folder != NULL) {
+      SetDllDirectoryW(folder);
+      free(folder);
+    }
+  }
+#endif
   return lok_init_2(install_path, user_profile_url);
 }
 
