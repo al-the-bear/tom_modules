@@ -34,7 +34,10 @@ void main(List<String> args) async {
         assetName: asset,
         sources: [source],
         includes: ['third_party/libreofficekit'],
-        std: 'c11',
+        // LibreOfficeKitInit.h's Windows branch is C++: MSVC compiles the
+        // file as C++ (/TP).
+        language: os == OS.windows ? Language.cpp : Language.c,
+        std: os == OS.windows ? null : 'c11',
         flags: [if (os != OS.windows) '-fvisibility=hidden'],
       ).run(input: input, output: output, logger: logger);
     }

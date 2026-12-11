@@ -38,12 +38,17 @@
 typedef void (*TomLokListener)(int32_t type, char *payload, int64_t length,
                                intptr_t tag);
 
-// The atomics: C11's <stdatomic.h> with clang and gcc; MSVC's C compiler
-// has it only behind an experimental switch, so there the Interlocked
-// functions (full barriers) stand in.
+// The atomics: C11's <stdatomic.h> with clang and gcc. With MSVC the file
+// is compiled as C++ (hook/build.dart), because LibreOfficeKitInit.h's
+// Windows branch is C++ (reinterpret_cast); the Interlocked functions (full
+// barriers) stand in for the atomics, and the exports keep C names.
 #if defined(_MSC_VER)
 #include <windows.h>
+#ifdef __cplusplus
+#define TOM_LOK_EXPORT extern "C" __declspec(dllexport)
+#else
 #define TOM_LOK_EXPORT __declspec(dllexport)
+#endif
 #define strdup _strdup
 typedef volatile LONG tom_atomic_int;
 typedef PVOID volatile tom_atomic_ptr;
