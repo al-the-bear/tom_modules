@@ -20,7 +20,7 @@ tom_office_host --program <Frameworks path> --profile <profile url> --protocol 1
 
 | Option | Meaning |
 | --- | --- |
-| `--program` | LibreOffice's program folder, the one holding `libmergedlo` (`/Applications/LibreOffice.app/Contents/Frameworks` on macOS, the default) |
+| `--program` | LibreOffice's program folder, the one holding `libmergedlo` / `mergedlo.dll` (`/Applications/LibreOffice.app/Contents/Frameworks` on macOS, the default; `/opt/libreoffice<version>/program` or `/usr/lib/libreoffice/program` on Linux; `C:\Program Files\LibreOffice\program` on Windows) |
 | `--profile` | the helper's private profile as a `file://` URL, one per helper; deleted on a clean close (default: a new folder under the system temp) |
 | `--protocol` | the protocol number the caller speaks; anything but 1 is refused |
 | `--version`, `--help` | from `tom_build_base` |
@@ -65,7 +65,7 @@ owner), the password to modify was not given, or LibreOffice reports
 
 | Import | Holds | Platforms |
 | --- | --- | --- |
-| `package:tom_office_host/tom_office_host.dart` | `OfficeHost`, the `Lok*` interfaces, `FfiLokRuntime`, `runOfficeHost` | macOS (the helper runs where LibreOffice runs; `dart:io`, `dart:ffi`) |
+| `package:tom_office_host/tom_office_host.dart` | `OfficeHost`, the `Lok*` interfaces, `FfiLokRuntime`, `runOfficeHost` | macOS arm64, Linux x64, Windows x64 (the helper runs where LibreOffice runs; `dart:io`, `dart:ffi`) |
 
 ## Tests
 
@@ -77,9 +77,16 @@ owner), the password to modify was not given, or LibreOffice reports
   password-protected DOCX. It skips itself where LibreOffice or the tom_forge
   sample set is missing; `-x libreoffice` leaves it out.
 
-The binaries layer holds the built helper as
-`tom_binaries/tom/darwin-arm64/tom_office_host` with
-`libtom_office_host_lok.dylib` beside it (`buildkit :compiler`).
+The binaries layer holds the built helper with its trampoline beside it
+(`buildkit :compiler` on each platform):
+
+| Platform | Files in `tom_binaries/tom/<platform>/` |
+| --- | --- |
+| `darwin-arm64` | `tom_office_host`, `libtom_office_host_lok.dylib` |
+| `linux-x64` | `tom_office_host`, `libtom_office_host_lok.so` |
+| `win32-x64` | `tom_office_host.exe`, `tom_office_host_lok.dll` |
+
+Linux arm64 is not supported.
 
 Building into the binaries layer, regenerating the bindings and taking in new
 headers:

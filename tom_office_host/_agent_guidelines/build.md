@@ -63,9 +63,24 @@ Then commit the two files in `tom_binaries` with `/tom_push_binaries`.
 `hook/build.dart` compiles `src/lok_trampoline.c` with `native_toolchain_c`
 (as `tom_ai/basics/tom_pqc` does for its vendored C), against the headers in
 `third_party/libreofficekit/`, into the code asset
-`package:tom_office_host/lok_trampoline.dart`. It also builds the first
-spike's trampoline (`tool/spike/native/`, asset `spike/lok_trampoline.dart`)
-until todo later24 removes the spike.
+`package:tom_office_host/lok_trampoline.dart`. On macOS it also builds the
+first spike's trampoline (`tool/spike/native/`, asset
+`spike/lok_trampoline.dart`) until todo later24 removes the spike; that file
+is not ported.
+
+Per platform:
+
+- **macOS, Linux:** C11 (`-std=c11`, `_POSIX_C_SOURCE` for `strdup` on
+  glibc), `<stdatomic.h>`, exports by `visibility("default")`. The library is
+  `libtom_office_host_lok.dylib` / `.so`.
+- **Windows (MSVC):** compiled as C++ (`language: Language.cpp`, `/TP`),
+  because `LibreOfficeKitInit.h`'s Windows branch is C++ (`reinterpret_cast`;
+  it also uses `assert` without including it). The atomics are the
+  Interlocked functions, the exports `extern "C" __declspec(dllexport)`. The
+  library is `tom_office_host_lok.dll` (no `lib` prefix). `tom_lok_init_2`
+  first adds LibreOffice's program folder to the DLL search path
+  (`SetDllDirectoryW`): the DLLs `mergedlo.dll` needs are not found from a
+  process started elsewhere.
 
 The trampoline:
 
@@ -110,7 +125,9 @@ dart test -x libreoffice              # without LibreOffice
 ```
 
 The integration test (`test/integration_test.dart`, tag `libreoffice`) needs
-LibreOffice (`TOM_LIBREOFFICE_PROGRAM`, default the macOS application) and the
+LibreOffice (`TOM_LIBREOFFICE_PROGRAM`, default where TDF's installer puts it:
+the macOS application, the newest `/opt/libreoffice*/program`,
+`C:\Program Files\LibreOffice\program`) and the
 tom_forge sample set (`TOM_OFFICE_SAMPLES`, default the quest's
 `samples/files`); without them it skips. Each helper it starts loads
 LibreOffice (about 1.5–3 GB of memory with a document), so it needs free
@@ -151,3 +168,36 @@ click going through). `OFFICE-HOST-LO-5` keeps the typed text refused, editing b
 after `false`, and the click on a check-box content control still toggling
 it: it fails once a later LibreOffice refuses the click, and then this
 section and Forge's `ui_authorization.md` are to be updated.
+
+## Linux and Windows
+
+The helper is built on each platform itself (no cross-compiling: the C part
+needs that platform's compiler): Linux x64 on bigbeast (gcc / clang), Windows
+x64 on legiondary01 (Visual Studio 2022 Build Tools, found by
+`native_toolchain_c`). In `tom_ai/modules/tom_office_host`:
+
+```sh
+dart build cli -t bin/tom_office_host.dart
+dart run tool/install_helper.dart   # copies into $TOM_BINARY_PATH/<platform>/, checks hello
+```
+
+`buildkit :compiler` runs both (the `compiler:` pipeline for `linux-x64` and
+`win32-x64`). `tool/install_helper.dart` is Dart so that the step runs the
+same on Windows; it writes `.<name>.new` and renames it into place, then runs
+`tool/check_hello.dart --beside`.
+
+What Windows needs beyond the build:
+
+- **System file locking off.** LibreOffice on Windows keeps an open
+  document's file, and after a save the file saved, open with a sharing lock,
+  so a save's temporary file cannot replace the original and the file reads
+  as unwritable. The helper writes `UseDocumentSystemFileLocking = false`
+  into a new private profile before `lok_init_2` (`writeProfileOptions`);
+  LibreOffice's own `.~lock.*#` file stays.
+- **A short profile path.** A profile deep in a folder tree (e.g. under a
+  package's `.dart_tool`) passes `MAX_PATH` with LibreOffice's own files, and
+  `lok_init_2` never returns. The launcher's profiles live under the system
+  temp folder; the integration test uses it on Windows.
+- **Leaving.** `exit()` runs LibreOffice's DLL detach handlers while its
+  threads run and crashes after `closed`; on Windows the helper ends with
+  `TerminateProcess` once its output is flushed.
