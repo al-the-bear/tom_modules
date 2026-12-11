@@ -842,4 +842,22 @@ void main() {
     expect(await exit, 0);
     expect(profile.existsSync(), isFalse);
   });
+
+  group('HOST-PROFILE the profile options', () {
+    test('HOST-PROFILE-1: a new profile gets the options file (system file '
+        'locking off); a profile with its own keeps it', () {
+      final temp = Directory.systemTemp.createTempSync('host-profile-');
+      addTearDown(() => temp.deleteSync(recursive: true));
+      expect(writeProfileOptions(temp), isTrue);
+      final file = File(
+        '${temp.path}${Platform.pathSeparator}user'
+        '${Platform.pathSeparator}registrymodifications.xcu',
+      );
+      expect(file.readAsStringSync(), contains('UseDocumentSystemFileLocking'));
+      expect(file.readAsStringSync(), contains('<value>false</value>'));
+      file.writeAsStringSync('theirs');
+      expect(writeProfileOptions(temp), isFalse);
+      expect(file.readAsStringSync(), 'theirs');
+    });
+  });
 }

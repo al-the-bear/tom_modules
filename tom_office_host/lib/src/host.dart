@@ -138,6 +138,13 @@ class OfficeHost {
   /// LibreOfficeKit does not load.
   Future<int> serve(Stream<List<int>> input) async {
     final watch = Stopwatch()..start();
+    if (Platform.isWindows) {
+      try {
+        writeProfileOptions(Directory.fromUri(Uri.parse(profileUrl)));
+      } catch (e) {
+        log('could not write the profile options: $e');
+      }
+    }
     final office = runtime.init(program, profileUrl);
     if (office == null) {
       log('lok_init_2 failed: program=$program profile=$profileUrl');
@@ -842,3 +849,29 @@ final class _Refused implements Exception {
 String loadOptions(OfficeOpen open) => open.filterOptions.isEmpty
     ? 'Language=${open.language}'
     : 'Batch=true,${open.filterOptions},Language=${open.language}';
+
+/// The LibreOffice options the helper sets in a new private profile on
+/// Windows: no system file locking. LibreOffice on Windows otherwise keeps an
+/// open document's file (and, after a save, the file saved) open with a
+/// sharing lock, so a save's temporary file cannot replace the original and
+/// the file reads as unwritable. LibreOffice's own lock file (`.~lock.*#`),
+/// which tells another LibreOffice the document is open, stays on.
+const kProfileOptionsXcu = '''<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="UseDocumentSystemFileLocking" oor:op="fuse"><value>false</value></prop></item>
+</oor:items>
+''';
+
+/// Writes [kProfileOptionsXcu] as `user/registrymodifications.xcu` of the
+/// profile [profile] when the profile has none yet (a profile LibreOffice
+/// already wrote keeps its own); answers whether it wrote it.
+bool writeProfileOptions(Directory profile) {
+  final file = File(
+    '${profile.path}${Platform.pathSeparator}user'
+    '${Platform.pathSeparator}registrymodifications.xcu',
+  );
+  if (file.existsSync()) return false;
+  file.parent.createSync(recursive: true);
+  file.writeAsStringSync(kProfileOptionsXcu);
+  return true;
+}
