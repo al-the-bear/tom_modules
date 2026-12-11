@@ -4,6 +4,8 @@
 /// The office editor's `dart:io` side: LibreOffice detection
 /// ([TomLibreOfficeDetector]) and which install routes can run here
 /// ([installRouteAvailability]), both from `tom_tool_installer`, the
+/// device folder of working and recovery copies
+/// ([TomOfficeDeviceFolder], [tomOfficeStorageOf]), the
 /// process-backed helper launcher
 /// ([TomOfficeProcessLauncher]) and the binary save rules over local files
 /// (`TomBinaryFileAccess`, from `tom_file_session`).
@@ -19,4 +21,5 @@ export 'package:tom_tool_installer/io.dart'
         runDetectionProcess,
         installRouteAvailability,
         installExecutableExists;
+export 'src/io/device_folder.dart';
 export 'src/io/process_launcher.dart';

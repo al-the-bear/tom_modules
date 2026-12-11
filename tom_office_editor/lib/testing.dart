@@ -3,7 +3,9 @@
 
 /// A fake helper for the office editor's tests: [FakeOfficeHelperChannel]
 /// serves fixed tiles and scripted callbacks, [FakeOfficeHelperLauncher]
-/// hands it out. No LibreOffice needed.
+/// hands it out, [FakeOfficeDeviceFiles] keeps working and recovery copies
+/// in memory. No LibreOffice needed.
 library;
 
+export 'src/testing/fake_device_files.dart';
 export 'src/testing/fake_helper.dart';

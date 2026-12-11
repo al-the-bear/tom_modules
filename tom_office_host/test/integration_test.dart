@@ -152,6 +152,7 @@ class Helper {
     String target, {
     String format = '',
     bool keepPassword = true,
+    bool takeOwnership = true,
   }) async {
     final id = nextId;
     send(
@@ -160,6 +161,7 @@ class Helper {
         targetPath: target,
         format: format,
         keepPassword: keepPassword,
+        takeOwnership: takeOwnership,
       ),
     );
     return next<OfficeSaved>(where: (s) => s.id == id);
@@ -271,6 +273,28 @@ void main() {
     skip: _skip,
   );
 
+  test('OFFICE-HOST-LO-6: a copy (takeOwnership false) holds the edits and '
+      'leaves the document modified', () async {
+    final h = await start();
+    await h.open(copy('letter.docx'));
+    await h.typeText('TOMHOSTCOPY ');
+    final recovery = '${scratch.path}/recovery/letter.docx';
+    Directory('${scratch.path}/recovery').createSync();
+    h.received.removeWhere((m) => m is OfficeCallback);
+    final saved = await h.save(recovery, takeOwnership: false);
+    expect(saved.ok, isTrue, reason: '${saved.error}');
+    expect(_docxText(recovery), contains('TOMHOSTCOPY'));
+    await Future<void>.delayed(const Duration(seconds: 2));
+    expect(
+      h.received.whereType<OfficeCallback>().where(
+        (c) => c.payload == '.uno:ModifiedStatus=false',
+      ),
+      isEmpty,
+      reason: 'the copy took the document over',
+    );
+    expect(await h.close(), 0);
+  }, skip: _skip);
+
   test('OFFICE-HOST-LO-2: a dialog opens as a window that paints, takes '
       'input and closes', () async {
     final h = await start();
@@ -368,6 +392,21 @@ void main() {
     final copied = await h.save(plain, keepPassword: false);
     expect(copied.ok, isTrue, reason: '${copied.error}');
     expect(_encrypted(plain), isFalse, reason: 'the copy is still encrypted');
+    // The editor's recovery copy: .uno:SaveACopy keeps the password.
+    await h.typeText('RECOVERYEDIT ');
+    final recovery = '${scratch.path}/recovery.docx';
+    h.received.removeWhere((m) => m is OfficeCallback);
+    final kept = await h.save(recovery, takeOwnership: false);
+    expect(kept.ok, isTrue, reason: '${kept.error}');
+    expect(_encrypted(recovery), isTrue, reason: 'the copy lost encryption');
+    await Future<void>.delayed(const Duration(seconds: 2));
+    expect(
+      h.received.whereType<OfficeCallback>().where(
+        (c) => c.payload == '.uno:ModifiedStatus=false',
+      ),
+      isEmpty,
+      reason: 'the copy took the document over',
+    );
     expect(h.log.join('\n'), isNot(contains('tomsecret')));
     expect(await h.close(), 0);
   }, skip: _skip);

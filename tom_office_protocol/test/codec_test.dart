@@ -107,6 +107,11 @@ final List<OfficeMessage> samples = [
     targetPath: '/docs/.report.docx.tom-save-2',
     keepPassword: false,
   ),
+  const OfficeSave(
+    id: 13,
+    targetPath: '/recovery/report.docx',
+    takeOwnership: false,
+  ),
   const OfficeSaved(id: 10, ok: false, error: 'disk full'),
   const OfficeSaved(id: 11, ok: true),
   const OfficeWindowOpened(
@@ -511,6 +516,7 @@ void main() {
               )
               as OfficeSave;
       expect(m.keepPassword, isTrue);
+      expect(m.takeOwnership, isTrue);
     });
 
     test('OFFICE-PROTO-REFUSE-6: unknown fields are ignored (fields are only '

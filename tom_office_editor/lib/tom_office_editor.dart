@@ -4,7 +4,10 @@
 /// The office editor: [TomOfficeEditor], a widget that shows and edits an
 /// office document served by the LibreOfficeKit helper (`tom_office_host`)
 /// over protocol 1; its [TomOfficeEditorController]; the
-/// [TomOfficeEditorHost] an application implements; the tile cache; the
+/// [TomOfficeEditorHost] an application implements; the storage hook
+/// ([TomOfficeStorage]: a file of the application's file system, a working
+/// copy when it has no local path), the recovery copy and the host's
+/// passwords ([TomOfficeDeviceFiles], [TomOfficePasswords]); the tile cache; the
 /// LibreOffice tool descriptor ([TomLibreOfficeTool]) and the install help
 /// ([TomLibreOfficeInstallHelp]) any host shows. No
 /// `dart:io`: detection and the process launcher are in `io.dart`, a fake
@@ -30,6 +33,7 @@ export 'src/host.dart';
 export 'src/input/vcl_keys.dart';
 export 'src/ribbon/ribbon.dart';
 export 'src/ribbon/ribbon_model.dart';
+export 'src/storage/office_storage.dart';
 export 'src/office_editor_trail.dart'
     show kOfficeEditorDebug, officeTrail, officeReport;
 export 'src/tiles/tile_cache.dart';

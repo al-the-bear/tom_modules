@@ -14,6 +14,7 @@ import 'callbacks.dart';
 import 'helper/helper_channel.dart';
 import 'host.dart';
 import 'office_editor_trail.dart';
+import 'storage/office_storage.dart';
 import 'tiles/tile_cache.dart';
 
 /// Where the editor is.
@@ -179,8 +180,20 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// (the host's request; [setReadOnly] changes it). [pingInterval] and
   /// [hangTimeout] detect a hung helper; [decoder] turns tiles into images
   /// (tests may pass their own).
+  ///
+  /// [storage] is the storage hook: the file of the application's file
+  /// system the document is read from and saved to (without it,
+  /// [TomOfficeEditorHost.filePath] through [TomOfficeEditorHost.files]).
+  /// [deviceFiles] keeps the working copy of a file without a local path
+  /// and the recovery copy, written every [recoveryInterval] while the
+  /// document has unsaved changes. [passwords] may supply a protected
+  /// file's password.
   TomOfficeEditorController({
     required this.host,
+    this.storage,
+    this.deviceFiles,
+    this.passwords,
+    this.recoveryInterval = const Duration(minutes: 1),
     bool readOnly = false,
     this.language = 'en-US',
     this.pingInterval = const Duration(seconds: 5),
@@ -194,6 +207,20 @@ class TomOfficeEditorController extends ChangeNotifier {
 
   /// The application.
   final TomOfficeEditorHost host;
+
+  /// The storage hook, or `null`: the host's file path.
+  final TomOfficeStorage? storage;
+
+  /// The editor's files on this machine (working and recovery copies), or
+  /// `null`: no working copy and no recovery copy.
+  final TomOfficeDeviceFiles? deviceFiles;
+
+  /// The host's passwords, or `null`: the user is asked.
+  final TomOfficePasswords? passwords;
+
+  /// How often the recovery copy is written while the document has unsaved
+  /// changes.
+  final Duration recoveryInterval;
 
   /// The load options' language.
   final String language;
@@ -399,9 +426,13 @@ class TomOfficeEditorController extends ChangeNotifier {
   TomFileRevision? get revision => _revision;
   TomFileRevision? _revision;
 
-  /// `.uno:ModifiedStatus`.
-  bool get isDirty => _dirty;
+  /// `.uno:ModifiedStatus`, or a restored recovery copy not saved yet.
+  bool get isDirty => _dirty || _restoredUnsaved;
   bool _dirty = false;
+
+  /// Whether the document is a restored recovery copy that was not saved
+  /// yet: LibreOffice reads it as unmodified, the file is not.
+  bool _restoredUnsaved = false;
 
   /// `.uno:Undo` enabled.
   bool get canUndo => _canUndo;
@@ -410,6 +441,57 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// `.uno:Redo` enabled.
   bool get canRedo => _canRedo;
   bool _canRedo = false;
+
+  // ------------------------------------------------------------- storage
+
+  /// The path the save rules ([_files]) take: the host's file, the
+  /// storage's local path, or its path in the file system.
+  late String _path;
+
+  /// The save rules over [_path].
+  late TomBinaryFiles _files;
+
+  /// The path LibreOffice opens: [_path], the working copy, or a restored
+  /// recovery copy.
+  String? _helperPath;
+
+  /// Whether the document is a working copy of a file without a local path.
+  bool get usesWorkingCopy => _workingCopy;
+  bool _workingCopy = false;
+
+  /// The file's name, for the device files.
+  String get _fileName => storage?.name ?? host.name;
+
+  /// The id [deviceFiles] and [passwords] know the document by.
+  String get documentId =>
+      storage?.documentId ?? Uri.file(host.filePath).toString();
+
+  /// The recovery copy of unsaved changes found on open or after the helper
+  /// stopped; the view offers to restore it.
+  TomOfficeRecoveryCopy? get recovery => _recovery;
+  TomOfficeRecoveryCopy? _recovery;
+
+  /// The recovery copy to open instead of the file ([restoreRecovery]).
+  TomOfficeRecoveryCopy? _restoring;
+
+  Timer? _recoveryTimer;
+  bool _recoveryWriting = false;
+
+  /// The *untested version* notice of the LibreOffice in use, shown in the
+  /// first editor that opens with that version; `null` once dismissed or
+  /// when the version is the tested one.
+  String? get untestedNotice => _untestedNotice;
+  String? _untestedNotice;
+
+  /// The LibreOffice versions whose notice was shown in this process.
+  static final _untestedNoticesShown = <String>{};
+
+  /// Dismisses [untestedNotice].
+  void dismissUntestedNotice() {
+    if (_untestedNotice == null) return;
+    _untestedNotice = null;
+    notifyListeners();
+  }
 
   /// The other `STATE_CHANGED` values by command (`.uno:Bold` → `true`).
   Map<String, String> get commandStates => Map.unmodifiable(_states);
@@ -487,12 +569,15 @@ class TomOfficeEditorController extends ChangeNotifier {
 
   /// Whether the file is a CSV file (opened and saved with explicit filter
   /// options, DPOE-2).
-  bool get isCsv => host.filePath.toLowerCase().endsWith('.csv');
+  bool get isCsv =>
+      (storage?.name ?? host.filePath).toLowerCase().endsWith('.csv');
 
   int _reopenBudget = 1;
 
-  /// Opens the document: detection must be `found`; the revision is taken,
-  /// a helper started, `open` sent after its `hello`.
+  /// Opens the document: detection must be `found`; the file is read (a
+  /// working copy written when it has no local path) and its revision
+  /// taken, a helper started, `open` sent after its `hello`. A recovery copy
+  /// left by an earlier session is offered ([recovery]).
   Future<void> open() async {
     _installation = host.helper.installation;
     if (!_installation!.isUsable) {
@@ -500,6 +585,7 @@ class TomOfficeEditorController extends ChangeNotifier {
       _setState(TomOfficeEditorState.unavailable);
       return;
     }
+    _checkUntestedVersion(_installation!);
     _closing = false;
     _error = null;
     _stopReason = null;
@@ -508,16 +594,31 @@ class TomOfficeEditorController extends ChangeNotifier {
     _fileDeleted = false;
     _passwordRequest = null;
     _openedWithPassword = false;
+    _hostPassword = null;
+    _hostPasswordTried.clear();
+    _typedPending = null;
+    _typedPasswords = null;
+    _restoredUnsaved = false;
     _readOnlyReason = null;
     _resetView();
     _setState(TomOfficeEditorState.opening);
     try {
-      _revision = await host.files.revisionOf(host.filePath);
-      if (_revision == null) {
-        _fail('${host.name} does not exist');
-        return;
+      if (!await _readDocument()) return;
+      final restoring = _restoring;
+      if (restoring == null) {
+        await _findRecovery();
+      } else {
+        // A working copy of it: the recovery copy itself is replaced by the
+        // next one while the document is open.
+        final device = deviceFiles!;
+        _helperPath = await device.writeWorkingCopy(
+          documentId,
+          _fileName,
+          await device.readBytes(restoring.path),
+        );
+        officeTrail('opening the recovery copy');
       }
-      final channel = await host.helper.start(documentPath: host.filePath);
+      final channel = await host.helper.start(documentPath: _helperPath!);
       if (_closing) {
         unawaited(channel.close());
         return;
@@ -531,6 +632,72 @@ class TomOfficeEditorController extends ChangeNotifier {
       officeReport(e, s, 'starting the helper');
       _fail('LibreOffice could not be started: $e');
     }
+  }
+
+  /// Sets [untestedNotice] for [installation]'s version, the first time an
+  /// editor of this process opens with it.
+  void _checkUntestedVersion(LibreOfficeInstallation installation) {
+    final version = installation.version;
+    if (version == null || _untestedNoticesShown.contains(version)) return;
+    final platform = switch (defaultTargetPlatform) {
+      TargetPlatform.macOS => TomToolPlatform.macos,
+      TargetPlatform.linux => TomToolPlatform.linux,
+      TargetPlatform.windows => TomToolPlatform.windows,
+      _ => null,
+    };
+    if (platform == null) return;
+    final notice = TomLibreOfficeTool.standard.untestedNotice(
+      version,
+      platform,
+    );
+    if (notice == null) return;
+    _untestedNoticesShown.add(version);
+    _untestedNotice = notice;
+  }
+
+  /// Forgets which versions' notice was shown (tests).
+  @visibleForTesting
+  static void resetUntestedNotices() => _untestedNoticesShown.clear();
+
+  /// Resolves the storage, takes the revision and, for a file without a
+  /// local path, writes the working copy. False when the open failed.
+  Future<bool> _readDocument() async {
+    final storage = this.storage;
+    _workingCopy = storage != null && storage.needsWorkingCopy;
+    if (storage == null || !storage.needsWorkingCopy) {
+      _path = storage?.localPath ?? host.filePath;
+      _files = host.files;
+      _helperPath = _path;
+      _revision = await _files.revisionOf(_path);
+      if (_revision == null) {
+        _fail('${host.name} does not exist');
+        return false;
+      }
+      return true;
+    }
+    final device = deviceFiles;
+    if (device == null) {
+      _fail(
+        '${host.name} has no path on this machine, and the editor has no '
+        'folder for a working copy.',
+      );
+      return false;
+    }
+    _path = storage.path;
+    _files = TomFileSystemBinaryFiles(storage.fileSystem);
+    if (!await storage.fileSystem.exists(storage.uri)) {
+      _fail('${host.name} does not exist');
+      return false;
+    }
+    final content = await storage.fileSystem.read(storage.uri);
+    _revision = content.revision;
+    _helperPath = await device.writeWorkingCopy(
+      documentId,
+      _fileName,
+      content.bytes,
+    );
+    officeTrail('working copy written (${content.bytes.length} bytes)');
+    return true;
   }
 
   void _resetView() {
@@ -627,21 +794,7 @@ class TomOfficeEditorController extends ChangeNotifier {
       case OfficeOpened():
         unawaited(_onOpened(event));
       case OfficePasswordNeeded(:final toModify):
-        final previous = _passwordRequest;
-        final attempt = previous == null || previous.toModify != toModify
-            ? 1
-            : previous.attempt + 1;
-        if (attempt > 3) {
-          _passwordRequest = null;
-          _send(const OfficePassword(password: null));
-          return;
-        }
-        _passwordRequest = TomOfficePasswordRequest(
-          toModify: toModify,
-          attempt: attempt,
-        );
-        _setState(TomOfficeEditorState.password);
-        notifyListeners();
+        _onPasswordNeeded(toModify);
       case OfficeTile():
         unawaited(_onTile(event));
       case OfficeCallback():
@@ -684,7 +837,7 @@ class TomOfficeEditorController extends ChangeNotifier {
     _loadedReadOnly = _hostReadOnly;
     _send(
       OfficeOpen(
-        path: host.filePath,
+        path: _helperPath!,
         readOnly: _loadedReadOnly,
         language: language,
         filterOptions: isCsv ? kCsvImportOptions : '',
@@ -702,7 +855,8 @@ class TomOfficeEditorController extends ChangeNotifier {
     _openedWithPassword = _passwordRequest != null;
     final askedToModify = _passwordRequest?.toModify ?? false;
     _passwordRequest = null;
-    final writable = await host.files.isWritable(host.filePath);
+    _passwordOpened();
+    final writable = await _files.isWritable(_path);
     // The host's request is not the document's own reason: it is
     // [readOnlyReason]'s first, and may end while the document is open.
     _libreOfficeReadOnly = opened.readOnly || _loadedReadOnly;
@@ -717,7 +871,7 @@ class TomOfficeEditorController extends ChangeNotifier {
       _ => null,
     };
     // The file changed during the load: read it again.
-    final now = await host.files.revisionOf(host.filePath);
+    final now = await _files.revisionOf(_path);
     final before = _revision;
     if (now != null &&
         before != null &&
@@ -730,8 +884,18 @@ class TomOfficeEditorController extends ChangeNotifier {
       return;
     }
     _revision = now ?? before;
+    if (_restoring != null) {
+      // The recovery copy is the document now; it stays until a save or a
+      // discard, and the file still lacks its changes.
+      _restoring = null;
+      _recovery = null;
+      _restoredUnsaved = true;
+      officeTrail('recovery copy restored');
+      host.historyChanged();
+    }
     _setState(TomOfficeEditorState.open);
     _startPing();
+    _startRecovery();
     final part = _reopenPart;
     _reopenPart = null;
     if (part != null) setPart(part);
@@ -779,11 +943,111 @@ class TomOfficeEditorController extends ChangeNotifier {
     }
   }
 
-  /// Answers [passwordRequest] with [password] (never stored); `null`
+  // ----------------------------------------------------------- passwords
+
+  /// The kind of the host's password last sent (`true`: to modify), until
+  /// LibreOffice answers whether it fitted.
+  bool? _hostPassword;
+
+  /// The kinds the host was asked for since the open.
+  final _hostPasswordTried = <bool>{};
+
+  /// The password the user typed last, until it opened the document.
+  TomOfficeTypedPassword? _typedPending;
+
+  /// The passwords the user typed that opened the document (to open, then
+  /// to modify), kept in memory while it is open: the host asks for them to
+  /// offer to remember them. Empty when none was typed.
+  List<TomOfficeTypedPassword> get typedPasswords =>
+      List.unmodifiable(_typedPasswords ?? const <TomOfficeTypedPassword>[]);
+  List<TomOfficeTypedPassword>? _typedPasswords;
+  set _typedPassword(TomOfficeTypedPassword? typed) =>
+      _typedPasswords = typed == null ? null : [...?_typedPasswords, typed];
+
+  /// LibreOffice asks for a password: the host's first (once per kind),
+  /// then the user, up to three times.
+  void _onPasswordNeeded(bool toModify) {
+    // A password of the other kind was asked before: it fitted.
+    _settlePasswords(fittedUnless: toModify);
+    final hostPasswords = passwords;
+    if (hostPasswords != null && _hostPasswordTried.add(toModify)) {
+      unawaited(_askHost(hostPasswords, toModify));
+      return;
+    }
+    final previous = _passwordRequest;
+    final attempt = previous == null || previous.toModify != toModify
+        ? 1
+        : previous.attempt + 1;
+    if (attempt > 3) {
+      _passwordRequest = null;
+      _send(const OfficePassword(password: null));
+      return;
+    }
+    _passwordRequest = TomOfficePasswordRequest(
+      toModify: toModify,
+      attempt: attempt,
+    );
+    _setState(TomOfficeEditorState.password);
+    notifyListeners();
+  }
+
+  /// Settles the host's password and the typed one sent last: of another
+  /// kind than [fittedUnless] they fitted (LibreOffice moved on), of the
+  /// same kind they did not (it asks again). `null`: the document opened.
+  void _settlePasswords({required bool? fittedUnless}) {
+    final hostKind = _hostPassword;
+    if (hostKind != null) {
+      _hostPassword = null;
+      final fitted = hostKind != fittedUnless;
+      officeTrail('host password ${fitted ? 'fitted' : 'did not fit'}');
+      passwords?.passwordFitted(documentId, toModify: hostKind, fitted: fitted);
+    }
+    final typed = _typedPending;
+    if (typed != null) {
+      _typedPending = null;
+      if (typed.toModify != fittedUnless) _typedPassword = typed;
+    }
+  }
+
+  /// The document opened: every password sent fitted.
+  void _passwordOpened() => _settlePasswords(fittedUnless: null);
+
+  /// Asks the host for the password; sends it, or asks the user.
+  Future<void> _askHost(TomOfficePasswords hostPasswords, bool toModify) async {
+    String? supplied;
+    try {
+      supplied = await hostPasswords.passwordFor(
+        documentId,
+        toModify: toModify,
+      );
+    } catch (e, s) {
+      officeReport(e, s, 'asking the host for the password');
+    }
+    if (_channel == null || _state != TomOfficeEditorState.opening) return;
+    if (supplied == null) {
+      _onPasswordNeeded(toModify);
+      return;
+    }
+    officeTrail('-> the host\'s password');
+    _hostPassword = toModify;
+    // Attempt 0: the user's first attempt after it is 1.
+    _passwordRequest = TomOfficePasswordRequest(toModify: toModify, attempt: 0);
+    _send(OfficePassword(password: supplied));
+  }
+
+  /// Answers [passwordRequest] with [password] (kept in memory for
+  /// [typedPasswords] once it opened the document, never written); `null`
   /// cancels: the open fails, or (a password to modify) the document opens
   /// read-only.
   void answerPassword(String? password) {
     if (_state != TomOfficeEditorState.password) return;
+    final request = _passwordRequest;
+    _typedPending = password == null || request == null
+        ? null
+        : TomOfficeTypedPassword(
+            password: password,
+            toModify: request.toModify,
+          );
     _setState(TomOfficeEditorState.opening);
     _send(OfficePassword(password: password));
   }
@@ -838,12 +1102,108 @@ class TomOfficeEditorController extends ChangeNotifier {
         return;
       default:
         _stopReason = exit.reason ?? 'exit ${exit.code}';
-        final wasDirty = _dirty || _canUndo || _canRedo;
+        final wasDirty = isDirty || _canUndo || _canRedo;
         _dirty = _canUndo = _canRedo = false;
+        _restoredUnsaved = false;
+        _stopRecovery();
         _setState(TomOfficeEditorState.stopped);
         if (wasDirty) host.historyChanged();
         host.historyChanged();
+        // The unsaved changes the last recovery copy holds are offered.
+        unawaited(_findRecovery());
     }
+  }
+
+  // ------------------------------------------------------ recovery copy
+
+  void _startRecovery() {
+    _recoveryTimer?.cancel();
+    if (deviceFiles == null) return;
+    _recoveryTimer = Timer.periodic(
+      recoveryInterval,
+      (_) => unawaited(writeRecovery()),
+    );
+  }
+
+  void _stopRecovery() {
+    _recoveryTimer?.cancel();
+    _recoveryTimer = null;
+  }
+
+  /// Writes the recovery copy now when the document has unsaved changes
+  /// (the timer calls it every [recoveryInterval]): the helper writes a copy
+  /// without taking ownership, so the document stays where it is and
+  /// modified. Answers whether a copy was written.
+  Future<bool> writeRecovery() async {
+    final device = deviceFiles;
+    if (device == null ||
+        _recoveryWriting ||
+        _state != TomOfficeEditorState.open ||
+        !isDirty ||
+        isReadOnly) {
+      return false;
+    }
+    _recoveryWriting = true;
+    try {
+      final target = await device.recoveryTarget(documentId, _fileName);
+      final saved = await _helperSave(target, takeOwnership: false);
+      if (!saved.ok) {
+        officeTrail('recovery copy failed: ${saved.error}');
+        return false;
+      }
+      await device.commitRecovery(documentId);
+      officeTrail('recovery copy written');
+      return true;
+    } catch (e, s) {
+      officeReport(e, s, 'writing the recovery copy');
+      return false;
+    } finally {
+      _recoveryWriting = false;
+    }
+  }
+
+  /// Looks for a recovery copy of the document and offers it.
+  Future<void> _findRecovery() async {
+    final device = deviceFiles;
+    if (device == null) return;
+    try {
+      final copy = await device.recoveryCopy(documentId);
+      if (copy == null) return;
+      officeTrail('recovery copy found');
+      _recovery = copy;
+      notifyListeners();
+    } catch (e, s) {
+      officeReport(e, s, 'looking for the recovery copy');
+    }
+  }
+
+  Future<void> _removeRecovery() async {
+    _recovery = null;
+    final device = deviceFiles;
+    if (device == null) return;
+    try {
+      await device.removeRecovery(documentId);
+    } catch (e, s) {
+      officeReport(e, s, 'removing the recovery copy');
+    }
+  }
+
+  /// Opens the [recovery] copy in place of the file: the document then has
+  /// the unsaved changes, and a save writes them to the file.
+  Future<void> restoreRecovery() async {
+    final copy = _recovery;
+    if (copy == null) return;
+    officeTrail('restoring the recovery copy');
+    _restoring = copy;
+    await _restart();
+  }
+
+  /// Discards the [recovery] copy.
+  Future<void> discardRecovery() async {
+    if (_recovery == null) return;
+    officeTrail('recovery copy discarded');
+    await _removeRecovery();
+    notifyListeners();
   }
 
   // ---------------------------------------------------------- hang check
@@ -1964,12 +2324,39 @@ class TomOfficeEditorController extends ChangeNotifier {
 
   final _saveWaiters = <int, Completer<OfficeSaved>>{};
 
-  Future<OfficeSaved> _saveTo(String target, {bool keepPassword = true}) {
+  /// Has the helper write the document to [target], a path of the save
+  /// rules ([_files]): of a working copy into a save target on this
+  /// machine, whose bytes are then written to [target] through the file
+  /// system.
+  Future<OfficeSaved> _saveTo(String target, {bool keepPassword = true}) async {
+    if (!_workingCopy) return _helperSave(target, keepPassword: keepPassword);
+    final device = deviceFiles!;
+    final local = await device.saveTarget(documentId, _fileName);
+    try {
+      final saved = await _helperSave(local, keepPassword: keepPassword);
+      if (!saved.ok) return saved;
+      final bytes = await device.readBytes(local);
+      final fs = storage!.fileSystem;
+      await fs.write(fs.uriOf(target), bytes);
+      officeTrail('save: written back through the file system');
+      return saved;
+    } finally {
+      await device.delete(local);
+    }
+  }
+
+  /// Sends `save` to [target], a path on this machine.
+  Future<OfficeSaved> _helperSave(
+    String target, {
+    bool keepPassword = true,
+    bool takeOwnership = true,
+  }) {
     final id = _nextId++;
     final completer = Completer<OfficeSaved>();
     _saveWaiters[id] = completer;
     officeTrail(
-      'save #$id: writing the temporary file'
+      'save #$id: writing '
+      '${takeOwnership ? 'the temporary file' : 'the recovery copy'}'
       '${keepPassword ? '' : ' (without the password)'}',
     );
     _send(
@@ -1979,6 +2366,7 @@ class TomOfficeEditorController extends ChangeNotifier {
         format: '',
         filterOptions: isCsv ? kCsvExportOptions : '',
         keepPassword: keepPassword,
+        takeOwnership: takeOwnership,
       ),
     );
     return completer.future;
@@ -1999,13 +2387,13 @@ class TomOfficeEditorController extends ChangeNotifier {
     }
     _setState(TomOfficeEditorState.saving);
     try {
-      final leftovers = await host.files.removeTemporaryFiles(host.filePath);
+      final leftovers = await _files.removeTemporaryFiles(_path);
       if (leftovers.isNotEmpty) {
         officeTrail(
           'save: removed ${leftovers.length} leftover temporary file(s)',
         );
       }
-      final temporary = await host.files.temporaryTarget(host.filePath);
+      final temporary = await _files.temporaryTarget(_path);
       final saved = await _saveTo(temporary);
       if (!saved.ok) {
         officeTrail('save failed');
@@ -2017,8 +2405,8 @@ class TomOfficeEditorController extends ChangeNotifier {
         return TomOfficeSaveOutcome.failed;
       }
       officeTrail('save: replacing the original${force ? ' (keep mine)' : ''}');
-      final result = await host.files.replace(
-        host.filePath,
+      final result = await _files.replace(
+        _path,
         temporary,
         _fileDeleted ? null : _revision,
         force: force,
@@ -2035,8 +2423,10 @@ class TomOfficeEditorController extends ChangeNotifier {
       _revision = result.revision;
       _conflict = null;
       _fileDeleted = false;
-      final wasDirty = _dirty;
+      final wasDirty = isDirty;
       _dirty = false;
+      _restoredUnsaved = false;
+      await _removeRecovery();
       _backToOpen();
       if (wasDirty) host.historyChanged();
       officeTrail('save: done');
@@ -2068,16 +2458,13 @@ class TomOfficeEditorController extends ChangeNotifier {
     final temporary = c.temporary;
     if (temporary == null) return _save(force: true);
     try {
-      final result = await host.files.replace(
-        host.filePath,
-        temporary,
-        null,
-        force: true,
-      );
+      final result = await _files.replace(_path, temporary, null, force: true);
       _revision = result.revision;
       _conflict = null;
       _fileDeleted = false;
       _dirty = false;
+      _restoredUnsaved = false;
+      await _removeRecovery();
       notifyListeners();
       host.historyChanged();
       return TomOfficeSaveOutcome.saved;
@@ -2093,8 +2480,11 @@ class TomOfficeEditorController extends ChangeNotifier {
     final temporary = _conflict?.temporary;
     _conflict = null;
     if (temporary != null) {
-      await host.files.removeTemporaryFiles(host.filePath);
+      await _files.removeTemporaryFiles(_path);
     }
+    // Their file replaces the edits: nothing left to recover.
+    _restoredUnsaved = false;
+    await _removeRecovery();
     await _restart();
   }
 
@@ -2108,7 +2498,7 @@ class TomOfficeEditorController extends ChangeNotifier {
     try {
       var temporary = _conflict?.temporary;
       if (temporary == null) {
-        temporary = await host.files.temporaryTarget(host.filePath);
+        temporary = await _files.temporaryTarget(_path);
         final saved = await _saveTo(temporary, keepPassword: keepPassword);
         if (!saved.ok) {
           _notice(
@@ -2118,7 +2508,7 @@ class TomOfficeEditorController extends ChangeNotifier {
           return null;
         }
       }
-      final copy = await host.files.keepAsCopy(temporary, host.filePath);
+      final copy = await _files.keepAsCopy(temporary, _path);
       officeTrail('save as copy: written');
       if (_conflict != null) {
         _conflict = TomOfficeConflict(deleted: _conflict!.deleted);
@@ -2141,7 +2531,7 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// save recreates it.
   Future<void> checkExternal() async {
     if (_state != TomOfficeEditorState.open) return;
-    final now = await host.files.revisionOf(host.filePath);
+    final now = await _files.revisionOf(_path);
     final read = _revision;
     if (now == null) {
       if (!_fileDeleted) {
@@ -2173,6 +2563,7 @@ class TomOfficeEditorController extends ChangeNotifier {
     final channel = _channel;
     _closing = true;
     _stopPing();
+    _stopRecovery();
     if (channel != null) await channel.close();
     _channel = null;
     _closing = false;
@@ -2182,15 +2573,28 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// Reopens after the helper stopped, or after a failure.
   Future<void> reopen() => _restart();
 
-  /// Ends the helper and the document.
-  Future<void> close() async {
+  /// Ends the helper and the document. Closing is the end of its unsaved
+  /// changes, saved or discarded: the recovery copy goes, unless
+  /// [keepRecovery] (an application that closes without asking, so the next
+  /// open offers it). The working copy goes.
+  Future<void> close({bool keepRecovery = false}) async {
     _closing = true;
     _stopPing();
+    _stopRecovery();
     _inputTimer?.cancel();
     final channel = _channel;
     _channel = null;
     _setState(TomOfficeEditorState.closed);
     if (channel != null) await channel.close();
+    final device = deviceFiles;
+    if (device != null) {
+      try {
+        await device.removeWorkingCopy(documentId);
+        if (!keepRecovery) await _removeRecovery();
+      } catch (e, s) {
+        officeReport(e, s, 'removing the device files');
+      }
+    }
     tiles.clear();
     for (final w in _windows.values) {
       w.image?.dispose();
@@ -2203,6 +2607,7 @@ class TomOfficeEditorController extends ChangeNotifier {
     if (_state != TomOfficeEditorState.closed) unawaited(close());
     _inputTimer?.cancel();
     _stopPing();
+    _stopRecovery();
     unawaited(_notices.close());
     tileRevision.dispose();
     windowRevision.dispose();

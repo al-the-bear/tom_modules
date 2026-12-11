@@ -297,6 +297,7 @@ sealed class OfficeMessage {
         format: f.string('format'),
         filterOptions: f.string('filterOptions'),
         keepPassword: f.boolOr('keepPassword', true),
+        takeOwnership: f.boolOr('takeOwnership', true),
       ),
       OfficeMessageType.saved => OfficeSaved(
         id: f.int_('id'),
@@ -1100,6 +1101,7 @@ final class OfficeSave extends OfficeHelperCommand implements OfficeRequest {
     this.format = '',
     this.filterOptions = '',
     this.keepPassword = true,
+    this.takeOwnership = true,
   });
 
   @override
@@ -1113,6 +1115,13 @@ final class OfficeSave extends OfficeHelperCommand implements OfficeRequest {
   /// a copy. A document opened without a password ignores it. Added in
   /// 0.5.0; a header without it reads as true.
   final bool keepPassword;
+
+  /// Whether the document becomes the file written (the default: a save,
+  /// whose file then replaces the original, clears the modified flag).
+  /// `false` writes a copy and leaves the document where it is and still
+  /// modified: the editor's recovery copy. Added in 0.7.0; a header without
+  /// it reads as true.
+  final bool takeOwnership;
 
   /// The format (`docx`, `odt`, `pdf`, …), empty for the document's own.
   final String format;
@@ -1130,6 +1139,7 @@ final class OfficeSave extends OfficeHelperCommand implements OfficeRequest {
     'format': format,
     'filterOptions': filterOptions,
     'keepPassword': keepPassword,
+    'takeOwnership': takeOwnership,
   };
 }
 

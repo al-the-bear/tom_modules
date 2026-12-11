@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- `save` gains `takeOwnership` (default `true`): `false` writes a copy and
+  leaves the document where it is and still modified (the editor's recovery
+  copy). A header without it takes ownership as before.
+
 ## 0.6.0
 
 - New message `viewReadOnly` (`OfficeViewReadOnly`, code 39, Forge →

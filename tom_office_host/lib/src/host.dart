@@ -620,8 +620,10 @@ class OfficeHost {
         if (save.filterOptions.isNotEmpty) save.filterOptions,
         // Without it the modified flag stays set. An export (PDF) keeps the
         // document where it is: LibreOffice refuses TakeOwnership for it
-        // (0x81a, invalid parameter).
-        if (!kExportFormats.contains(format)) 'TakeOwnership',
+        // (0x81a, invalid parameter). A copy (the editor's recovery copy)
+        // leaves the document where it is and still modified.
+        if (save.takeOwnership && !kExportFormats.contains(format))
+          'TakeOwnership',
       ].join(',');
       ok = doc.saveAs(save.targetPath, format, options);
       if (!ok) error = _office!.lastError() ?? 'saveAs failed';
@@ -633,9 +635,13 @@ class OfficeHost {
       if (filter == null) {
         throw _Refused('noFilter', 'no filter to save $format with a password');
       }
-      final result = _nextUnoResult('.uno:SaveAs');
+      // SaveACopy writes the file and leaves the document where it is (the
+      // recovery copy); without it .uno:SaveAs moves the document to the
+      // file written.
+      const command = '.uno:SaveAs';
+      final result = _nextUnoResult(command);
       await doc.postUnoCommand(
-        '.uno:SaveAs',
+        command,
         jsonEncode({
           'URL': {
             'type': 'string',
@@ -643,6 +649,8 @@ class OfficeHost {
           },
           'FilterName': {'type': 'string', 'value': filter},
           'Password': {'type': 'string', 'value': password},
+          if (!save.takeOwnership)
+            'SaveACopy': {'type': 'boolean', 'value': true},
         }),
       );
       final payload = await result.timeout(
@@ -650,14 +658,17 @@ class OfficeHost {
         onTimeout: () => '{"success":false}',
       );
       ok = _unoSucceeded(payload);
-      if (!ok) error = '.uno:SaveAs failed: $payload';
+      if (!ok) error = '$command failed: $payload';
     }
     final encryption = _password == null
         ? ''
         : password == null
         ? ', without the password'
         : ', with the password';
-    log('save ${save.id}: ${ok ? 'written' : 'failed'} ($format$encryption)');
+    log(
+      'save ${save.id}: ${ok ? 'written' : 'failed'} '
+      '($format$encryption${save.takeOwnership ? '' : ', a copy'})',
+    );
     _send(OfficeSaved(id: save.id, ok: ok, error: error));
   }
 

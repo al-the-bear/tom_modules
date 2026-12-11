@@ -263,12 +263,25 @@ class TomOfficeEditorWidgetState extends State<TomOfficeEditor> {
           onAnswer: _c.answerPassword,
         );
       case TomOfficeEditorState.stopped:
+        final recovery = _c.recovery;
         return TomOfficeMessageView(
           key: const ValueKey('office-stopped'),
-          message: 'LibreOffice stopped while showing this document.',
+          message: recovery == null
+              ? 'LibreOffice stopped while showing this document.'
+              : 'LibreOffice stopped while showing this document. The '
+                    'unsaved changes as of ${_time(recovery.written)} were '
+                    'kept.',
           detail: _c.stopDescription,
-          actionLabel: 'Reopen',
-          onAction: () => unawaited(_c.reopen()),
+          actions: [
+            if (recovery != null)
+              FilledButton(
+                key: const ValueKey('office-stopped-restore'),
+                onPressed: () => unawaited(_c.restoreRecovery()),
+                child: const Text('Restore unsaved changes'),
+              ),
+          ],
+          actionLabel: recovery == null ? 'Reopen' : 'Reopen without them',
+          onAction: () => unawaited(_reopenDiscarding()),
         );
       case TomOfficeEditorState.failed:
         return TomOfficeMessageView(
@@ -284,6 +297,16 @@ class TomOfficeEditorWidgetState extends State<TomOfficeEditor> {
         return _document(context);
     }
   }
+
+  /// *Reopen* after a stop: the kept changes, when any, are discarded.
+  Future<void> _reopenDiscarding() async {
+    await _c.discardRecovery();
+    await _c.reopen();
+  }
+
+  static String _time(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}:'
+      '${t.minute.toString().padLeft(2, '0')}';
 
   Widget _document(BuildContext context) {
     final conflict = _c.conflict;
@@ -344,6 +367,39 @@ class TomOfficeEditorWidgetState extends State<TomOfficeEditor> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.showRibbon) TomOfficeRibbon(controller: _c, onLocal: _local),
+        if (_c.untestedNotice case final notice?)
+          TomOfficeBar(
+            key: const ValueKey('office-untested-version'),
+            message: notice,
+            actions: [
+              TextButton(
+                key: const ValueKey('office-untested-version-dismiss'),
+                onPressed: _c.dismissUntestedNotice,
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        if (_c.recovery case final recovery?)
+          TomOfficeBar(
+            key: const ValueKey('office-recovery'),
+            warning: true,
+            message:
+                'Unsaved changes to ${_c.host.name} as of '
+                '${_time(recovery.written)} were kept when the editor last '
+                'stopped.',
+            actions: [
+              TextButton(
+                key: const ValueKey('office-recovery-restore'),
+                onPressed: () => unawaited(_c.restoreRecovery()),
+                child: const Text('Restore'),
+              ),
+              TextButton(
+                key: const ValueKey('office-recovery-discard'),
+                onPressed: () => unawaited(_c.discardRecovery()),
+                child: const Text('Discard'),
+              ),
+            ],
+          ),
         if (readOnly != null)
           TomOfficeBar(
             key: const ValueKey('office-read-only'),

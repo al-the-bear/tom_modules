@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **Storage hook, working copy, recovery copy, password from the host.**
+  `TomOfficeEditorController` takes `storage` (`TomOfficeStorage`: a file of
+  the application's file system, with its local path when it has one),
+  `deviceFiles` (`TomOfficeDeviceFiles`; `TomOfficeDeviceFolder` in
+  `io.dart`), `passwords` (`TomOfficePasswords`) and `recoveryInterval`. A
+  file without a local path is edited on a working copy and saved back
+  through the file system with the revision read; a refused write is a
+  conflict. While the document has unsaved changes a recovery copy is written
+  without taking ownership (`writeRecovery`); after a helper stop or on the
+  next open it is offered (`recovery`, `restoreRecovery`, `discardRecovery`),
+  and it goes after a save or a close (`close(keepRecovery: true)` keeps it).
+  The host's password is tried before the user is asked and the host is told
+  whether it fitted; `typedPasswords` returns what the user typed. The
+  *untested version* notice shows in the first editor of a LibreOffice
+  version newer than the tested one. Needs `tom_office_host` 0.6.0 (protocol
+  0.7.0, `save` with `takeOwnership`).
 - **LibreOffice detection and install moved to `tom_tool_installer`** (pure
   Dart, `tom_ai/basics`) and its install help to `tom_tool_installer_ui`:
   `TomLibreOfficeTool`, `LibreOfficeInstallation`, `TomLibreOfficeDetector`,

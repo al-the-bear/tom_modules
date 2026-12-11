@@ -332,8 +332,29 @@ void main() {
           h.doc.calls.where((c) => c.startsWith('uno .uno:SaveAs')),
           hasLength(1),
         );
+        expect(args.containsKey('SaveACopy'), isFalse);
         expect(h.logLines.join('\n'), contains('without the password'));
         expect(h.logLines.join('\n'), isNot(contains('sesame')));
+
+        // The recovery copy: .uno:SaveAs with SaveACopy and the password;
+        // the document stays where it is.
+        h.send(
+          const OfficeSave(
+            id: 5,
+            targetPath: '/recovery/p.docx',
+            takeOwnership: false,
+          ),
+        );
+        final recovery = await h.next<OfficeSaved>();
+        expect((recovery.id, recovery.ok), (5, true));
+        final copyUno = h.doc.calls
+            .where((c) => c.startsWith('uno .uno:SaveAs'))
+            .last;
+        final copyArgs =
+            jsonDecode(copyUno.substring('uno .uno:SaveAs '.length)) as Map;
+        expect(copyArgs['SaveACopy']['value'], isTrue);
+        expect(copyArgs['Password']['value'], 'sesame');
+        expect(copyArgs['URL']['value'], 'file:///recovery/p.docx');
       },
     );
   });
@@ -743,6 +764,22 @@ void main() {
       expect(saved.error, isNotNull);
       // An export: no TakeOwnership (LibreOffice refuses it for a PDF).
       expect(h.doc.calls, contains('saveAs /docs/x.pdf pdf A=1'));
+    });
+
+    test('HOST-SAVE-3: a copy (takeOwnership false) is written without '
+        'TakeOwnership: the document stays where it is', () async {
+      await h.open('/docs/report.xlsx');
+      h.send(
+        const OfficeSave(
+          id: 3,
+          targetPath: '/recovery/report.xlsx',
+          takeOwnership: false,
+        ),
+      );
+      final saved = await h.next<OfficeSaved>();
+      expect((saved.id, saved.ok), (3, true));
+      expect(h.doc.calls, contains('saveAs /recovery/report.xlsx xlsx '));
+      expect(h.logLines.join('\n'), contains('a copy'));
     });
   });
 

@@ -297,6 +297,7 @@ class TomOfficeMessageView extends StatelessWidget {
     this.detail,
     this.actionLabel,
     this.onAction,
+    this.actions = const [],
   });
 
   /// The message.
@@ -310,6 +311,9 @@ class TomOfficeMessageView extends StatelessWidget {
 
   /// The button.
   final VoidCallback? onAction;
+
+  /// Buttons shown before it.
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -327,9 +331,21 @@ class TomOfficeMessageView extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
           ],
-          if (onAction != null) ...[
+          if (onAction != null || actions.isNotEmpty) ...[
             const SizedBox(height: 16),
-            FilledButton(onPressed: onAction, child: Text(actionLabel ?? 'OK')),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                ...actions,
+                if (onAction != null)
+                  FilledButton(
+                    onPressed: onAction,
+                    child: Text(actionLabel ?? 'OK'),
+                  ),
+              ],
+            ),
           ],
         ],
       ),

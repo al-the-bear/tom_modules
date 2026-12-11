@@ -19,6 +19,9 @@ dependencies:
   path: ^1.9.0
   # Shared utilities.
   tom_basics: ^3.4.0
+  # The storage hook: the application's file system and its local one.
+  tom_file_system:
+    path: ../../basics/tom_file_system
   # The binary save rules (TomBinaryFiles) the host gives the editor.
   tom_file_session:
     path: ../tom_file_session
@@ -35,9 +38,6 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  # The in-memory file system the tests' host saves into.
-  tom_file_system:
-    path: ../../basics/tom_file_system
   flutter_lints: ^6.0.0
 
 flutter:

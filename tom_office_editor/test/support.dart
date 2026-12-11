@@ -120,9 +120,17 @@ Future<TomOfficeEditorController> openEditor(
   WidgetTester tester,
   TestHost host, {
   bool readOnly = false,
+  TomOfficeStorage? storage,
+  TomOfficeDeviceFiles? deviceFiles,
+  TomOfficePasswords? passwords,
+  Duration recoveryInterval = const Duration(minutes: 1),
 }) async {
   final controller = TomOfficeEditorController(
     host: host,
+    storage: storage,
+    deviceFiles: deviceFiles,
+    passwords: passwords,
+    recoveryInterval: recoveryInterval,
     readOnly: readOnly,
     pingInterval: const Duration(seconds: 1),
     hangTimeout: const Duration(seconds: 3),

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- `save` with `takeOwnership: false` (protocol 0.7.0) writes a copy and
+  leaves the document where it is and still modified: `saveAs` without
+  `TakeOwnership`, or `.uno:SaveAs` with `SaveACopy` and the password for a
+  document opened with one (LibreOffice 26.8.3.1 refuses `.uno:SaveACopy`
+  with a password). The office editor writes its recovery copy so.
+
 ## 0.5.0
 
 - `viewReadOnly` (protocol 0.6.0) calls LibreOfficeKit's `setViewReadOnly`
