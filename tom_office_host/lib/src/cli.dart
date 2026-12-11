@@ -7,6 +7,7 @@
 library;
 
 import 'dart:async';
+import 'dart:ffi';
 import 'dart:io';
 
 import 'package:tom_build_base/tom_build_base_v2.dart';
@@ -118,6 +119,14 @@ class OfficeHostExecutor extends CommandExecutor {
     );
     final code = await host.serve(stdin);
     await stdout.flush();
+    await stderr.flush();
+    if (Platform.isWindows) {
+      // exit() runs LibreOffice's DLL detach handlers while its threads still
+      // run, which crashes (0xC0000005) after `closed` was sent; the
+      // document and the office are destroyed and the profile is gone, so
+      // the process ends at once.
+      _terminateProcess(code);
+    }
     runtime.close();
     // The NativeCallable.listener and LibreOffice's threads keep the process
     // alive: leave explicitly.
@@ -154,4 +163,18 @@ Future<int> runOfficeHost(List<String> args) async {
   );
   final result = await runner.run(args);
   return result.success ? 0 : (result.exitCode == 0 ? 1 : result.exitCode);
+}
+
+/// Ends this process with [code] without running DLL detach handlers
+/// (Windows' TerminateProcess on the current process).
+void _terminateProcess(int code) {
+  final kernel32 = DynamicLibrary.open('kernel32.dll');
+  final current = kernel32.lookupFunction<IntPtr Function(), int Function()>(
+    'GetCurrentProcess',
+  );
+  final terminate = kernel32
+      .lookupFunction<Int32 Function(IntPtr, Uint32), int Function(int, int)>(
+        'TerminateProcess',
+      );
+  terminate(current(), code);
 }

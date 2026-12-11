@@ -455,6 +455,11 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// recovery copy.
   String? _helperPath;
 
+  /// Whether the file could be written when it was read: taken before the
+  /// helper opens it, since LibreOffice on Windows holds an open document
+  /// with a sharing lock that makes it look unwritable.
+  bool _writable = false;
+
   /// Whether the document is a working copy of a file without a local path.
   bool get usesWorkingCopy => _workingCopy;
   bool _workingCopy = false;
@@ -673,6 +678,7 @@ class TomOfficeEditorController extends ChangeNotifier {
         _fail('${host.name} does not exist');
         return false;
       }
+      _writable = await _files.isWritable(_path);
       return true;
     }
     final device = deviceFiles;
@@ -691,6 +697,7 @@ class TomOfficeEditorController extends ChangeNotifier {
     }
     final content = await storage.fileSystem.read(storage.uri);
     _revision = content.revision;
+    _writable = await _files.isWritable(_path);
     _helperPath = await device.writeWorkingCopy(
       documentId,
       _fileName,
@@ -856,7 +863,7 @@ class TomOfficeEditorController extends ChangeNotifier {
     final askedToModify = _passwordRequest?.toModify ?? false;
     _passwordRequest = null;
     _passwordOpened();
-    final writable = await _files.isWritable(_path);
+    final writable = _writable;
     // The host's request is not the document's own reason: it is
     // [readOnlyReason]'s first, and may end while the document is open.
     _libreOfficeReadOnly = opened.readOnly || _loadedReadOnly;
