@@ -218,16 +218,15 @@ static CONDITION_VARIABLE g_main_done;
 static TomLokJob *g_main_queue = NULL;
 static DWORD g_main_thread = 0;
 static HHOOK g_main_hook = NULL;
-static volatile int g_main_running = 0;
 // The thread message that wakes the main thread for the queue: the queue
 // runs when it is taken, after everything posted before it (typed keys).
 static UINT g_main_wake = 0;
 
-// Runs the queued calls, oldest first; on LibreOffice's main thread only, and
-// not again inside one of them (a call that yields pumps messages too).
+// Runs the queued calls, oldest first; on LibreOffice's main thread only.
+// It may run nested inside a call that runs a modal loop (a dialog opened by
+// a UNO command): the calls queued meanwhile (painting the dialog, input to
+// it) must run while the dialog is open.
 static void tom_lok_run_queue(void) {
-  if (g_main_running) return;
-  g_main_running = 1;
   for (;;) {
     EnterCriticalSection(&g_main_cs);
     TomLokJob *jobs = g_main_queue;
@@ -252,7 +251,6 @@ static void tom_lok_run_queue(void) {
       ordered = next;
     }
   }
-  g_main_running = 0;
 }
 
 static LRESULT CALLBACK tom_lok_message_hook(int code, WPARAM wparam,
