@@ -286,6 +286,7 @@ static DWORD WINAPI tom_lok_loop_main(LPVOID unused) {
   }
   LibreOfficeKit *kit = lok_init_2(g_loop_install, g_loop_profile);
   if (kit == NULL) {
+    fprintf(stderr, "tom_lok: lok_init_2 failed on the loop thread\n");
     tom_lok_loop_signal(-1);
     return 0;
   }
@@ -294,6 +295,9 @@ static DWORD WINAPI tom_lok_loop_main(LPVOID unused) {
   // tom_lok_poll reports ready at the first poll.
   kit->pClass->runLoop(kit, tom_lok_poll, tom_lok_wake, NULL);
   // A runLoop that ends without polling: LibreOffice did not take unipoll.
+  fprintf(stderr, "tom_lok: runLoop returned (%s)\n",
+          g_loop_state == 0 ? "never polled" : "after polling");
+  fflush(stderr);
   if (g_loop_state == 0) tom_lok_loop_signal(-1);
   g_loop_on = 0;
   return 0;
