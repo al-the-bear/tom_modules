@@ -147,6 +147,9 @@ external void _setPassword(Pointer<LibreOfficeKit> kit, Pointer<Char> pw);
 @Native<_AskedN>(symbol: 'tom_lok_password_asked')
 external int _asked();
 
+@Native<_AskedN>(symbol: 'tom_lok_focus_frames')
+external int _focusFrames();
+
 @Native<_InitN>(symbol: 'tom_lok_init_loop')
 external Pointer<LibreOfficeKit> _initLoop(Pointer<Char> a, Pointer<Char> b);
 
@@ -234,6 +237,9 @@ final class _Trampoline {
           : lib.lookupFunction<_AskedN, int Function()>(
               'tom_lok_password_asked',
             ),
+      focusFrames = lib == null
+          ? _focusFrames
+          : lib.lookupFunction<_AskedN, int Function()>('tom_lok_focus_frames'),
       initLoop = lib == null
           ? _initLoop
           : lib.lookupFunction<
@@ -274,6 +280,7 @@ final class _Trampoline {
   final void Function(Pointer<Void>) free;
   final void Function(Pointer<LibreOfficeKit>, Pointer<Char>) setPassword;
   final int Function() asked;
+  final int Function() focusFrames;
   final Pointer<LibreOfficeKit> Function(Pointer<Char>, Pointer<Char>) initLoop;
   final _InvokeD invoke;
   final _PaintPartTileD invokePaintPartTile;
@@ -386,3 +393,8 @@ void tomLokInvokePaintPartTile(
   w,
   h,
 );
+
+/// On Windows, gives LibreOffice's frame windows the focus, so that the
+/// document's frame is the desktop's active frame and `postUnoCommand` has a
+/// target; answers how many it found (0 elsewhere, -1 before init).
+int tomLokFocusFrames() => _Trampoline.instance.focusFrames();
