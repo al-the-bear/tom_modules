@@ -46,6 +46,86 @@ typedef _CallbackPointerN = LibreOfficeKitCallback Function();
 typedef _FreeN = Void Function(Pointer<Void>);
 typedef _SetPasswordN = Void Function(Pointer<LibreOfficeKit>, Pointer<Char>);
 typedef _AskedN = Int Function();
+typedef _InvokeN =
+    Int64 Function(
+      Pointer<Void>,
+      Int64,
+      Int64,
+      Int64,
+      Int64,
+      Int64,
+      Int64,
+      Int64,
+      Int64,
+      Int64,
+      Int64,
+    );
+typedef _InvokeD =
+    int Function(
+      Pointer<Void>,
+      int,
+      int,
+      int,
+      int,
+      int,
+      int,
+      int,
+      int,
+      int,
+      int,
+    );
+typedef _PaintDpiN =
+    Void Function(
+      Pointer<Void>,
+      Pointer<LibreOfficeKitDocument>,
+      UnsignedInt,
+      Pointer<UnsignedChar>,
+      Int,
+      Int,
+      Int,
+      Int,
+      Double,
+    );
+typedef _PaintPartTileN =
+    Void Function(
+      Pointer<Void>,
+      Pointer<LibreOfficeKitDocument>,
+      Pointer<UnsignedChar>,
+      Int,
+      Int,
+      Int,
+      Int,
+      Int,
+      Int,
+      Int,
+      Int,
+    );
+typedef _PaintPartTileD =
+    void Function(
+      Pointer<Void>,
+      Pointer<LibreOfficeKitDocument>,
+      Pointer<UnsignedChar>,
+      int,
+      int,
+      int,
+      int,
+      int,
+      int,
+      int,
+      int,
+    );
+typedef _PaintDpiD =
+    void Function(
+      Pointer<Void>,
+      Pointer<LibreOfficeKitDocument>,
+      int,
+      Pointer<UnsignedChar>,
+      int,
+      int,
+      int,
+      int,
+      double,
+    );
 
 @Native<_InitN>(symbol: 'tom_lok_init_2')
 external Pointer<LibreOfficeKit> _init2(Pointer<Char> a, Pointer<Char> b);
@@ -66,6 +146,52 @@ external void _setPassword(Pointer<LibreOfficeKit> kit, Pointer<Char> pw);
 
 @Native<_AskedN>(symbol: 'tom_lok_password_asked')
 external int _asked();
+
+@Native<_InitN>(symbol: 'tom_lok_init_loop')
+external Pointer<LibreOfficeKit> _initLoop(Pointer<Char> a, Pointer<Char> b);
+
+@Native<_InvokeN>(symbol: 'tom_lok_invoke')
+external int _invoke(
+  Pointer<Void> fn,
+  int a0,
+  int a1,
+  int a2,
+  int a3,
+  int a4,
+  int a5,
+  int a6,
+  int a7,
+  int a8,
+  int a9,
+);
+
+@Native<_PaintPartTileN>(symbol: 'tom_lok_invoke_paint_part_tile')
+external void _invokePaintPartTile(
+  Pointer<Void> fn,
+  Pointer<LibreOfficeKitDocument> doc,
+  Pointer<UnsignedChar> buffer,
+  int part,
+  int mode,
+  int canvasWidth,
+  int canvasHeight,
+  int x,
+  int y,
+  int w,
+  int h,
+);
+
+@Native<_PaintDpiN>(symbol: 'tom_lok_invoke_paint_dpi')
+external void _invokePaintDpi(
+  Pointer<Void> fn,
+  Pointer<LibreOfficeKitDocument> doc,
+  int windowId,
+  Pointer<UnsignedChar> buffer,
+  int x,
+  int y,
+  int w,
+  int h,
+  double scale,
+);
 
 /// Where the trampoline was loaded from: the path beside the executable, or
 /// `null` for Dart's code-asset mapping.
@@ -107,6 +233,25 @@ final class _Trampoline {
           ? _asked
           : lib.lookupFunction<_AskedN, int Function()>(
               'tom_lok_password_asked',
+            ),
+      initLoop = lib == null
+          ? _initLoop
+          : lib.lookupFunction<
+              _InitN,
+              Pointer<LibreOfficeKit> Function(Pointer<Char>, Pointer<Char>)
+            >('tom_lok_init_loop'),
+      invoke = lib == null
+          ? _invoke
+          : lib.lookupFunction<_InvokeN, _InvokeD>('tom_lok_invoke'),
+      invokePaintPartTile = lib == null
+          ? _invokePaintPartTile
+          : lib.lookupFunction<_PaintPartTileN, _PaintPartTileD>(
+              'tom_lok_invoke_paint_part_tile',
+            ),
+      invokePaintDpi = lib == null
+          ? _invokePaintDpi
+          : lib.lookupFunction<_PaintDpiN, _PaintDpiD>(
+              'tom_lok_invoke_paint_dpi',
             );
 
   static final instance = _load();
@@ -129,6 +274,10 @@ final class _Trampoline {
   final void Function(Pointer<Void>) free;
   final void Function(Pointer<LibreOfficeKit>, Pointer<Char>) setPassword;
   final int Function() asked;
+  final Pointer<LibreOfficeKit> Function(Pointer<Char>, Pointer<Char>) initLoop;
+  final _InvokeD invoke;
+  final _PaintPartTileD invokePaintPartTile;
+  final _PaintDpiD invokePaintDpi;
 }
 
 /// `lok_init_2`, which the header defines static inline.
@@ -157,3 +306,83 @@ void tomLokSetPasswordAnswer(
 
 /// The password kinds asked for since the last arming (see the C source).
 int tomLokPasswordAsked() => _Trampoline.instance.asked();
+
+/// Starts LibreOfficeKit: on Windows on a thread of its own that runs
+/// LibreOffice's main loop (unipoll, `runLoop`), elsewhere as
+/// [tomLokInit2]. `nullptr` when it did not load.
+Pointer<LibreOfficeKit> tomLokInitLoop(
+  Pointer<Char> installPath,
+  Pointer<Char> userProfileUrl,
+) => _Trampoline.instance.initLoop(installPath, userProfileUrl);
+
+/// Calls the LibreOfficeKit function [fn] with [args] (integers and pointer
+/// addresses, at most eight, so all are passed in registers) and answers its result as a 64-bit integer; on
+/// Windows on LibreOffice's thread.
+int tomLokInvoke(Pointer<NativeFunction> fn, [List<int> args = const []]) {
+  assert(args.length <= 8, 'at most eight arguments');
+  int at(int i) => i < args.length ? args[i] : 0;
+  return _Trampoline.instance.invoke(
+    fn.cast(),
+    at(0),
+    at(1),
+    at(2),
+    at(3),
+    at(4),
+    at(5),
+    at(6),
+    at(7),
+    at(8),
+    at(9),
+  );
+}
+
+/// `paintWindowDPI` through [tomLokInvoke]'s path (its last argument is a
+/// double).
+void tomLokInvokePaintDpi(
+  Pointer<NativeFunction> fn,
+  Pointer<LibreOfficeKitDocument> doc,
+  int windowId,
+  Pointer<UnsignedChar> buffer,
+  int x,
+  int y,
+  int w,
+  int h,
+  double scale,
+) => _Trampoline.instance.invokePaintDpi(
+  fn.cast(),
+  doc,
+  windowId,
+  buffer,
+  x,
+  y,
+  w,
+  h,
+  scale,
+);
+
+/// `paintPartTile` through [tomLokInvoke]'s path (ten arguments).
+void tomLokInvokePaintPartTile(
+  Pointer<NativeFunction> fn,
+  Pointer<LibreOfficeKitDocument> doc,
+  Pointer<UnsignedChar> buffer,
+  int part,
+  int mode,
+  int canvasWidth,
+  int canvasHeight,
+  int x,
+  int y,
+  int w,
+  int h,
+) => _Trampoline.instance.invokePaintPartTile(
+  fn.cast(),
+  doc,
+  buffer,
+  part,
+  mode,
+  canvasWidth,
+  canvasHeight,
+  x,
+  y,
+  w,
+  h,
+);

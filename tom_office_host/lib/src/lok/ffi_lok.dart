@@ -74,16 +74,13 @@ final class FfiLokRuntime implements LokRuntime {
     _listener ??= NativeCallable<TomLokListenerNative>.listener(_onCallback);
     tomLokSetListener(_listener!.nativeFunction);
     return using((arena) {
-      final kit = tomLokInit2(_str(program, arena), _str(profileUrl, arena));
+      final kit = tomLokInitLoop(_str(program, arena), _str(profileUrl, arena));
       if (kit == nullptr) return null;
-      kit.ref.pClass.ref.registerCallback
-          .asFunction<
-            void Function(
-              Pointer<LibreOfficeKit>,
-              LibreOfficeKitCallback,
-              Pointer<Void>,
-            )
-          >()(kit, tomLokCallbackPointer(), nullptr);
+      tomLokInvoke(kit.ref.pClass.ref.registerCallback, [
+        kit.address,
+        tomLokCallbackPointer().address,
+        0,
+      ]);
       return FfiLokOffice._(kit);
     });
   }
@@ -96,7 +93,14 @@ final class FfiLokRuntime implements LokRuntime {
   }
 }
 
-/// The office over FFI.
+/// The 32-bit C `int` in the low half of [tomLokInvoke]'s result.
+int _int(int result) => result.toSigned(32);
+
+/// The C `bool` / `unsigned char` in the low byte of the result.
+bool _bool(int result) => result & 0xff != 0;
+
+/// The office over FFI. Every call goes through [tomLokInvoke], which on
+/// Windows runs it on LibreOffice's own thread.
 final class FfiLokOffice implements LokOffice {
   FfiLokOffice._(this._kit);
 
@@ -107,20 +111,13 @@ final class FfiLokOffice implements LokOffice {
   @override
   String get versionInfo =>
       _take(
-        _c.getVersionInfo
-            .asFunction<Pointer<Char> Function(Pointer<LibreOfficeKit>)>()(
-          _kit,
-        ),
+        Pointer.fromAddress(tomLokInvoke(_c.getVersionInfo, [_kit.address])),
       ) ??
       '';
 
   @override
   void setOptionalFeatures(int features) =>
-      _c.setOptionalFeatures
-          .asFunction<void Function(Pointer<LibreOfficeKit>, int)>()(
-        _kit,
-        features,
-      );
+      tomLokInvoke(_c.setOptionalFeatures, [_kit.address, features]);
 
   @override
   void armPasswordAnswer(String? password) => using(
@@ -132,41 +129,28 @@ final class FfiLokOffice implements LokOffice {
 
   @override
   LokDocument? load(String path, String optionsJson) => using((arena) {
-    final doc =
-        _c.documentLoadWithOptions
-            .asFunction<
-              Pointer<LibreOfficeKitDocument> Function(
-                Pointer<LibreOfficeKit>,
-                Pointer<Char>,
-                Pointer<Char>,
-              )
-            >()(
-          _kit,
-          _str(Uri.file(path).toString(), arena),
-          _str(optionsJson, arena),
-        );
+    final doc = Pointer<LibreOfficeKitDocument>.fromAddress(
+      tomLokInvoke(_c.documentLoadWithOptions, [
+        _kit.address,
+        _str(Uri.file(path).toString(), arena).address,
+        _str(optionsJson, arena).address,
+      ]),
+    );
     if (doc == nullptr) return null;
-    doc.ref.pClass.ref.registerCallback
-        .asFunction<
-          void Function(
-            Pointer<LibreOfficeKitDocument>,
-            LibreOfficeKitCallback,
-            Pointer<Void>,
-          )
-        >()(doc, tomLokCallbackPointer(), Pointer.fromAddress(1));
+    tomLokInvoke(doc.ref.pClass.ref.registerCallback, [
+      doc.address,
+      tomLokCallbackPointer().address,
+      1,
+    ]);
     return FfiLokDocument(doc.address);
   });
 
   @override
-  String? lastError() => _take(
-    _c.getError.asFunction<Pointer<Char> Function(Pointer<LibreOfficeKit>)>()(
-      _kit,
-    ),
-  );
+  String? lastError() =>
+      _take(Pointer.fromAddress(tomLokInvoke(_c.getError, [_kit.address])));
 
   @override
-  void destroy() =>
-      _c.destroy.asFunction<void Function(Pointer<LibreOfficeKit>)>()(_kit);
+  void destroy() => tomLokInvoke(_c.destroy, [_kit.address]);
 }
 
 /// A document over FFI, by its address (so a second isolate can post a UNO
@@ -184,111 +168,69 @@ final class FfiLokDocument implements LokDocument {
 
   bool _has(int slot) => lokHasSlot(_c.nSize, slot);
 
-  @override
-  int get documentType => _c.getDocumentType
-      .asFunction<int Function(Pointer<LibreOfficeKitDocument>)>()(_doc);
+  int _call(Pointer<NativeFunction> fn, [List<int> args = const []]) =>
+      tomLokInvoke(fn, [address, ...args]);
 
   @override
-  int get parts => _c.getParts
-      .asFunction<int Function(Pointer<LibreOfficeKitDocument>)>()(_doc);
+  int get documentType => _int(_call(_c.getDocumentType));
 
   @override
-  int get part => _c.getPart
-      .asFunction<int Function(Pointer<LibreOfficeKitDocument>)>()(_doc);
+  int get parts => _int(_call(_c.getParts));
 
   @override
-  set part(int value) =>
-      _c.setPart
-          .asFunction<void Function(Pointer<LibreOfficeKitDocument>, int)>()(
-        _doc,
-        value,
-      );
+  int get part => _int(_call(_c.getPart));
+
+  @override
+  set part(int value) => _call(_c.setPart, [value]);
 
   @override
   String partName(int part) =>
-      _take(
-        _c.getPartName
-            .asFunction<
-              Pointer<Char> Function(Pointer<LibreOfficeKitDocument>, int)
-            >()(_doc, part),
-      ) ??
-      '';
+      _take(Pointer.fromAddress(_call(_c.getPartName, [part]))) ?? '';
 
   @override
-  int get tileMode => _c.getTileMode
-      .asFunction<int Function(Pointer<LibreOfficeKitDocument>)>()(_doc);
+  int get tileMode => _int(_call(_c.getTileMode));
 
   @override
   (int, int) get size => using((a) {
     final w = a<Long>();
     final h = a<Long>();
-    _c.getDocumentSize
-        .asFunction<
-          void Function(
-            Pointer<LibreOfficeKitDocument>,
-            Pointer<Long>,
-            Pointer<Long>,
-          )
-        >()(_doc, w, h);
+    _call(_c.getDocumentSize, [w.address, h.address]);
     return (w.value, h.value);
   });
 
   @override
   void initializeForRendering(String argumentsJson) => using(
-    (a) => _c.initializeForRendering
-        .asFunction<
-          void Function(Pointer<LibreOfficeKitDocument>, Pointer<Char>)
-        >()(_doc, _str(argumentsJson, a)),
+    (a) => _call(_c.initializeForRendering, [_str(argumentsJson, a).address]),
   );
 
   @override
-  void setClientZoom(int tilePxW, int tilePxH, int tileTwW, int tileTwH) => _c
-      .setClientZoom
-      .asFunction<
-        void Function(Pointer<LibreOfficeKitDocument>, int, int, int, int)
-      >()(_doc, tilePxW, tilePxH, tileTwW, tileTwH);
+  void setClientZoom(int tilePxW, int tilePxH, int tileTwW, int tileTwH) =>
+      _call(_c.setClientZoom, [tilePxW, tilePxH, tileTwW, tileTwH]);
 
   @override
-  void setClientVisibleArea(int x, int y, int w, int h) => _c
-      .setClientVisibleArea
-      .asFunction<
-        void Function(Pointer<LibreOfficeKitDocument>, int, int, int, int)
-      >()(_doc, x, y, w, h);
+  void setClientVisibleArea(int x, int y, int w, int h) =>
+      _call(_c.setClientVisibleArea, [x, y, w, h]);
 
   @override
   Uint8List paintTile(int part, int pxW, int pxH, int x, int y, int w, int h) {
     final buffer = calloc<Uint8>(pxW * pxH * 4);
     try {
       if (_has(LokDocumentSlot.paintPartTile)) {
-        _c.paintPartTile
-            .asFunction<
-              void Function(
-                Pointer<LibreOfficeKitDocument>,
-                Pointer<UnsignedChar>,
-                int,
-                int,
-                int,
-                int,
-                int,
-                int,
-                int,
-                int,
-              )
-            >()(_doc, buffer.cast(), part, 0, pxW, pxH, x, y, w, h);
+        tomLokInvokePaintPartTile(
+          _c.paintPartTile,
+          _doc,
+          buffer.cast(),
+          part,
+          0,
+          pxW,
+          pxH,
+          x,
+          y,
+          w,
+          h,
+        );
       } else {
-        _c.paintTile
-            .asFunction<
-              void Function(
-                Pointer<LibreOfficeKitDocument>,
-                Pointer<UnsignedChar>,
-                int,
-                int,
-                int,
-                int,
-                int,
-                int,
-              )
-            >()(_doc, buffer.cast(), pxW, pxH, x, y, w, h);
+        _call(_c.paintTile, [buffer.address, pxW, pxH, x, y, w, h]);
       }
       return Uint8List.fromList(buffer.asTypedList(pxW * pxH * 4));
     } finally {
@@ -297,10 +239,8 @@ final class FfiLokDocument implements LokDocument {
   }
 
   @override
-  void postKeyEvent(int type, int charCode, int keyCode) => _c.postKeyEvent
-      .asFunction<
-        void Function(Pointer<LibreOfficeKitDocument>, int, int, int)
-      >()(_doc, type, charCode, keyCode);
+  void postKeyEvent(int type, int charCode, int keyCode) =>
+      _call(_c.postKeyEvent, [type, charCode, keyCode]);
 
   @override
   bool postExtTextInput(int type, String text) {
@@ -317,47 +257,26 @@ final class FfiLokDocument implements LokDocument {
     int count,
     int buttons,
     int mods,
-  ) => _c.postMouseEvent
-      .asFunction<
-        void Function(
-          Pointer<LibreOfficeKitDocument>,
-          int,
-          int,
-          int,
-          int,
-          int,
-          int,
-        )
-      >()(_doc, type, x, y, count, buttons, mods);
+  ) => _call(_c.postMouseEvent, [type, x, y, count, buttons, mods]);
 
   @override
-  void setTextSelection(int type, int x, int y) => _c.setTextSelection
-      .asFunction<
-        void Function(Pointer<LibreOfficeKitDocument>, int, int, int)
-      >()(_doc, type, x, y);
+  void setTextSelection(int type, int x, int y) =>
+      _call(_c.setTextSelection, [type, x, y]);
 
   @override
-  void setGraphicSelection(int type, int x, int y) => _c.setGraphicSelection
-      .asFunction<
-        void Function(Pointer<LibreOfficeKitDocument>, int, int, int)
-      >()(_doc, type, x, y);
+  void setGraphicSelection(int type, int x, int y) =>
+      _call(_c.setGraphicSelection, [type, x, y]);
 
   @override
-  void resetSelection() => _c.resetSelection
-      .asFunction<void Function(Pointer<LibreOfficeKitDocument>)>()(_doc);
+  void resetSelection() => _call(_c.resetSelection);
 
   @override
   String? textSelection(String mimeType) => using((a) {
     final used = a<Pointer<Char>>();
     final text = _take(
-      _c.getTextSelection
-          .asFunction<
-            Pointer<Char> Function(
-              Pointer<LibreOfficeKitDocument>,
-              Pointer<Char>,
-              Pointer<Pointer<Char>>,
-            )
-          >()(_doc, _str(mimeType, a), used),
+      Pointer.fromAddress(
+        _call(_c.getTextSelection, [_str(mimeType, a).address, used.address]),
+      ),
     );
     if (used.value != nullptr) malloc.free(used.value);
     return text;
@@ -368,27 +287,21 @@ final class FfiLokDocument implements LokDocument {
     if (!_has(LokDocumentSlot.paste)) return false;
     return using((a) {
       final bytes = data.toNativeUtf8(allocator: a);
-      return _c.paste
-          .asFunction<
-            bool Function(
-              Pointer<LibreOfficeKitDocument>,
-              Pointer<Char>,
-              Pointer<Char>,
-              int,
-            )
-          >()(_doc, _str(mimeType, a), bytes.cast(), bytes.length);
+      return _bool(
+        _call(_c.paste, [
+          _str(mimeType, a).address,
+          bytes.address,
+          bytes.length,
+        ]),
+      );
     });
   }
 
   @override
   bool setViewReadOnly(bool readOnly) {
     if (!_has(LokDocumentSlot.setViewReadOnly)) return false;
-    final view = _c.getView
-        .asFunction<int Function(Pointer<LibreOfficeKitDocument>)>()(_doc);
-    _c.setViewReadOnly
-        .asFunction<
-          void Function(Pointer<LibreOfficeKitDocument>, int, bool)
-        >()(_doc, view, readOnly);
+    final view = _int(_call(_c.getView));
+    _call(_c.setViewReadOnly, [view, readOnly ? 1 : 0]);
     return true;
   }
 
@@ -401,46 +314,31 @@ final class FfiLokDocument implements LokDocument {
   }
 
   void _postUno(String command, String argumentsJson) => using(
-    (a) => _c.postUnoCommand
-        .asFunction<
-          void Function(
-            Pointer<LibreOfficeKitDocument>,
-            Pointer<Char>,
-            Pointer<Char>,
-            bool,
-          )
-        >()(_doc, _str(command, a), _str(argumentsJson, a), true),
+    (a) => _call(_c.postUnoCommand, [
+      _str(command, a).address,
+      _str(argumentsJson, a).address,
+      1,
+    ]),
   );
 
   @override
   String? commandValues(String command) => using(
     (a) => _take(
-      _c.getCommandValues
-          .asFunction<
-            Pointer<Char> Function(
-              Pointer<LibreOfficeKitDocument>,
-              Pointer<Char>,
-            )
-          >()(_doc, _str(command, a)),
+      Pointer.fromAddress(
+        _call(_c.getCommandValues, [_str(command, a).address]),
+      ),
     ),
   );
 
   @override
   bool saveAs(String path, String format, String filterOptions) => using(
     (a) =>
-        _c.saveAs
-            .asFunction<
-              int Function(
-                Pointer<LibreOfficeKitDocument>,
-                Pointer<Char>,
-                Pointer<Char>,
-                Pointer<Char>,
-              )
-            >()(
-          _doc,
-          _str(Uri.file(path).toString(), a),
-          _str(format, a),
-          _str(filterOptions, a),
+        _int(
+          _call(_c.saveAs, [
+            _str(Uri.file(path).toString(), a).address,
+            _str(format, a).address,
+            _str(filterOptions, a).address,
+          ]),
         ) !=
         0,
   );
@@ -457,32 +355,19 @@ final class FfiLokDocument implements LokDocument {
     final buffer = calloc<Uint8>(w * h * 4);
     try {
       if (dpiScale != 1.0 && _has(LokDocumentSlot.paintWindowDPI)) {
-        _c.paintWindowDPI
-            .asFunction<
-              void Function(
-                Pointer<LibreOfficeKitDocument>,
-                int,
-                Pointer<UnsignedChar>,
-                int,
-                int,
-                int,
-                int,
-                double,
-              )
-            >()(_doc, windowId, buffer.cast(), x, y, w, h, dpiScale);
+        tomLokInvokePaintDpi(
+          _c.paintWindowDPI,
+          _doc,
+          windowId,
+          buffer.cast(),
+          x,
+          y,
+          w,
+          h,
+          dpiScale,
+        );
       } else {
-        _c.paintWindow
-            .asFunction<
-              void Function(
-                Pointer<LibreOfficeKitDocument>,
-                int,
-                Pointer<UnsignedChar>,
-                int,
-                int,
-                int,
-                int,
-              )
-            >()(_doc, windowId, buffer.cast(), x, y, w, h);
+        _call(_c.paintWindow, [windowId, buffer.address, x, y, w, h]);
       }
       return Uint8List.fromList(buffer.asTypedList(w * h * 4));
     } finally {
@@ -492,23 +377,12 @@ final class FfiLokDocument implements LokDocument {
 
   @override
   void postWindow(int windowId, int action) => using(
-    (a) => _c.postWindow
-        .asFunction<
-          void Function(
-            Pointer<LibreOfficeKitDocument>,
-            int,
-            int,
-            Pointer<Char>,
-          )
-        >()(_doc, windowId, action, _str('', a)),
+    (a) => _call(_c.postWindow, [windowId, action, _str('', a).address]),
   );
 
   @override
   void postWindowKeyEvent(int windowId, int type, int charCode, int keyCode) =>
-      _c.postWindowKeyEvent
-          .asFunction<
-            void Function(Pointer<LibreOfficeKitDocument>, int, int, int, int)
-          >()(_doc, windowId, type, charCode, keyCode);
+      _call(_c.postWindowKeyEvent, [windowId, type, charCode, keyCode]);
 
   @override
   void postWindowMouseEvent(
@@ -519,34 +393,25 @@ final class FfiLokDocument implements LokDocument {
     int count,
     int buttons,
     int mods,
-  ) => _c.postWindowMouseEvent
-      .asFunction<
-        void Function(
-          Pointer<LibreOfficeKitDocument>,
-          int,
-          int,
-          int,
-          int,
-          int,
-          int,
-          int,
-        )
-      >()(_doc, windowId, type, x, y, count, buttons, mods);
+  ) => _call(_c.postWindowMouseEvent, [
+    windowId,
+    type,
+    x,
+    y,
+    count,
+    buttons,
+    mods,
+  ]);
 
   @override
   void postWindowExtTextInput(int windowId, int type, String text) => using(
-    (a) => _c.postWindowExtTextInputEvent
-        .asFunction<
-          void Function(
-            Pointer<LibreOfficeKitDocument>,
-            int,
-            int,
-            Pointer<Char>,
-          )
-        >()(_doc, windowId, type, _str(text, a)),
+    (a) => _call(_c.postWindowExtTextInputEvent, [
+      windowId,
+      type,
+      _str(text, a).address,
+    ]),
   );
 
   @override
-  void destroy() => _c.destroy
-      .asFunction<void Function(Pointer<LibreOfficeKitDocument>)>()(_doc);
+  void destroy() => _call(_c.destroy);
 }
