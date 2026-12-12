@@ -200,6 +200,9 @@ static int64_t tom_lok_run_job(TomLokJob *job) {
 
 #include <tlhelp32.h>
 
+// The message hook and thread messages are user32's.
+#pragma comment(lib, "user32.lib")
+
 // LibreOffice's windows belong to its main thread ("VCL Main", started by
 // lok_init_2), and Windows sends that thread a message whenever another
 // thread changes one of them. That thread answers only while it pumps
