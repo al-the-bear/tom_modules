@@ -47,14 +47,6 @@ final _samples =
     '${Directory.current.path}/../../../_ai/quests/tom_forge/ideas/'
         'office_and_pdf_integration_prototype/samples/files';
 
-/// Calc and Impress documents and `.uno:SaveAs` do not return on Windows
-/// yet (LibreOfficeKit's thread model there): tom_forge todo
-/// officewin1_allb-calc-impress-load-hang-windows.
-String? get _skipOnWindows => Platform.isWindows
-    ? 'Calc/Impress loads and .uno:SaveAs hang on Windows '
-          '(tom_forge todo officewin1_allb-calc-impress-load-hang-windows)'
-    : _skip;
-
 String? get _skip {
   if (![
     'libmergedlo.dylib',
@@ -388,7 +380,7 @@ void main() {
       where: (c) => c.windowId == w.windowId && c.action == 'close',
     );
     expect(await h.close(), 0);
-  }, skip: _skipOnWindows);
+  }, skip: _skip);
 
   test('OFFICE-HOST-LO-3: a password-protected DOCX asks, refuses a wrong '
       'password, opens with the right one and stays encrypted on save; '
@@ -451,7 +443,7 @@ void main() {
     );
     expect(h.log.join('\n'), isNot(contains('tomsecret')));
     expect(await h.close(), 0);
-  }, skip: _skipOnWindows);
+  }, skip: _skip);
 
   test('OFFICE-HOST-LO-4: a CSV file opens with its filter options and saves '
       'with others', () async {
@@ -489,7 +481,7 @@ void main() {
       reason: 'the semicolons were read as separators, the commas written',
     );
     expect(await h.close(), 0);
-  }, skip: _skipOnWindows);
+  }, skip: _skip);
 
   /// Waits [pause], then for a ping's answer, so that what LibreOffice did
   /// after the commands sent before has arrived.

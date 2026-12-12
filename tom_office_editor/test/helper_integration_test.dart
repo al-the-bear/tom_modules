@@ -110,12 +110,6 @@ bool _encrypted(String path) {
       bytes[3] == 0xE0;
 }
 
-/// Calc and Impress documents and `.uno:SaveAs` do not return on Windows
-/// yet (LibreOfficeKit's thread model there).
-const _windowsGap =
-    'Calc/Impress loads and .uno:SaveAs hang on Windows '
-    '(tom_forge todo officewin1_allb-calc-impress-load-hang-windows)';
-
 /// Waits (in real time) until [done] holds.
 Future<void> _until(
   bool Function() done,
@@ -182,10 +176,6 @@ void main() {
       }
       if (!installation.isUsable) {
         markTestSkipped('LibreOffice: $installation');
-        return;
-      }
-      if (Platform.isWindows && p.extension(sample) != '.docx') {
-        markTestSkipped(_windowsGap);
         return;
       }
       await tester.runAsync(() async {
@@ -422,10 +412,6 @@ void main() {
     final reason = skipAll();
     if (reason != null) {
       markTestSkipped(reason);
-      return;
-    }
-    if (Platform.isWindows) {
-      markTestSkipped(_windowsGap);
       return;
     }
     await tester.runAsync(() async {
