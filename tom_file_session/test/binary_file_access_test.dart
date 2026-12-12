@@ -3,6 +3,7 @@ library;
 
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_file_session/io.dart';
 
@@ -66,8 +67,10 @@ void main() {
         'one new', () async {
       final a = await access.temporaryTarget(doc);
       final b = await access.temporaryTarget(doc);
-      expect(a, '${dir.path}/.report.docx.tom-save-1');
-      expect(b, '${dir.path}/.report.docx.tom-save-2');
+      // Host paths: the folder and the name are joined with the host's
+      // separator.
+      expect(a, p.join(dir.path, '.report.docx.tom-save-1'));
+      expect(b, p.join(dir.path, '.report.docx.tom-save-2'));
       expect(File(a).existsSync(), isTrue);
     });
 
@@ -169,11 +172,14 @@ void main() {
       '<name> (copy).<ext>, then (copy 2)', () async {
     final t1 = await access.temporaryTarget(doc);
     File(t1).writeAsBytesSync([1]);
-    expect(await access.keepAsCopy(t1, doc), '${dir.path}/report (copy).docx');
+    expect(
+      await access.keepAsCopy(t1, doc),
+      p.join(dir.path, 'report (copy).docx'),
+    );
     final t2 = await access.temporaryTarget(doc);
     expect(
       await access.keepAsCopy(t2, doc),
-      '${dir.path}/report (copy 2).docx',
+      p.join(dir.path, 'report (copy 2).docx'),
     );
     expect(File(t1).existsSync(), isFalse);
   });

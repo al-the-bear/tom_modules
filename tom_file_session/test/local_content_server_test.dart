@@ -456,6 +456,24 @@ void main() {
       );
       expect((await _send(site.uriOf('small'))).status, 405);
     });
+
+    test('SERVER-POST-3: a refused body far past the limit still gets its '
+        'answer, and so does a POST to a file mount [2026-12-12]', () async {
+      // The answer goes out only after the body is read to its end: a
+      // socket closed with unread bytes is reset, and the client loses the
+      // status line (seen on Windows with any refused body).
+      site.mount('small', TomContentMount.receiver((_) {}, maxBytes: 10));
+      site.mount('doc', TomContentMount.file('${dir.path}/doc.pdf'));
+      final big = List.filled(8 << 20, 7);
+      expect(
+        (await _send(site.uriOf('small'), method: 'POST', body: big)).status,
+        413,
+      );
+      expect(
+        (await _send(site.uriOf('doc'), method: 'POST', body: big)).status,
+        405,
+      );
+    });
   });
 
   test(

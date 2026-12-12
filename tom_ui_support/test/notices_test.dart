@@ -92,10 +92,13 @@ void main() {
             .whereType<File>(),
     ];
     expect(files.length, greaterThan(60), reason: 'the walk found nothing');
+    // The queue itself is compared by its URI, which is `/`-separated on
+    // every host (a Windows walk answers `lib\\src\\notices\\...`).
+    const queue = '../tom_ui_support/lib/src/notices/notices.dart';
     final offenders = [
       for (final file in files)
         if (file.path.endsWith('.dart') &&
-            !file.path.endsWith('notices/notices.dart') &&
+            file.uri.path != queue &&
             file.readAsStringSync().contains('.showSnackBar('))
           file.path,
     ];

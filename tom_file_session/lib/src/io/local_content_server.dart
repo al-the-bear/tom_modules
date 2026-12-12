@@ -315,6 +315,16 @@ class TomLocalContentServer {
         // Headers already sent: the connection is closed below.
       }
     } finally {
+      // A body the answer did not read is read to its end before the answer
+      // goes out: closing a socket that still holds unread bytes resets the
+      // connection on Windows, and the client loses the answer with it.
+      try {
+        await request.drain<void>();
+      } on StateError {
+        // The handler listened to the body itself and read or drained it.
+      } catch (_) {
+        // The client went away.
+      }
       try {
         await response.close();
       } catch (_) {
@@ -427,12 +437,21 @@ class TomLocalContentServer {
       return;
     }
     final builder = BytesBuilder(copy: false);
+    var tooLarge = false;
+    // A body past maxBytes is read to its end and dropped, not cut off: the
+    // 413 reaches the client only over a connection that is closed with
+    // nothing unread (see _handle).
     await for (final chunk in request) {
+      if (tooLarge) continue;
       builder.add(chunk);
       if (builder.length > mount.maxBytes) {
-        response.statusCode = HttpStatus.requestEntityTooLarge;
-        return;
+        tooLarge = true;
+        builder.clear();
       }
+    }
+    if (tooLarge) {
+      response.statusCode = HttpStatus.requestEntityTooLarge;
+      return;
     }
     _received[request] = builder.length;
     try {
