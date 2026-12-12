@@ -7,6 +7,14 @@
   `TakeOwnership`, or `.uno:SaveAs` with `SaveACopy` and the password for a
   document opened with one (LibreOffice 26.8.3.1 refuses `.uno:SaveACopy`
   with a password). The office editor writes its recovery copy so.
+- Built for Linux x64 and Windows x64 besides macOS arm64
+  (`tool/install_helper.dart`, the `compiler:` pipeline). The trampoline
+  compiles with MSVC as C++ (Interlocked atomics, `extern "C"` exports) and
+  with glibc (`_POSIX_C_SOURCE`); its file name is the platform's. On Windows
+  the helper adds LibreOffice's program folder to the DLL search path, writes
+  `UseDocumentSystemFileLocking = false` into a new profile, and ends with
+  `TerminateProcess`. Calc and Impress documents do not load on Windows yet
+  (`_agent_guidelines/build.md`).
 
 ## 0.5.0
 

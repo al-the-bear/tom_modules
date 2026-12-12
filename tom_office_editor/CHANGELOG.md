@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Runs on Linux x64 and Windows x64 with the helper built there. The file's
+  writability is taken before the helper opens it (LibreOffice on Windows
+  holds an open document with a sharing lock), and `TomOfficeProcessLauncher`
+  removes a helper's profile after its exit (its whole folder after a clean
+  one). On Windows only Writer documents load so far.
 - **Storage hook, working copy, recovery copy, password from the host.**
   `TomOfficeEditorController` takes `storage` (`TomOfficeStorage`: a file of
   the application's file system, with its local path when it has one),
