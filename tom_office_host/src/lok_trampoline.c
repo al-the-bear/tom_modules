@@ -211,7 +211,7 @@ static int64_t tom_lok_run_job(TomLokJob *job) {
 // do, through SetWindowPos). So on Windows every call runs on LibreOffice's
 // main thread: queued here, picked up by a WH_GETMESSAGE hook on that thread
 // whenever it takes a message (it pumps messages while idle), and woken by
-// an empty thread message.
+// a registered thread message, taken in order after what was posted before it.
 
 static CRITICAL_SECTION g_main_cs;
 static CONDITION_VARIABLE g_main_done;
@@ -219,6 +219,9 @@ static TomLokJob *g_main_queue = NULL;
 static DWORD g_main_thread = 0;
 static HHOOK g_main_hook = NULL;
 static volatile int g_main_running = 0;
+// The thread message that wakes the main thread for the queue: the queue
+// runs when it is taken, after everything posted before it (typed keys).
+static UINT g_main_wake = 0;
 
 // Runs the queued calls, oldest first; on LibreOffice's main thread only, and
 // not again inside one of them (a call that yields pumps messages too).
@@ -254,7 +257,12 @@ static void tom_lok_run_queue(void) {
 
 static LRESULT CALLBACK tom_lok_message_hook(int code, WPARAM wparam,
                                              LPARAM lparam) {
-  if (code >= 0 && wparam == PM_REMOVE) tom_lok_run_queue();
+  MSG *message = (MSG *)lparam;
+  if (code >= 0 && wparam == PM_REMOVE && message->hwnd == NULL &&
+      message->message == g_main_wake) {
+    message->message = WM_NULL;
+    tom_lok_run_queue();
+  }
   return CallNextHookEx(NULL, code, wparam, lparam);
 }
 
@@ -299,6 +307,7 @@ TOM_LOK_EXPORT LibreOfficeKit *tom_lok_init_loop(const char *install_path,
   InitializeConditionVariable(&g_main_done);
   LibreOfficeKit *kit = tom_lok_init_2(install_path, user_profile_url);
   if (kit == NULL) return NULL;
+  g_main_wake = RegisterWindowMessageW(L"TomOfficeHostRunQueue");
   g_main_thread = tom_lok_find_main_thread();
   if (g_main_thread != 0) {
     g_main_hook = SetWindowsHookExW(WH_GETMESSAGE, tom_lok_message_hook, NULL,
@@ -323,7 +332,7 @@ static int64_t tom_lok_dispatch(TomLokJob *job) {
   while (!job->done) {
     // Wakes the main thread's GetMessage; again every 50 ms in case it was
     // inside a call when the message came.
-    PostThreadMessageW(g_main_thread, WM_NULL, 0, 0);
+    PostThreadMessageW(g_main_thread, g_main_wake, 0, 0);
     SleepConditionVariableCS(&g_main_done, &g_main_cs, 50);
   }
   LeaveCriticalSection(&g_main_cs);
