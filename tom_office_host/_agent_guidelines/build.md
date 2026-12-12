@@ -201,3 +201,10 @@ What Windows needs beyond the build:
 - **Leaving.** `exit()` runs LibreOffice's DLL detach handlers while its
   threads run and crashes after `closed`; on Windows the helper ends with
   `TerminateProcess` once its output is flushed.
+- **Calc and Impress: not yet.** On Windows `documentLoadWithOptions` never
+  returns for Calc and Impress documents, and `.uno:SaveAs` never reports its
+  result; Writer documents open, edit and save. LibreOfficeKit runs on the
+  real Windows window backend there (no headless backend), which most likely
+  deadlocks with the helper's calling thread. The integration tests skip
+  those cases on Windows; the work is tom_forge todo
+  `officewin1_allb-calc-impress-load-hang-windows`.

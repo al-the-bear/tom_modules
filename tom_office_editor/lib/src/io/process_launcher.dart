@@ -114,11 +114,32 @@ class TomOfficeProcessLauncher implements TomOfficeHelperLauncher {
       }),
     );
     officeTrail('helper started: pid ${process.pid}');
+    unawaited(process.exitCode.then((code) => _removeAfterExit(folder, code)));
     return _ProcessChannel(
       process,
       closeTimeout: closeTimeout,
       termTimeout: termTimeout,
     );
+  }
+
+  /// Once a helper has ended: its profile goes (a helper on Windows cannot
+  /// delete it itself, LibreOffice still holds files in it until the process
+  /// is gone); after a clean exit its whole folder. A killed helper's
+  /// `owner.json` stays for [cleanUp], which removes the lock file it left.
+  static Future<void> _removeAfterExit(Directory folder, int code) async {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        final target = code == 0
+            ? folder
+            : Directory(p.join(folder.path, 'profile'));
+        if (target.existsSync()) target.deleteSync(recursive: true);
+        return;
+      } on FileSystemException {
+        // Windows releases the handles a moment after the exit.
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+    }
+    officeTrail('helper folder not removed: ${folder.path}');
   }
 
   /// Removes what dead helpers left (the office editors' module start):

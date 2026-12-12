@@ -8,6 +8,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_office_editor/io.dart';
+import 'package:tom_office_editor/tom_office_editor.dart'
+    show LibreOfficeInstallation, LibreOfficeState;
 
 void main() {
   test('OE-LAUNCH-1: the binaries layer folder of each platform', () {
@@ -131,4 +133,51 @@ void main() {
       );
     });
   });
+
+  test(
+    'OE-LAUNCH-7: once a helper has ended its profile goes; after a clean '
+    'exit its whole folder',
+    () async {
+      final root = Directory.systemTemp.createTempSync('office-launch-');
+      addTearDown(() => root.deleteSync(recursive: true));
+      Future<Directory> run(int code) async {
+        // A stand-in helper: leaves a file in its profile, then exits.
+        final script = File(p.join(root.path, 'helper-$code.sh'))
+          ..writeAsStringSync(
+            '#!/bin/sh\n'
+            'touch "\$(echo "\$4" | sed "s#^file://##")/left-behind"\n'
+            'exit $code\n',
+          );
+        Process.runSync('chmod', ['+x', script.path]);
+        final launcher = TomOfficeProcessLauncher(
+          installation: const LibreOfficeInstallation(
+            state: LibreOfficeState.found,
+            programFolder: '/opt/libreoffice/program',
+          ),
+          helperExecutable: script.path,
+          workRoot: p.join(root.path, 'work-$code'),
+        );
+        final channel = await launcher.start(documentPath: '/docs/a.docx');
+        await channel.exit;
+        // The launcher's folder per helper: `<workRoot>/<our pid>-<n>`.
+        final folder = Directory(p.join(root.path, 'work-$code', '$pid-0'));
+        for (var i = 0; i < 50; i++) {
+          if (!Directory(p.join(folder.path, 'profile')).existsSync()) break;
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        return folder;
+      }
+
+      final clean = await run(0);
+      expect(clean.existsSync(), isFalse, reason: 'removed after a clean exit');
+      final killed = await run(9);
+      expect(Directory(p.join(killed.path, 'profile')).existsSync(), isFalse);
+      expect(
+        File(p.join(killed.path, 'owner.json')).existsSync(),
+        isTrue,
+        reason: 'kept for cleanUp',
+      );
+    },
+    skip: Platform.isWindows ? 'a shell script stands in for the helper' : null,
+  );
 }
