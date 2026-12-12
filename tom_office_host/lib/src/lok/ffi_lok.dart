@@ -149,8 +149,12 @@ final class FfiLokOffice implements LokOffice {
   String? lastError() =>
       _take(Pointer.fromAddress(tomLokInvoke(_c.getError, [_kit.address])));
 
+  /// Called on the helper's own thread, never through [tomLokInvoke]: it
+  /// ends LibreOffice's main loop and waits for its thread, which from that
+  /// thread itself (Windows' route) would never return.
   @override
-  void destroy() => tomLokInvoke(_c.destroy, [_kit.address]);
+  void destroy() =>
+      _c.destroy.asFunction<void Function(Pointer<LibreOfficeKit>)>()(_kit);
 }
 
 /// A document over FFI, by its address (so a second isolate can post a UNO
