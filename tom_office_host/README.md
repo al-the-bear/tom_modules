@@ -86,9 +86,9 @@ The binaries layer holds the built helper with its trampoline beside it
 | `linux-x64` | `tom_office_host`, `libtom_office_host_lok.so` |
 | `win32-x64` | `tom_office_host.exe`, `tom_office_host_lok.dll` |
 
-Linux arm64 is not supported. On Windows the helper serves Writer documents;
-Calc and Impress documents do not load there yet
-(`_agent_guidelines/build.md`, *Linux and Windows*).
+Linux arm64 is not supported. On Windows every LibreOfficeKit call runs on
+LibreOffice's main thread (`_agent_guidelines/build.md`, *Linux and
+Windows*).
 
 Building into the binaries layer, regenerating the bindings and taking in new
 headers:

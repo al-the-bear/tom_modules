@@ -136,6 +136,14 @@ final List<OfficeMessage> samples = [
   ),
   const OfficeWindowChanged(windowId: 5, action: 'close'),
   const OfficeWindowOpened(
+    windowId: 8,
+    kind: 'dialog',
+    title: 'Format Cells',
+    width: 789,
+    height: 489,
+    native: true,
+  ),
+  const OfficeWindowOpened(
     windowId: 7,
     kind: 'child',
     title: '',
@@ -517,6 +525,20 @@ void main() {
               as OfficeSave;
       expect(m.keepPassword, isTrue);
       expect(m.takeOwnership, isTrue);
+    });
+
+    test('OFFICE-PROTO-REFUSE-9: a windowOpened header without native is '
+        'not native', () {
+      final m =
+          codec.decode(
+                frame(
+                  OfficeMessageType.windowOpened.code,
+                  '{"windowId":5,"kind":"dialog","title":"T","width":10,'
+                  '"height":20}',
+                ),
+              )
+              as OfficeWindowOpened;
+      expect(m.native, isFalse);
     });
 
     test('OFFICE-PROTO-REFUSE-6: unknown fields are ignored (fields are only '

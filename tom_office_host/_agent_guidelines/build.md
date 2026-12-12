@@ -201,10 +201,32 @@ What Windows needs beyond the build:
 - **Leaving.** `exit()` runs LibreOffice's DLL detach handlers while its
   threads run and crashes after `closed`; on Windows the helper ends with
   `TerminateProcess` once its output is flushed.
-- **Calc and Impress: not yet.** On Windows `documentLoadWithOptions` never
-  returns for Calc and Impress documents, and `.uno:SaveAs` never reports its
-  result; Writer documents open, edit and save. LibreOfficeKit runs on the
-  real Windows window backend there (no headless backend), which most likely
-  deadlocks with the helper's calling thread. The integration tests skip
-  those cases on Windows; the work is tom_forge todo
-  `officewin1_allb-calc-impress-load-hang-windows`.
+- **Calls on LibreOffice's main thread.** LibreOffice's windows belong to its
+  main thread ("VCL Main", started by `lok_init_2`), and Windows sends that
+  thread a message whenever another thread changes one of them. A call from
+  the helper's thread that touches a window (Calc's and Impress's loads do,
+  through `SetWindowPos`; `.uno:SaveAs` too) deadlocks while that thread waits
+  for the SolarMutex the call holds. So every LibreOfficeKit call goes through
+  `tom_lok_invoke` (`lib/src/lok/ffi_lok.dart`); on Windows it queues the call,
+  wakes the main thread with an empty thread message, and a `WH_GETMESSAGE`
+  hook on that thread (found by its name, `GetThreadDescription`) runs the
+  queue there, one call at a time; macOS and Linux call at once.
+  LibreOfficeKit's `runLoop` (unipoll) is no way out in 26.8.3.1: under
+  unipoll `lo_initialize` sets VCL up itself, and `runLoop`'s
+  `soffice_main` then returns without running the main loop.
+- **The focus.** LibreOffice dispatches a UNO command to the desktop's
+  active frame, which a frame becomes when its window gets the focus; the
+  document's window is real but never shown on Windows, so after a load
+  `tom_lok_focus_frames` gives LibreOffice's frame windows (`SALFRAME*`) the
+  focus on its main thread. Without it every `postUnoCommand` fails with
+  "Failed to dispatch".
+- **Dialogs are native.** LibreOffice 26.8.3.1's `paintWindow` writes nothing
+  into the caller's buffer on Windows (its tiles copy their bitmap back, its
+  windows do not), so the helper reports dialogs `native` and LibreOffice
+  shows them on the desktop itself; input and close still go through
+  LibreOfficeKit.
+- **The generic call.** `tom_lok_invoke` passes up to eight integer or pointer
+  arguments, all in registers on x64 and arm64, so one C signature serves
+  every call. `paintPartTile` (ten arguments: Apple's arm64 packs stack
+  arguments by their size) and `paintWindowDPI` (a `double`) have typed
+  wrappers.

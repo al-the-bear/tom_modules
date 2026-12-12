@@ -206,6 +206,36 @@ void main() {
     await closeEditor(tester, c);
   });
 
+  testWidgets('DLG-NATIVE-1: a native window (Windows) is tracked but '
+      'neither painted nor shown over the document', (tester) async {
+    final host = _host();
+    final c = await openEditor(tester, host);
+    await _bigView(tester);
+    final channel = host.helper.last;
+    channel.emit(
+      const OfficeWindowOpened(
+        windowId: 4,
+        kind: 'dialog',
+        title: 'Format Cells',
+        width: 789,
+        height: 489,
+        native: true,
+      ),
+    );
+    await settle(tester);
+    expect(c.windows.single.native, isTrue);
+    expect(channel.sentOf<OfficePaintWindow>(), isEmpty);
+    expect(find.byKey(const ValueKey('office-window-4')), findsNothing);
+    expect(find.byKey(const ValueKey('office-dialog-barrier')), findsNothing);
+    channel.emit(const OfficeWindowChanged(windowId: 4, action: 'invalidate'));
+    await settle(tester);
+    expect(channel.sentOf<OfficePaintWindow>(), isEmpty);
+    channel.emit(const OfficeWindowChanged(windowId: 4, action: 'close'));
+    await settle(tester);
+    expect(c.windows, isEmpty);
+    await closeEditor(tester, c);
+  });
+
   testWidgets('DLG-4: the switch sends dialogMode; a desktop LibreOffice '
       'refuses JSON and the tab stays with windows', (tester) async {
     final host = _host();

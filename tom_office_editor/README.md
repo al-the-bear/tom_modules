@@ -14,8 +14,9 @@ the file system.
 
 License: BSD-3-Clause (see [LICENSE](LICENSE)). LibreOffice is not bundled; the
 user installs it. Not published (`publish_to: none`). Runs on macOS arm64,
-Linux x64 and Windows x64 (on Windows, Writer documents only for now: Calc
-and Impress documents do not load in the helper there yet).
+Linux x64 and Windows x64; on Windows LibreOffice shows its dialogs on the
+desktop itself (the helper reports them `native`), the editor draws them on
+macOS and Linux.
 
 The other route, ZetaOffice — LibreOffice compiled to WebAssembly, in a
 webview — is the package [`tom_office_zetaoffice`](../tom_office_zetaoffice/);

@@ -13,8 +13,16 @@
   with glibc (`_POSIX_C_SOURCE`); its file name is the platform's. On Windows
   the helper adds LibreOffice's program folder to the DLL search path, writes
   `UseDocumentSystemFileLocking = false` into a new profile, and ends with
-  `TerminateProcess`. Calc and Impress documents do not load on Windows yet
-  (`_agent_guidelines/build.md`).
+  `TerminateProcess`.
+- Every LibreOfficeKit call goes through the trampoline (`tom_lok_invoke`);
+  on Windows it runs on LibreOffice's main thread, through a message hook
+  there, which makes Calc and Impress documents and `.uno:SaveAs` work on
+  Windows (a call from another thread that touched a window deadlocked).
+  After a load the document's frame window gets the focus, so UNO commands
+  have a target there (`tom_lok_focus_frames`).
+- `windowOpened` reports `native` on Windows (protocol 0.8.0): LibreOffice
+  26.8.3.1's `paintWindow` writes nothing into the caller's buffer there, so
+  LibreOffice shows its dialogs on the desktop itself.
 
 ## 0.5.0
 

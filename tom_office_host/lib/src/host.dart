@@ -773,6 +773,10 @@ class OfficeHost {
           parentId: int.tryParse('${json['parentId'] ?? ''}'),
           x: position.length == 2 ? position[0] : null,
           y: position.length == 2 ? position[1] : null,
+          // LibreOfficeKit 26.8.3.1 on Windows paints no window into the
+          // caller's buffer (its paintWindow lacks the copy-back its tiles
+          // have): LibreOffice shows the window on the desktop itself.
+          native: Platform.isWindows,
         ),
       );
       return;

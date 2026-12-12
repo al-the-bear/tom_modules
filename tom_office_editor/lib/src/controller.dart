@@ -2014,6 +2014,7 @@ class TomOfficeEditorController extends ChangeNotifier {
       parentId: w.parentId,
       x: w.x ?? 0,
       y: w.y ?? 0,
+      native: w.native,
     );
     _paintWindow(w.windowId);
     windowRevision.value++;
@@ -2059,7 +2060,7 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// once that one has arrived.
   void _paintWindow(int windowId) {
     final w = _windows[windowId];
-    if (w == null || w.width <= 0 || w.height <= 0) return;
+    if (w == null || w.native || w.width <= 0 || w.height <= 0) return;
     if (_windowPainting.contains(windowId)) {
       _windowDirty.add(windowId);
       return;
@@ -2768,6 +2769,7 @@ final class TomOfficeWindow {
     required this.parentId,
     required this.x,
     required this.y,
+    this.native = false,
   });
 
   /// Its id.
@@ -2793,6 +2795,10 @@ final class TomOfficeWindow {
 
   /// See [x].
   final int y;
+
+  /// Whether LibreOffice shows it on the desktop itself (Windows): the
+  /// editor neither paints nor overlays it, and only tracks that it is open.
+  final bool native;
 
   /// The last painted pixels.
   ui.Image? image;

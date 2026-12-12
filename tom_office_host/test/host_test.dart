@@ -614,6 +614,8 @@ void main() {
           (w.windowId, w.kind, w.width, w.height, w.title),
           (5, 'dialog', 789, 489, 'Format Cells'),
         );
+        // Windows' LibreOfficeKit paints no window: LibreOffice shows it.
+        expect(w.native, Platform.isWindows);
         h.runtime.emit(
           LokCallbackType.window,
           '{"id":"5","action":"invalidate","rectangle":"1, 2, 30, 40"}',

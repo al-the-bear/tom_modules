@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0
+
+- `windowOpened` gains `native` (default `false`): the window is the
+  system's own, shown by LibreOffice on the desktop and not to be painted by
+  the editor (LibreOfficeKit on Windows paints no window into the caller's
+  buffer). A header without it is not native.
+
 ## 0.7.0
 
 - `save` gains `takeOwnership` (default `true`): `false` writes a copy and

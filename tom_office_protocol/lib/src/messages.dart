@@ -313,6 +313,7 @@ sealed class OfficeMessage {
         parentId: f.intOrNull('parentId'),
         x: f.intOrNull('x'),
         y: f.intOrNull('y'),
+        native: f.boolOr('native', false),
       ),
       OfficeMessageType.windowChanged => OfficeWindowChanged(
         windowId: f.int_('windowId'),
@@ -1180,6 +1181,7 @@ final class OfficeWindowOpened extends OfficeHelperEvent {
     this.parentId,
     this.x,
     this.y,
+    this.native = false,
   });
 
   /// The window's id.
@@ -1207,6 +1209,12 @@ final class OfficeWindowOpened extends OfficeHelperEvent {
   /// See [x].
   final int? y;
 
+  /// Whether the window is the system's own, shown by LibreOffice on the
+  /// desktop and not to be painted by the editor: LibreOfficeKit on Windows
+  /// cannot paint a window into the caller's buffer. Added in 0.8.0; a header
+  /// without it reads false.
+  final bool native;
+
   @override
   OfficeMessageType get messageType => OfficeMessageType.windowOpened;
 
@@ -1220,6 +1228,7 @@ final class OfficeWindowOpened extends OfficeHelperEvent {
     'parentId': parentId,
     if (x != null) 'x': x,
     if (y != null) 'y': y,
+    if (native) 'native': true,
   };
 }
 

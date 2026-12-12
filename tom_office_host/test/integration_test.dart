@@ -350,6 +350,18 @@ void main() {
     h.send(OfficePing(id: 8));
     await h.next<OfficePong>();
 
+    // On Windows LibreOffice shows the dialog itself (LibreOfficeKit paints
+    // no window there): reported native, and closed like any other.
+    expect(w.native, Platform.isWindows);
+    if (w.native) {
+      h.send(OfficeWindowClose(windowId: w.windowId));
+      await h.next<OfficeWindowChanged>(
+        where: (c) => c.windowId == w.windowId && c.action == 'close',
+      );
+      expect(await h.close(), 0);
+      return;
+    }
+
     // Painted until it shows (a dialog may still be laid out when it opens).
     late OfficeWindowPixels px;
     for (var attempt = 0; attempt < 20; attempt++) {

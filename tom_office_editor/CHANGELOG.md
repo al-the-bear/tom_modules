@@ -6,7 +6,9 @@
   writability is taken before the helper opens it (LibreOffice on Windows
   holds an open document with a sharing lock), and `TomOfficeProcessLauncher`
   removes a helper's profile after its exit (its whole folder after a clean
-  one). On Windows only Writer documents load so far.
+  one). A window the helper reports `native` (LibreOffice's dialogs on
+  Windows) is tracked but neither painted nor shown over the document:
+  LibreOffice shows it on the desktop.
 - **Storage hook, working copy, recovery copy, password from the host.**
   `TomOfficeEditorController` takes `storage` (`TomOfficeStorage`: a file of
   the application's file system, with its local path when it has one),

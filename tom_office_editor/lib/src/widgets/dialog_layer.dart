@@ -44,7 +44,7 @@ class _TomOfficeDialogLayerState extends State<TomOfficeDialogLayer> {
     builder: (context, _, _) => LayoutBuilder(
       builder: (context, constraints) {
         final windows = widget.controller.windows
-            .where((w) => w.visible)
+            .where((w) => w.visible && !w.native)
             .toList();
         if (windows.isEmpty) return const SizedBox.shrink();
         final area = constraints.biggest;
