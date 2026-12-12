@@ -259,10 +259,26 @@ static void tom_lok_wake(void *data) {
   LeaveCriticalSection(&g_loop_cs);
 }
 
+// Sets [assignment] (`NAME=value`) where LibreOffice reads it: the process
+// environment and the shared C runtime's copy (ucrtbase.dll), which was
+// taken at start and is not refreshed by SetEnvironmentVariable; this DLL's
+// own _putenv would change only its own runtime's copy.
+static void tom_lok_setenv(const char *name, const char *value,
+                           const char *assignment) {
+  SetEnvironmentVariableA(name, value);
+  HMODULE ucrt = GetModuleHandleW(L"ucrtbase.dll");
+  if (ucrt != NULL) {
+    typedef int (*PutenvFn)(const char *);
+    PutenvFn shared = (PutenvFn)(void *)GetProcAddress(ucrt, "_putenv");
+    if (shared != NULL) shared(assignment);
+  }
+  _putenv(assignment);
+}
+
 static DWORD WINAPI tom_lok_loop_main(LPVOID unused) {
   (void)unused;
   // One thread runs LibreOffice: its main loop is ours (runLoop).
-  _putenv("SAL_LOK_OPTIONS=unipoll");
+  tom_lok_setenv("SAL_LOK_OPTIONS", "unipoll", "SAL_LOK_OPTIONS=unipoll");
   wchar_t *folder = lok_string_to_wide_string(g_loop_install);
   if (folder != NULL) {
     SetDllDirectoryW(folder);
@@ -277,6 +293,9 @@ static DWORD WINAPI tom_lok_loop_main(LPVOID unused) {
   g_loop_on = 1;
   // tom_lok_poll reports ready at the first poll.
   kit->pClass->runLoop(kit, tom_lok_poll, tom_lok_wake, NULL);
+  // A runLoop that ends without polling: LibreOffice did not take unipoll.
+  if (g_loop_state == 0) tom_lok_loop_signal(-1);
+  g_loop_on = 0;
   return 0;
 }
 
