@@ -24,6 +24,18 @@ export function send(message) {
   }
 }
 
+// In a browser Dart posts its calls (`{forgeCall, args}`) to this frame:
+// running a script here is `eval`, which the page's Content-Security-Policy
+// refuses. Taken from the page's own origin only (the application).
+window.addEventListener("message", (event) => {
+  if (event.origin !== location.origin) return;
+  const call = event.data?.forgeCall;
+  if (typeof call !== "string") return;
+  const fn = window.forgeBridge?.[call];
+  if (typeof fn !== "function") return;
+  fn.apply(window.forgeBridge, Array.isArray(event.data.args) ? event.data.args : []);
+});
+
 window.addEventListener("flutterInAppWebViewPlatformReady", () => {
   platformReady = true;
   while (queue.length) {
@@ -321,14 +333,31 @@ export function installBridge(adapter) {
       adapter.close().catch((e) => trail("close: " + e));
     },
 
-    /** saveDocument(), the bytes POSTed to [saveUrl]; then `saved`. */
-    save(saveUrl) {
+    /**
+     * saveDocument(), the bytes POSTed to [target]; then `saved`. With
+     * [target] `blob` (a browser, where nothing takes a POST) `saved`
+     * carries a blob URL of the bytes instead, which Dart fetches and
+     * revokes.
+     */
+    save(target) {
       (async () => {
         try {
           if (!doc) throw new Error("no document");
           const started = performance.now();
           const data = await doc.saveDocument();
-          const response = await fetch(saveUrl, {
+          if (target === "blob") {
+            const blob = new Blob([data], { type: "application/pdf" });
+            send({
+              type: "saved",
+              ok: true,
+              status: 200,
+              blob: URL.createObjectURL(blob),
+              size: data.length,
+              ms: Math.round(performance.now() - started),
+            });
+            return;
+          }
+          const response = await fetch(target, {
             method: "POST",
             headers: { "Content-Type": "application/pdf" },
             body: data,

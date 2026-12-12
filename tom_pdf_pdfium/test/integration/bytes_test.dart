@@ -16,6 +16,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_file_system/tom_file_system.dart' show TomMemoryFileSystem;
+import 'package:tom_pdf_editor/testing.dart' show buildSamplePdf;
 import 'package:tom_pdf_editor/tom_pdf_editor.dart';
 import 'package:tom_pdf_pdfium/tom_pdf_pdfium.dart';
 
@@ -130,4 +131,44 @@ void main() {
     expect(copy, 'remote/pdf-text (copy).pdf');
     expect(await memory.exists(memory.uriOf(copy!)), isTrue);
   }, skip: skip);
+
+  test('PDF-BYTES-3: through the storage hook, a sample PDF of an in-memory '
+      'file system opens, is annotated, saved back over the revision read '
+      'and reopened', () async {
+    final memory = TomMemoryFileSystem(root: Uri.parse('memory:/'));
+    final uri = memory.uriOf('docs/sample.pdf');
+    final original = buildSamplePdf(pages: 3);
+    await memory.write(uri, original);
+    final c = TomPdfEditorController(
+      _Host('/nowhere/unused.pdf', const _NoFiles()),
+      storage: TomDocumentStorage(fileSystem: memory, uri: uri),
+    );
+    addTearDown(c.dispose);
+    await c.open();
+    expect(c.state, TomPdfEditorState.open, reason: '${c.failure}');
+    expect(c.info!.pageCount, 3);
+    final doc = c.info!.handle;
+    final chars = await c.engine!.charCount(doc, 0);
+    expect(
+      (await c.engine!.text(doc, 0, 0, chars)).text,
+      contains('Tom sample page 1'),
+    );
+    await c.addNote(0, 60, 60, 'stored');
+    await c.save();
+    expect(c.conflict, isNull);
+    final saved = (await memory.read(uri)).bytes;
+    expect(saved.sublist(0, original.length), original);
+    expect(c.generation, 1);
+    final notes = await c.loadAnnotations(0);
+    expect(notes.map((a) => a.contents), contains('stored'));
+  }, skip: library.isUsable ? null : library.message);
+}
+
+/// A host's own files that must never be used (the storage hook decides).
+class _NoFiles implements TomBinaryFiles {
+  const _NoFiles();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw StateError('the host\'s files were used: ${invocation.memberName}');
 }

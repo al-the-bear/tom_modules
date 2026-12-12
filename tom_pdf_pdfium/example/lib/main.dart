@@ -1,19 +1,26 @@
 // Copyright (c) 2026 Peter Nicolai Alexis Kyaw
 // SPDX-License-Identifier: BSD-3-Clause
 
-/// The PDF editor in a window, on the real PDFium library from the binaries
-/// layer: `TOM_PDF_FILE=<a pdf> flutter run -d macos`. The pdf.js view has
-/// its own example (`tom_pdf_pdfjs/example`).
+/// The PDF editor on the real PDFium library: on a desktop from the
+/// binaries layer (`TOM_PDF_FILE=<a pdf> flutter run -d macos`), on Android
+/// and iOS bundled into the app by `tom_pdf_pdfium`'s build hook. Without
+/// `TOM_PDF_FILE` (always on a phone) it opens a sample PDF it makes,
+/// through an in-memory file system and the storage hook. The pdf.js view
+/// has its own example (`tom_pdf_pdfjs/example`).
 library;
 
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:tom_file_session/io.dart';
+import 'package:tom_file_session/tom_file_session.dart' show TomDocumentStorage;
+import 'package:tom_file_system/tom_file_system.dart' show TomMemoryFileSystem;
+import 'package:tom_pdf_editor/testing.dart' show buildSamplePdf;
 import 'package:tom_pdf_editor/tom_pdf_editor.dart';
 import 'package:tom_pdf_pdfium/tom_pdf_pdfium.dart';
 
-/// A desktop host: the binaries layer's PDFium, the real file access.
+/// The example's host: the PDFium the locator finds (the binaries layer on
+/// a desktop, the app's own on Android and iOS), the real file access.
 class DesktopPdfHost implements TomPdfEditorHost {
   DesktopPdfHost(this.filePath, {this.onLink});
 
@@ -53,9 +60,30 @@ class DesktopPdfHost implements TomPdfEditorHost {
   void historyChanged() {}
 }
 
-/// `TOM_PDF_FILE`: the PDF to open.
-void main() {
-  runApp(PdfExampleApp(path: Platform.environment['TOM_PDF_FILE']));
+/// `TOM_PDF_FILE`: the PDF to open; without it the sample in memory.
+Future<void> main() async {
+  final path = Platform.environment['TOM_PDF_FILE'];
+  if (path != null) {
+    runApp(PdfExampleApp(path: path));
+    return;
+  }
+  final controller = await openMemorySample();
+  runApp(PdfExampleApp(controller: controller));
+  await controller.open();
+}
+
+/// The sample PDF ([buildSamplePdf]) in a new in-memory file system, at
+/// `memory:/docs/sample.pdf`, and a controller over it through the storage
+/// hook: no file of this machine is read or written.
+Future<TomPdfEditorController> openMemorySample({int pages = 3}) async {
+  final memory = TomMemoryFileSystem(root: Uri.parse('memory:/'));
+  final uri = memory.uriOf('docs/sample.pdf');
+  await memory.write(uri, buildSamplePdf(pages: pages));
+  return TomPdfEditorController(
+    // The host's own path and files stay unused: the storage decides.
+    DesktopPdfHost('sample.pdf'),
+    storage: TomDocumentStorage(fileSystem: memory, uri: uri),
+  );
 }
 
 /// The app: one editor over [path].

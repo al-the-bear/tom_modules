@@ -18,7 +18,9 @@ import 'package:integration_test/integration_test.dart';
 import 'package:tom_file_session/io.dart';
 import 'package:tom_pdf_editor/tom_pdf_editor.dart' show PdfFieldType;
 import 'package:tom_pdf_pdfium/tom_pdf_pdfium.dart';
+import 'package:tom_pdf_pdfjs/io.dart';
 import 'package:tom_pdf_pdfjs/tom_pdf_pdfjs.dart';
+import 'package:tom_pdf_pdfjs_example/desktop_host.dart';
 import 'package:tom_pdf_pdfjs_example/main.dart';
 
 final _samples =

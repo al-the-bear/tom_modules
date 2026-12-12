@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Storage hook.** `TomPdfEditorController(host, storage:)` takes the
+  file of an application's file system the document is read from and saved
+  to (`tom_file_session`'s `TomDocumentStorage`, the hook the office editor
+  takes too): a file with a local path is opened by the engine from disk,
+  any other file's bytes are read through the file system and each save is
+  written back with the revision read (a changed file is a conflict).
+  `filePath`, `files` and `name` say which path and save rules the
+  controller uses.
+- `buildSamplePdf` (`testing.dart`): a small, valid PDF made in code, for
+  tests and examples that run an engine on any platform.
 - `TomPdfEditorController.setReadOnly(readOnly, tooltip:)`: the host's
   read-only request can start and end while the document is open (Forge:
   the authorization grade `read`). A field being typed into is committed

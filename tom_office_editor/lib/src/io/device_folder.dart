@@ -6,7 +6,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
-import 'package:tom_file_system/io.dart';
 
 import '../storage/office_storage.dart';
 
@@ -183,15 +182,3 @@ class TomOfficeDeviceFolder implements TomOfficeDeviceFiles {
     if (rest.isEmpty) folder.deleteSync(recursive: true);
   }
 }
-
-/// The storage of [uri] in [fileSystem]: with its local path when
-/// [fileSystem] is a `TomLocalFileSystem` (no working copy), else without.
-TomOfficeStorage tomOfficeStorageOf(TomFileSystem fileSystem, Uri uri) =>
-    TomOfficeStorage(
-      fileSystem: fileSystem,
-      uri: uri,
-      localPath:
-          fileSystem is TomLocalFileSystem && fileSystem.pathOf(uri) != null
-          ? fileSystem.localPathOf(uri)
-          : null,
-    );

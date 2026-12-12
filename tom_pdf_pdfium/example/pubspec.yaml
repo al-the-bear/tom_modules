@@ -1,8 +1,9 @@
 name: tom_pdf_pdfium_example
 description: >-
-  The PDF editor in a window on the PDFium engine: opens a PDF with the real
-  PDFium library from the binaries layer. Run with the PDF's path in
-  TOM_PDF_FILE.
+  The PDF editor on the PDFium engine: on a desktop it opens the PDF named
+  by TOM_PDF_FILE with the binaries layer's PDFium; without it (always on
+  Android and iOS, which bundle PDFium through tom_pdf_pdfium's build hook)
+  a sample PDF through an in-memory file system.
 publish_to: none
 version: 0.1.0
 
@@ -14,6 +15,8 @@ dependencies:
     sdk: flutter
   tom_file_session:
     path: ../../tom_file_session
+  tom_file_system:
+    path: ../../../basics/tom_file_system
   tom_pdf_editor:
     path: ../../tom_pdf_editor
   tom_pdf_pdfium:

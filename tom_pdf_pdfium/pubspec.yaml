@@ -3,9 +3,10 @@ description: >-
   The PDFium engine of the PDF editor: PdfiumEngine (PDFium over FFI on one
   shared worker isolate), the cross-reference fix applied to its saves, and
   the PDFium locator that finds the library in the application's bundle or
-  the binaries layer. It drives tom_pdf_editor's TomPdfEditor. License: BSD-3-Clause; PDFium BSD-3-Clause
-  (THIRD_PARTY.md).
-version: 0.2.0
+  the binaries layer, and the build hook that bundles PDFium into Android
+  and iOS applications. It drives tom_pdf_editor's TomPdfEditor. License:
+  BSD-3-Clause; PDFium BSD-3-Clause (THIRD_PARTY.md).
+version: 0.3.0
 publish_to: none
 repository: https://github.com/al-the-bear/tom_modules
 
@@ -22,6 +23,11 @@ dependencies:
   # The engine interface (TomPdfEngine) and the editor it drives.
   tom_pdf_editor:
     path: ../tom_pdf_editor
+  # The build hook (hook/build.dart): PDFium bundled into Android and iOS
+  # applications, its SHA-256 checked.
+  code_assets: ^2.2.0
+  crypto: ^3.0.0
+  hooks: ^2.2.0
 
 dev_dependencies:
   # The file access of the controller tests (TomBinaryFileAccess) and the
@@ -35,3 +41,9 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+
+flutter:
+  assets:
+    # PDFium's notices (registerPdfiumLicenses): its licence, the licences of
+    # the third-party code built into it, and the build scripts' licence.
+    - third_party/pdfium/licenses/

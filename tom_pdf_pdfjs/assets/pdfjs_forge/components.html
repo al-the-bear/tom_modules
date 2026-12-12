@@ -4,7 +4,9 @@
 
      Forge's own page for the `components` mode: pdf.js's viewer components
      (pdf_viewer.mjs) without the generic viewer's toolbar; the toolbar is
-     drawn in Flutter above the webview. -->
+     drawn in Flutter above the webview. pdf.js's own files, its viewer
+     stylesheet included, are found from the `pdfjs` parameter
+     (components.mjs). -->
 <html dir="ltr">
   <head>
     <meta charset="utf-8" />
@@ -14,7 +16,6 @@
       content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob: data:; base-uri 'none'; form-action 'none';"
     />
     <title>pdf.js</title>
-    <link rel="stylesheet" href="../../components/pdf_viewer.css" />
     <link rel="stylesheet" href="components.css" />
     <link rel="stylesheet" href="read_only.css" />
     <script src="components.mjs" type="module"></script>

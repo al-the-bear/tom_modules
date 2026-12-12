@@ -98,12 +98,12 @@ void main() {
       'another file system\'s has none', () {
     final local = TomLocalFileSystem(temp.path);
     final uri = local.uriOf('a.docx');
-    final storage = tomOfficeStorageOf(local, uri);
+    final storage = tomDocumentStorageOf(local, uri)!;
     expect(storage.localPath, p.join(temp.path, 'a.docx'));
     expect(storage.needsWorkingCopy, isFalse);
 
     final memory = TomMemoryFileSystem();
-    final other = tomOfficeStorageOf(memory, memory.uriOf('a.docx'));
+    final other = tomDocumentStorageOf(memory, memory.uriOf('a.docx'))!;
     expect(other.localPath, isNull);
     expect(other.needsWorkingCopy, isTrue);
     expect(other.path, 'a.docx');

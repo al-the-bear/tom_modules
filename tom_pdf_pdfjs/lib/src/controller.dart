@@ -6,22 +6,14 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:tom_file_session/io.dart';
-import 'package:tom_file_session/tom_file_session.dart' show TomBinaryFileBytes;
+import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_pdf_editor/tom_pdf_editor.dart' show TomPdfViewHost;
 
+import 'assets.dart';
 import 'channel.dart';
+import 'content.dart';
+import 'licenses.dart';
 import 'pdfjs_trail.dart';
-
-/// The pinned pdf.js release under `third_party/pdfjs/` (DPPJ-1).
-const kPdfJsVersion = '6.5.438';
-
-/// Where the vendored pdf.js is in the asset bundle.
-const kPdfJsAssets = 'packages/tom_pdf_pdfjs/third_party/pdfjs/$kPdfJsVersion';
-
-/// Where Forge's host files (bridge, options, stylesheet, components page)
-/// are in the asset bundle.
-const kPdfJsForgeAssets = 'packages/tom_pdf_pdfjs/assets/pdfjs_forge';
 
 /// Where a pdf.js view stands: the page at its top (0-based) and pdf.js's
 /// scale (a number such as `1.25`, or a preset such as `page-width`). A host
@@ -108,31 +100,69 @@ final class TomPdfJsConflict {
 /// resets its modified state when its last value is removed). A save
 /// reopens the document, so the storage and the history start again there.
 class TomPdfJsController extends ChangeNotifier {
-  /// A controller over [host] in [mode]; [server] defaults to the process's
-  /// shared server, [bundle] to the root asset bundle.
-  TomPdfJsController(
-    this.host, {
-    this.mode = TomPdfJsMode.components,
+  /// A controller over [host] in [mode]; [bundle] defaults to the root
+  /// asset bundle.
+  ///
+  /// [content] is where the page gets pdf.js and the document from
+  /// (default [TomPdfJsContent.platform]: the shared local content server on
+  /// a desktop, the application's assets in a browser;
+  /// [TomPdfJsOfflineContent] for widget tests under a fake clock). A
+  /// content that cannot serve the generic viewer's pages (a browser) runs
+  /// the `components` mode whatever [mode] asks for.
+  ///
+  /// [storage] is the storage hook: the file of the application's file
+  /// system the document is read from and saved to, as the office editor
+  /// takes it — a file with a local path is served from disk, any other
+  /// file's bytes are read through the file system and each save is written
+  /// back with the revision read. Without it the document is
+  /// [TomPdfViewHost.filePath] through [TomPdfViewHost.files].
+  factory TomPdfJsController(
+    TomPdfViewHost host, {
+    TomPdfJsMode mode = TomPdfJsMode.components,
     bool hostReadOnly = false,
-    TomLocalContentServer? server,
+    TomDocumentStorage? storage,
+    TomPdfJsContent? content,
     AssetBundle? bundle,
-    this.testBaseUri,
-  }) : _hostReadOnly = hostReadOnly,
-       _server = server ?? TomLocalContentServer.shared,
-       _bundle = bundle ?? rootBundle;
+  }) {
+    final served = content ?? TomPdfJsContent.platform();
+    return TomPdfJsController._(
+      host,
+      served,
+      served.servesGenericPages ? mode : TomPdfJsMode.components,
+      storage,
+      hostReadOnly,
+      bundle ?? rootBundle,
+    );
+  }
 
-  /// Offline for widget tests under a fake clock, where no server can bind:
-  /// no content site is opened, the page and document URIs are made below
-  /// this base, and saving is not available. Tests that save start the
-  /// controller in the real zone instead (`tester.runAsync(start)`).
-  final Uri? testBaseUri;
-
-  bool _offlineStarted = false;
-
-  Uri _uriOf(String path) => _site?.uriOf(path) ?? testBaseUri!.resolve(path);
+  TomPdfJsController._(
+    this.host,
+    this.content,
+    this.mode,
+    this.storage,
+    bool hostReadOnly,
+    this._bundle,
+  ) : _hostReadOnly = hostReadOnly;
 
   /// The host.
   final TomPdfViewHost host;
+
+  /// Where the page gets pdf.js and the document from.
+  final TomPdfJsContent content;
+
+  /// The storage hook, or `null`: the host's file path.
+  final TomDocumentStorage? storage;
+
+  /// The path the document is read from and saved to, by [files]' rules.
+  late final String filePath = storage?.filePath ?? host.filePath;
+
+  /// The save rules for [filePath]: the host's for a file on this machine,
+  /// the file system's for any other ([TomBinaryFileBytes]).
+  late final TomBinaryFiles files =
+      storage?.binaryFiles(host.files) ?? host.files;
+
+  /// The document's name, for notices.
+  String get name => storage?.name ?? host.name;
 
   /// How much of pdf.js's interface shows.
   final TomPdfJsMode mode;
@@ -152,10 +182,9 @@ class TomPdfJsController extends ChangeNotifier {
   /// off in a page loaded read-only and cannot be turned on later.
   bool? _pageReadOnly;
 
-  final TomLocalContentServer _server;
   final AssetBundle _bundle;
 
-  TomContentSite? _site;
+  bool _started = false;
   TomPdfJsChannel? _channel;
   StreamSubscription<Map<String, Object?>>? _messages;
   TomPdfJsState _state = TomPdfJsState.idle;
@@ -246,29 +275,20 @@ class TomPdfJsController extends ChangeNotifier {
   /// `find`.
   Stream<String> get shortcuts => _shortcuts.stream;
 
-  /// The content site while it is open: the view lets the webview navigate
-  /// only inside it; tests post to it.
-  TomContentSite? get site => _site;
-
   /// The page the webview loads for [mode].
   Uri get pageUri {
     final page = switch (mode) {
-      TomPdfJsMode.integrated => 'pdfjs/web/forge-integrated.html',
-      TomPdfJsMode.full => 'pdfjs/web/forge-full.html',
-      TomPdfJsMode.components => 'pdfjs/web/forge/components.html',
+      TomPdfJsMode.integrated => 'web/forge-integrated.html',
+      TomPdfJsMode.full => 'web/forge-full.html',
+      TomPdfJsMode.components => 'web/forge/components.html',
     };
-    return _uriOf(
-      page,
-    ).replace(queryParameters: {'readonly': _readOnly ? '1' : '0'});
+    return content.pageUri(page, {'readonly': _readOnly ? '1' : '0'});
   }
 
-  /// Where the page fetches the document (a new path per open, so nothing
-  /// cached is reused).
-  Uri get documentUri =>
-      _uriOf('doc/$_generation/${host.filePath.split('/').last}');
-
-  /// Where the page posts the saved bytes.
-  Uri get saveUri => _uriOf('save');
+  /// Where the page fetched the document last (a new URI per open, so
+  /// nothing cached is reused), or `null` before the first open.
+  Uri? get documentUri => _documentUri;
+  Uri? _documentUri;
 
   bool _disposed = false;
 
@@ -295,65 +315,45 @@ class TomPdfJsController extends ChangeNotifier {
 
   // ----------------------------------------------------------------- start
 
-  /// Opens the content site: pdf.js and Forge's host files from the asset
-  /// bundle, the document read from disk with `Range` support, the save
-  /// receiver. Then [attach] a channel to load [pageUri].
+  /// Opens the content: pdf.js and Forge's host files from the asset
+  /// bundle, the document, the save receiver. Then [attach] a channel to
+  /// load [pageUri].
   Future<void> start() async {
-    if (_site != null || _offlineStarted) return;
+    if (_started) return;
+    // The application shows pdf.js: its notices go on the licence page.
+    registerPdfJsLicenses();
     _set(TomPdfJsState.starting);
     try {
-      _revision = await host.files.revisionOf(host.filePath);
+      final files = this.files;
+      _revision = await files.revisionOf(filePath);
       if (_revision == null) {
-        _fail('could not open: ${host.name} does not exist');
+        _fail('could not open: $name does not exist');
         return;
       }
-      _writable = await host.files.isWritable(host.filePath);
+      _writable = await files.isWritable(filePath);
       _readOnly = _hostReadOnly || !_writable;
-      if (testBaseUri != null) {
-        _offlineStarted = true;
-        pdfJsTrail('offline (test) start, ${mode.name}');
-        return;
-      }
-      final site = await _server.openSite();
-      site.onRequest = (r) => pdfJsTrail('server: ${_kind(r)}');
-      site.mount('pdfjs', TomContentMount.assets(_asset));
-      final files = host.files;
-      site.mount(
-        'doc',
-        files is TomBinaryFileBytes
-            // No path on this machine: the bytes, read anew for every
-            // request (pdf.js asks in ranges; a reopen reads the saved file).
-            ? TomContentMount.assets((_) => files.readBytes(host.filePath))
-            : TomContentMount.file(host.filePath),
+      await content.open(
+        TomPdfJsSource(
+          asset: _asset,
+          localPath: files is TomBinaryFileBytes ? null : filePath,
+          readDocument: () async =>
+              files is TomBinaryFileBytes ? files.readBytes(filePath) : null,
+          receive: (bytes) async {
+            final receive = _receive;
+            if (receive == null) throw StateError('no save is waiting');
+            await receive(bytes);
+          },
+        ),
       );
-      site.mount(
-        'save',
-        TomContentMount.receiver((content) async {
-          final receive = _receive;
-          if (receive == null) throw StateError('no save is waiting');
-          await receive(content.bytes);
-        }, maxBytes: 4 << 30),
-      );
-      _site = site;
-      pdfJsTrail('site open (${mode.name}, readOnly $_readOnly)');
+      _started = true;
+      pdfJsTrail('content open (${mode.name}, readOnly $_readOnly)');
       if (_readOnly) {
-        _notice('info', '${host.name} is read-only: use Save as copy.');
+        _notice('info', '$name is read-only: use Save as copy.');
       }
     } catch (e, s) {
       pdfReport(e, s, 'starting the pdf.js view');
       _fail('could not start the pdf.js view: $e');
     }
-  }
-
-  /// The trail line of a request: its kind and size, never the token or the
-  /// document's name.
-  static String _kind(TomContentRequest r) {
-    final first = r.path.split('/').first;
-    final kind = switch (first) {
-      'pdfjs' => r.path.contains('/forge') ? 'host' : 'pdfjs',
-      _ => first,
-    };
-    return '${r.method} $kind ${r.status} ${r.bytes} B';
   }
 
   /// The vendored pdf.js, Forge's files under `web/forge/`, and the host
@@ -424,8 +424,8 @@ class TomPdfJsController extends ChangeNotifier {
     await _messages?.cancel();
     _channel = channel;
     _messages = channel.messages.listen(_onMessage);
-    if (_site == null && !_offlineStarted) await start();
-    if (_site == null && !_offlineStarted) return;
+    if (!_started) await start();
+    if (!_started) return;
     await _loadPage(channel);
   }
 
@@ -451,7 +451,7 @@ class TomPdfJsController extends ChangeNotifier {
     }
     _hostReadOnly = readOnly;
     // Before start, start decides.
-    if (_site == null && !_offlineStarted) return;
+    if (!_started) return;
     final was = _readOnly;
     _readOnly = _hostReadOnly || !_writable;
     if (_readOnly == was) return;
@@ -569,6 +569,12 @@ class TomPdfJsController extends ChangeNotifier {
           );
           if (m['ok'] != true) {
             _endSave(StateError('the save was refused (${m['status']})'));
+          } else {
+            // A blob the page made of the bytes: fetched and written here
+            // (POSTed bytes reached the receiver already).
+            unawaited(
+              content.takeSaved(m).catchError((Object e) => _endSave(e)),
+            );
           }
         case 'error':
           final kind = m['kind'];
@@ -613,7 +619,18 @@ class TomPdfJsController extends ChangeNotifier {
       ..start();
     _canUndo = _canRedo = false;
     _findCount = null;
-    await _call('open', ['$documentUri']);
+    final Uri uri;
+    try {
+      uri = _documentUri = await content.documentUri(
+        _generation,
+        filePath.split('/').last,
+      );
+    } catch (e, s) {
+      pdfReport(e, s, 'reading the document for pdf.js');
+      _fail('could not open: $e');
+      return;
+    }
+    await _call('open', ['$uri']);
   }
 
   /// Opens the document from disk again (after a save, *take theirs*, an
@@ -622,7 +639,7 @@ class TomPdfJsController extends ChangeNotifier {
     _generation++;
     _conflict = null;
     _deleted = false;
-    _revision = await host.files.revisionOf(host.filePath);
+    _revision = await files.revisionOf(filePath);
     await _openDocument();
   }
 
@@ -640,11 +657,7 @@ class TomPdfJsController extends ChangeNotifier {
     TomBinaryReplaceResult? result;
     final ok = await _collect((bytes) async {
       pdfJsTrail('write ${bytes.length} bytes');
-      result = await host.files.save(
-        host.filePath,
-        bytes,
-        _deleted ? null : _revision,
-      );
+      result = await files.save(filePath, bytes, _deleted ? null : _revision);
     });
     final r = result;
     if (!ok || r == null) return;
@@ -676,7 +689,7 @@ class TomPdfJsController extends ChangeNotifier {
       }
     };
     _set(TomPdfJsState.saving);
-    await _call('save', ['$saveUri']);
+    await _call('save', [content.saveTarget]);
     try {
       await saving.future;
       _set(TomPdfJsState.open);
@@ -717,7 +730,7 @@ class TomPdfJsController extends ChangeNotifier {
     if (c == null) return;
     final temp = c.temporary;
     if (temp != null) {
-      await host.files.replace(host.filePath, temp, null, force: true);
+      await files.replace(filePath, temp, null, force: true);
       await _saved();
       return;
     }
@@ -725,10 +738,10 @@ class TomPdfJsController extends ChangeNotifier {
     // whatever is on disk.
     TomBinaryReplaceResult? result;
     final ok = await _collect((bytes) async {
-      result = await host.files.save(
-        host.filePath,
+      result = await files.save(
+        filePath,
         bytes,
-        await host.files.revisionOf(host.filePath),
+        await files.revisionOf(filePath),
       );
     });
     if (ok && (result?.replaced ?? false)) await _saved();
@@ -747,14 +760,14 @@ class TomPdfJsController extends ChangeNotifier {
     String? copy;
     final temp = _conflict?.temporary;
     if (temp != null) {
-      copy = await host.files.keepAsCopy(temp, host.filePath);
+      copy = await files.keepAsCopy(temp, filePath);
     } else {
       final ok = await _collect((bytes) async {
         // TomBinaryFiles writes bytes only by its save rules: into a fresh
         // (empty) temporary file, which then becomes the copy.
-        final t = await host.files.temporaryTarget(host.filePath);
-        await host.files.save(t, bytes, await host.files.revisionOf(t));
-        copy = await host.files.keepAsCopy(t, host.filePath);
+        final t = await files.temporaryTarget(filePath);
+        await files.save(t, bytes, await files.revisionOf(t));
+        copy = await files.keepAsCopy(t, filePath);
       });
       if (!ok) return null;
     }
@@ -771,11 +784,11 @@ class TomPdfJsController extends ChangeNotifier {
   /// dirty one shows the conflict banner, a deleted file is marked.
   Future<void> checkExternal() async {
     if (_state != TomPdfJsState.open || _revision == null) return;
-    final now = await host.files.revisionOf(host.filePath);
+    final now = await files.revisionOf(filePath);
     if (now == null) {
       if (!_deleted) {
         _deleted = true;
-        _notice('warning', '${host.name} was deleted on disk.');
+        _notice('warning', '$name was deleted on disk.');
         notifyListeners();
       }
       return;
@@ -786,7 +799,7 @@ class TomPdfJsController extends ChangeNotifier {
       notifyListeners();
     } else {
       await reopen();
-      _notice('info', '${host.name} changed on disk and was reloaded.');
+      _notice('info', '$name changed on disk and was reloaded.');
     }
   }
 
@@ -855,7 +868,7 @@ class TomPdfJsController extends ChangeNotifier {
   /// shows the failure without its webview, which lets go of the channel:
   /// then the view makes a new webview, which [attach]es and loads the page.
   Future<void> reload() async {
-    if (_site == null) return;
+    if (!_started) return;
     _failure = null;
     _set(TomPdfJsState.starting);
     final channel = _channel;
@@ -877,9 +890,8 @@ class TomPdfJsController extends ChangeNotifier {
     await _messages?.cancel();
     _messages = null;
     _channel = null;
-    final site = _site;
-    _site = null;
-    await site?.close();
+    _started = false;
+    await content.close();
     _set(TomPdfJsState.closed);
   }
 

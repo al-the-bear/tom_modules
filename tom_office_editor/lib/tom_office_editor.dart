@@ -5,7 +5,7 @@
 /// office document served by the LibreOfficeKit helper (`tom_office_host`)
 /// over protocol 1; its [TomOfficeEditorController]; the
 /// [TomOfficeEditorHost] an application implements; the storage hook
-/// ([TomOfficeStorage]: a file of the application's file system, a working
+/// (`TomDocumentStorage` from `tom_file_session`: a file of the application's file system, a working
 /// copy when it has no local path), the recovery copy and the host's
 /// passwords ([TomOfficeDeviceFiles], [TomOfficePasswords]); the tile cache; the
 /// LibreOffice tool descriptor ([TomLibreOfficeTool]) and the install help

@@ -12,8 +12,8 @@ files to a webview.
 
 | Library | Holds | Runs on |
 | --- | --- | --- |
-| `package:tom_file_session/tom_file_session.dart` | `ForgeFileSession`, `ForgeFilter` with `ForgeBuiltInPresets`, `ForgeEnvFile`, the `TomBinaryFiles` interface and its value types, `TomFileSystemBinaryFiles` | everywhere: no `dart:io`, no Flutter, so a browser build links it |
-| `package:tom_file_session/io.dart` | `TomBinaryFileAccess`, `TomLocalContentServer` | the VM (desktop, server): it uses `dart:io` |
+| `package:tom_file_session/tom_file_session.dart` | `ForgeFileSession`, `ForgeFilter` with `ForgeBuiltInPresets`, `ForgeEnvFile`, the `TomBinaryFiles` interface and its value types, `TomFileSystemBinaryFiles`, `TomDocumentStorage` | everywhere: no `dart:io`, no Flutter, so a browser build links it |
+| `package:tom_file_session/io.dart` | `TomBinaryFileAccess`, `tomDocumentStorageOf`, `TomLocalContentServer` | the VM (desktop, server): it uses `dart:io` |
 
 ## Components
 
@@ -120,6 +120,31 @@ final result = await files.replace(path, temporary, read);
 if (!result.replaced) {
   // Changed on disk: offer keep mine / take theirs / save as copy.
 }
+```
+
+### The storage hook — `TomDocumentStorage`
+
+Where a binary document an editor opens lives, as the office and PDF
+editors take it: the application's `TomFileSystem`, the file's URI, and its
+path on this machine when it has one (`localPath`). `filePath` is the path
+the editor's save rules take (the local path, else the path in the file
+system), `binaryFiles(local)` those rules: the host's own `local` files for
+a file with a local path, `TomFileSystemBinaryFiles` over the file system for
+any other — so a native engine opens a local file from disk and reads every
+other file's bytes through the file system, and each save is written back
+with the revision read. `documentId` names the document for an editor's own
+files (working and recovery copies).
+
+Whether a file has a local path is the file system's to say:
+`tomDocumentStorageOf(fileSystem, uri)` (`io.dart`) gives a
+`TomLocalFileSystem`'s file its path and every other file system's none,
+whatever its URI's scheme (an in-memory file system's URIs may be `file:`
+ones); `TomDocumentStorage.inFileSystem` takes the local path from the
+caller. Both answer `null` for a URI outside the file system.
+
+```dart
+final storage = tomDocumentStorageOf(fileSystem, uri)!;
+final controller = TomPdfEditorController(host, storage: storage);
 ```
 
 ### The local content server — `TomLocalContentServer` (`io.dart`)

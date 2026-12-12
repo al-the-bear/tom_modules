@@ -332,7 +332,7 @@ void main() {
       final host = _Host('letter.docx', launcher());
       final c = TomOfficeEditorController(
         host: host,
-        storage: TomOfficeStorage(fileSystem: fs, uri: uri),
+        storage: TomDocumentStorage(fileSystem: fs, uri: uri),
         deviceFiles: device,
       );
       await c.open();

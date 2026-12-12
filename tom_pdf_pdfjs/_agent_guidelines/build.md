@@ -34,18 +34,39 @@ flutter test                    # the view against FakePdfJsChannel
 ```
 
 `test/pdfjs_test.dart`: the content site, the host pages, the bridge both
-ways and the save path against the fake channel and the real local server;
-`PDFJS-LIC-1` checks the vendored folder's licences.
+ways and the save path against the fake channel and the real local server,
+`PDFJS-STORE-1` the storage hook over an in-memory file system;
+`PDFJS-LIC-1` checks the vendored folder's licences. `test/licenses_test.dart`:
+the notices registered for the licence page, every licence file listed.
 
 ## The example app
 
-`example/` is the pdf.js view in a window:
+`example/` is the pdf.js view in a window, or in a browser over a sample PDF
+in an in-memory file system:
 
 ```sh
 cd example
 TOM_PDF_FILE=/path/to/a.pdf TOM_PDF_VIEW=integrated flutter run -d macos
-flutter test integration_test -d macos   # all three modes, the content process
+flutter test integration_test/pdfjs_test.dart -d macos   # all three modes
+flutter test integration_test/pdfjs_content_process_test.dart -d macos
+flutter run -d chrome                    # the web route; `?trail` in the address: the debug trail
 ```
+
+The browser's test (`PDFJS-WEB-1`: the sample opens, is saved back as a blob
+through the file system and reopened) runs through `flutter drive` with a
+chromedriver of the installed Chrome's version listening on port 4444
+(`npx @puppeteer/browsers install chromedriver@<version>` into the root's
+`ztmp/`, started by hand):
+
+```sh
+flutter drive --driver=test_driver/integration_test.dart \
+  --target=integration_test/web_memory_test.dart -d web-server \
+  --browser-name=chrome --headless
+```
+
+`flutter build web` puts pdf.js under `assets/packages/tom_pdf_pdfjs/`, with
+every licence file beside what it covers; the web server must serve `.mjs`
+as JavaScript (module scripts refuse another type).
 
 It is unsandboxed like `tom_forge_app` and may act as a server (the local
 content server). `integration_test/pdfjs_test.dart` reads the saved files

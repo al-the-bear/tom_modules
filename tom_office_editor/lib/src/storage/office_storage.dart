@@ -2,51 +2,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 import 'package:flutter/foundation.dart';
-import 'package:tom_file_system/tom_file_system.dart';
-
-/// Where the editor's document lives: the file at [uri] of an application's
-/// [fileSystem] (the storage hook). The editor reads and saves it through
-/// the file system, with the revision it read.
-///
-/// LibreOffice opens a path on this machine. A file system that has one for
-/// the file says so in [localPath] (a local file system: no copy is made);
-/// for any other the editor keeps a device-local working copy in its
-/// [TomOfficeDeviceFiles] and writes each save back through the file system.
-@immutable
-final class TomOfficeStorage {
-  /// The file at [uri] of [fileSystem]; [localPath] its path on this
-  /// machine, when it has one.
-  const TomOfficeStorage({
-    required this.fileSystem,
-    required this.uri,
-    this.localPath,
-  });
-
-  /// The application's file system.
-  final TomFileSystem fileSystem;
-
-  /// The file.
-  final Uri uri;
-
-  /// The file's path on this machine, or `null` when the file system has
-  /// none: the editor then works on a working copy.
-  final String? localPath;
-
-  /// Whether the editor needs a working copy.
-  bool get needsWorkingCopy => localPath == null;
-
-  /// The file's path relative to the file system's root.
-  String get path =>
-      fileSystem.pathOf(uri) ??
-      (throw ArgumentError.value(uri, 'uri', 'outside the file system'));
-
-  /// The file's name.
-  String get name =>
-      uri.pathSegments.isEmpty ? uri.toString() : uri.pathSegments.last;
-
-  /// The id the editor's device files keep the document under.
-  String get documentId => uri.toString();
-}
 
 /// A recovery copy the editor found for a document.
 @immutable
@@ -62,7 +17,7 @@ final class TomOfficeRecoveryCopy {
 }
 
 /// The editor's files on this machine, kept per document (its
-/// [TomOfficeStorage.documentId], or a local file's URI): the working copy
+/// `TomDocumentStorage.documentId`, or a local file's URI): the working copy
 /// of a file that has no local path, the files the helper saves into before
 /// they are written back, and the recovery copy of unsaved changes.
 ///

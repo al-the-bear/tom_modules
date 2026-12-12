@@ -1,7 +1,8 @@
 name: tom_pdf_pdfjs_example
 description: >-
-  The pdf.js view in a window, in each of its three modes. Run with the
-  PDF's path in TOM_PDF_FILE and the mode in TOM_PDF_VIEW.
+  The pdf.js view in a window, in each of its three modes (the PDF's path
+  in TOM_PDF_FILE, the mode in TOM_PDF_VIEW), or in a browser over a sample
+  PDF in an in-memory file system.
 publish_to: none
 version: 0.1.0
 
@@ -13,6 +14,8 @@ dependencies:
     sdk: flutter
   tom_file_session:
     path: ../../tom_file_session
+  tom_file_system:
+    path: ../../../basics/tom_file_system
   tom_pdf_editor:
     path: ../../tom_pdf_editor
   tom_pdf_pdfjs:

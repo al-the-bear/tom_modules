@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:tom_pdf_pdfjs/tom_pdf_pdfjs.dart';
+import 'package:tom_pdf_pdfjs_example/desktop_host.dart';
 import 'package:tom_pdf_pdfjs_example/main.dart';
 
 final _samples =

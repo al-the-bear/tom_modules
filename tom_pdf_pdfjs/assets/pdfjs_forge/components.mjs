@@ -3,17 +3,34 @@
 
 // The `components` mode: pdf.js's PDFViewer, PDFLinkService,
 // PDFFindController and annotation editor in our own page.
-import * as pdfjsLib from "../../build/pdf.mjs";
+//
+// The pdf.js tree's root is the `pdfjs` parameter (a browser serves this
+// page from the application's assets, apart from pdf.js), else two folders
+// up (the local content server serves this page as `web/forge/` inside it).
 import { installBridge, trail } from "./bridge.mjs";
 
+const params = new URLSearchParams(location.search);
+const root = new URL(params.get("pdfjs") ?? "../../", location.href);
+const at = (path) => new URL(path, root).href;
+
+// pdf.js's viewer stylesheet, before Forge's, which overrides it.
+const viewerCss = document.createElement("link");
+viewerCss.rel = "stylesheet";
+viewerCss.href = at("components/pdf_viewer.css");
+document.head.insertBefore(
+  viewerCss,
+  document.querySelector('link[rel="stylesheet"]'),
+);
+
+const pdfjsLib = await import(at("build/pdf.mjs"));
 // pdf_viewer.mjs takes the library from the global.
 globalThis.pdfjsLib = pdfjsLib;
 const { EventBus, PDFLinkService, PDFFindController, PDFViewer } = await import(
-  "../../components/pdf_viewer.mjs"
+  at("components/pdf_viewer.mjs")
 );
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = "../../build/pdf.worker.mjs";
-const readOnly = new URLSearchParams(location.search).get("readonly") === "1";
+pdfjsLib.GlobalWorkerOptions.workerSrc = at("build/pdf.worker.mjs");
+const readOnly = params.get("readonly") === "1";
 
 const eventBus = new EventBus();
 const linkService = new PDFLinkService({ eventBus });
@@ -29,7 +46,7 @@ const pdfViewer = new PDFViewer({
   annotationEditorMode: readOnly
     ? pdfjsLib.AnnotationEditorType.DISABLE
     : pdfjsLib.AnnotationEditorType.NONE,
-  imageResourcesPath: "../../components/images/",
+  imageResourcesPath: at("components/images/"),
 });
 linkService.setViewer(pdfViewer);
 // What the generic viewer's app does for its editor: mode changes the
@@ -80,11 +97,11 @@ installBridge({
   async open(url, onPassword) {
     task = pdfjsLib.getDocument({
       url,
-      cMapUrl: "../../web/cmaps/",
+      cMapUrl: at("web/cmaps/"),
       cMapPacked: true,
-      standardFontDataUrl: "../../web/standard_fonts/",
-      wasmUrl: "../../web/wasm/",
-      iccUrl: "../../web/iccs/",
+      standardFontDataUrl: at("web/standard_fonts/"),
+      wasmUrl: at("web/wasm/"),
+      iccUrl: at("web/iccs/"),
       enableXfa: false,
       isEvalSupported: false,
     });

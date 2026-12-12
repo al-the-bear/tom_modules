@@ -4,9 +4,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:tom_pdf_editor/tom_pdf_editor.dart' show TomPdfEngineStatus;
 
-/// The pdfium-binaries release the bindings were generated for; the locator
-/// refuses a library whose version file names another.
-const kPdfiumBindingsTag = 'chromium/8152';
+import 'bindings_tag.dart';
+
+export 'bindings_tag.dart';
 
 /// Why the PDFium library cannot be used.
 enum TomPdfiumProblem {

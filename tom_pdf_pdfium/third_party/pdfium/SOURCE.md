@@ -13,7 +13,10 @@ pdfium-binaries release the binaries layer holds
 | Taken in | 2026-11-18 |
 
 `fpdfview.h.orig` from the archive (a patch leftover of its build) is left
-out. The bindings in `lib/src/pdfium/pdfium_bindings.g.dart` are generated
+out. The Android (`pdfium-android-arm64.tgz`, `pdfium-android-x64.tgz`) and
+iOS (`pdfium-ios-device-arm64.tgz`, `pdfium-ios-simulator-arm64.tgz`)
+archives of the same release carry the same headers, so one set of bindings
+serves every platform. The bindings in `lib/src/pdfium/pdfium_bindings.g.dart` are generated
 from these headers (`tool/ffigen.yaml`); `TomPdfiumLocator` refuses a library
 whose `pdfium.version.json` names another tag.
 

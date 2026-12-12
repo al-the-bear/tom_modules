@@ -999,7 +999,7 @@ class _PasswordPanelState extends State<_PasswordPanel> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${c.host.name} is protected by a password.',
+                    '${c.name} is protected by a password.',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   if (c.passwordWrong)

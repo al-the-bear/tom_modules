@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The storage hook is `tom_file_session`'s `TomDocumentStorage`, shared
+  with the PDF editors: `TomOfficeStorage` and `tomOfficeStorageOf` are
+  gone (`tomDocumentStorageOf`, re-exported from `io.dart`, gives a local
+  file system's file its path).
 - Runs on Linux x64 and Windows x64 with the helper built there. The file's
   writability is taken before the helper opens it (LibreOffice on Windows
   holds an open document with a sharing lock), and `TomOfficeProcessLauncher`

@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:tom_pdf_editor/tom_pdf_editor.dart';
 
+import 'licenses.dart';
 import 'pdfium_bindings.g.dart' show FPDF_REMOVE_SECURITY;
 import 'pdfium_trail.dart';
 import 'pdfium_worker.dart';
@@ -36,6 +37,8 @@ final class PdfiumEngine implements TomPdfEngine {
   /// The process's shared engine on the library at [libraryPath], started on
   /// first use; each call is one share, given up with [release].
   static Future<PdfiumEngine> acquire(String libraryPath) async {
+    // The application runs PDFium: its notices go on the licence page.
+    registerPdfiumLicenses();
     final engine =
         _shared ??
         await (_starting ??= start(libraryPath).whenComplete(() {

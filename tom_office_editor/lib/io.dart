@@ -5,13 +5,15 @@
 /// ([TomLibreOfficeDetector]) and which install routes can run here
 /// ([installRouteAvailability]), both from `tom_tool_installer`, the
 /// device folder of working and recovery copies
-/// ([TomOfficeDeviceFolder], [tomOfficeStorageOf]), the
+/// ([TomOfficeDeviceFolder]; the storage hook's `tomDocumentStorageOf`
+/// from `tom_file_session`), the
 /// process-backed helper launcher
 /// ([TomOfficeProcessLauncher]) and the binary save rules over local files
 /// (`TomBinaryFileAccess`, from `tom_file_session`).
 library;
 
-export 'package:tom_file_session/io.dart' show TomBinaryFileAccess;
+export 'package:tom_file_session/io.dart'
+    show TomBinaryFileAccess, tomDocumentStorageOf;
 
 export 'package:tom_tool_installer/io.dart'
     show

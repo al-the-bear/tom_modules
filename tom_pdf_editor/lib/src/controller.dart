@@ -152,11 +152,32 @@ final class PdfViewPosition {
 class TomPdfEditorController extends ChangeNotifier {
   /// A controller over [host]; [hostReadOnly] is the host asking for a
   /// read-only document from the start ([setReadOnly] changes it later).
-  TomPdfEditorController(this.host, {bool hostReadOnly = false})
+  ///
+  /// [storage] is the storage hook: the file of the application's file
+  /// system the document is read from and saved to, as the office editor
+  /// takes it. A file with a local path is opened by PDFium from disk; any
+  /// other file's bytes are read through the file system and each save is
+  /// written back with the revision read. Without it the document is
+  /// [TomPdfViewHost.filePath] through [TomPdfViewHost.files].
+  TomPdfEditorController(this.host, {this.storage, bool hostReadOnly = false})
     : _hostReadOnly = hostReadOnly;
 
   /// The host.
   final TomPdfEditorHost host;
+
+  /// The storage hook, or `null`: the host's file path.
+  final TomDocumentStorage? storage;
+
+  /// The path the document is read from and saved to, by [files]' rules.
+  late final String filePath = storage?.filePath ?? host.filePath;
+
+  /// The save rules for [filePath]: the host's for a file on this machine,
+  /// the file system's for any other ([TomBinaryFileBytes]).
+  late final TomBinaryFiles files =
+      storage?.binaryFiles(host.files) ?? host.files;
+
+  /// The document's name, for notices.
+  String get name => storage?.name ?? host.name;
 
   /// Whether the host asks for a read-only document.
   bool get hostReadOnly => _hostReadOnly;
@@ -332,19 +353,19 @@ class TomPdfEditorController extends ChangeNotifier {
 
   Future<void> _load(String? password, {int reopens = 0}) async {
     final engine = _engine!;
-    _revision = await host.files.revisionOf(host.filePath);
+    final files = this.files;
+    _revision = await files.revisionOf(filePath);
     if (_revision == null) {
       _failure = 'the file does not exist';
       _set(TomPdfEditorState.failed);
       return;
     }
     final watch = Stopwatch()..start();
-    final files = host.files;
     final PdfOpenResult result;
     if (files is TomBinaryFileBytes) {
       // No path on this machine (a remote or virtual file system): the
       // engine reads the bytes.
-      final bytes = await files.readBytes(host.filePath);
+      final bytes = await files.readBytes(filePath);
       if (bytes == null) {
         _failure = 'the file does not exist';
         _set(TomPdfEditorState.failed);
@@ -352,7 +373,7 @@ class TomPdfEditorController extends ChangeNotifier {
       }
       result = await engine.openBytes(bytes, password: password);
     } else {
-      result = await engine.open(host.filePath, password: password);
+      result = await engine.open(filePath, password: password);
     }
     pdfTrail(
       'open ${result.info != null ? 'ok' : result.error!.name} in '
@@ -376,7 +397,7 @@ class TomPdfEditorController extends ChangeNotifier {
       _set(TomPdfEditorState.failed);
       return;
     }
-    final after = await host.files.revisionOf(host.filePath);
+    final after = await files.revisionOf(filePath);
     if (after == null || !after.sameContent(_revision!)) {
       await engine.close(info.handle);
       if (reopens < 2) return _load(password, reopens: reopens + 1);
@@ -385,7 +406,7 @@ class TomPdfEditorController extends ChangeNotifier {
       return;
     }
     _password = password;
-    _writable = await host.files.isWritable(host.filePath);
+    _writable = await files.isWritable(filePath);
     _info = info;
     _readOnly = _readOnlyReason();
     _set(TomPdfEditorState.open);
@@ -560,8 +581,8 @@ class TomPdfEditorController extends ChangeNotifier {
     await releaseFormFocus();
     _set(TomPdfEditorState.saving);
     try {
-      await host.files.removeTemporaryFiles(host.filePath);
-      final temp = await host.files.temporaryTarget(host.filePath);
+      await files.removeTemporaryFiles(filePath);
+      final temp = await files.temporaryTarget(filePath);
       pdfTrail('save → temporary target');
       final error = await _saveInto(temp);
       if (error != null) {
@@ -569,8 +590,8 @@ class TomPdfEditorController extends ChangeNotifier {
         _set(TomPdfEditorState.open);
         return;
       }
-      final result = await host.files.replace(
-        host.filePath,
+      final result = await files.replace(
+        filePath,
         temp,
         _deleted ? null : _revision,
       );
@@ -602,7 +623,7 @@ class TomPdfEditorController extends ChangeNotifier {
   Future<String?> _saveInto(String temp, {bool removeSecurity = false}) async {
     final engine = _engine!;
     final doc = _info!.handle;
-    final files = host.files;
+    final files = this.files;
     if (files is! TomBinaryFileBytes) {
       return removeSecurity
           ? engine.saveCopy(doc, temp, removeSecurity: true)
@@ -629,14 +650,14 @@ class TomPdfEditorController extends ChangeNotifier {
     if (c == null) return;
     var temp = c.temporary;
     if (temp == null) {
-      temp = await host.files.temporaryTarget(host.filePath);
+      temp = await files.temporaryTarget(filePath);
       final error = await _saveInto(temp);
       if (error != null) {
         _notice('error', 'Could not save: $error');
         return;
       }
     }
-    await host.files.replace(host.filePath, temp, null, force: true);
+    await files.replace(filePath, temp, null, force: true);
     _markSaved();
     await reopen();
   }
@@ -657,14 +678,14 @@ class TomPdfEditorController extends ChangeNotifier {
     if (_info == null) return null;
     var temp = _conflict?.temporary;
     if (temp == null) {
-      temp = await host.files.temporaryTarget(host.filePath);
+      temp = await files.temporaryTarget(filePath);
       final error = await _saveInto(temp);
       if (error != null) {
         _notice('error', 'Could not save a copy: $error');
         return null;
       }
     }
-    final copy = await host.files.keepAsCopy(temp, host.filePath);
+    final copy = await files.keepAsCopy(temp, filePath);
     _conflict = null;
     _notice('info', 'Saved as ${copy.split('/').last}');
     notifyListeners();
@@ -678,11 +699,11 @@ class TomPdfEditorController extends ChangeNotifier {
   /// dirty one shows the conflict banner, a deleted file is marked.
   Future<void> checkExternal() async {
     if (_state != TomPdfEditorState.open || _revision == null) return;
-    final now = await host.files.revisionOf(host.filePath);
+    final now = await files.revisionOf(filePath);
     if (now == null) {
       if (!_deleted) {
         _deleted = true;
-        _notice('warning', '${host.name} was deleted on disk.');
+        _notice('warning', '$name was deleted on disk.');
         notifyListeners();
       }
       return;
@@ -693,7 +714,7 @@ class TomPdfEditorController extends ChangeNotifier {
       notifyListeners();
     } else {
       await reopen();
-      _notice('info', '${host.name} changed on disk and was reloaded.');
+      _notice('info', '$name changed on disk and was reloaded.');
     }
   }
 
@@ -1392,14 +1413,14 @@ class TomPdfEditorController extends ChangeNotifier {
   Future<String?> saveUnencryptedCopy() async {
     final info = _info;
     if (info == null) return null;
-    final temp = await host.files.temporaryTarget(host.filePath);
+    final temp = await files.temporaryTarget(filePath);
     pdfTrail('save unencrypted copy');
     final error = await _saveInto(temp, removeSecurity: true);
     if (error != null) {
       _notice('error', 'Could not save a copy: $error');
       return null;
     }
-    final copy = await host.files.keepAsCopy(temp, host.filePath);
+    final copy = await files.keepAsCopy(temp, filePath);
     _notice('info', 'Saved an unencrypted copy as ${copy.split('/').last}');
     notifyListeners();
     return copy;

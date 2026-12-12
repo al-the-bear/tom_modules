@@ -18,16 +18,22 @@ dependencies:
   # toolbar row, the debug flag.
   tom_pdf_editor:
     path: ../tom_pdf_editor
-  # The binary save rules (TomBinaryFiles) and the local content server
-  # that serves pdf.js to the webview.
+  # The binary save rules (TomBinaryFiles), the storage hook
+  # (TomDocumentStorage) and the local content server that serves pdf.js to
+  # the webview on a desktop.
   tom_file_session:
     path: ../tom_file_session
   # The webview: the workspace's fork, by path as tom_editors_shared takes
   # it (macOS: WKWebView).
   flutter_inappwebview:
     path: ../../xternal/tom_flutter_inappwebview/flutter_inappwebview
+  # The web route's blob URLs and fetch (TomPdfJsWebContent).
+  web: ^1.1.0
 
 dev_dependencies:
+  # The storage hook's test: an in-memory file system.
+  tom_file_system:
+    path: ../../basics/tom_file_system
   # SHA-256 of the vendored files (PDFJS-LIC-1).
   crypto: ^3.0.0
   flutter_test:

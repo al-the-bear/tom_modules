@@ -13,6 +13,7 @@ import 'package:tom_pdf_editor/tom_pdf_editor.dart'
 
 import 'channel.dart';
 import 'controller.dart';
+import 'frame_call.dart' if (dart.library.js_interop) 'frame_call_web.dart';
 import 'pdfjs_trail.dart';
 
 /// The pdf.js view: pdf.js in the workspace's webview fork (macOS:
@@ -289,9 +290,10 @@ class TomPdfJsViewState extends State<TomPdfJsView> {
       },
       shouldOverrideUrlLoading: (web, action) async {
         final url = action.request.url;
-        final site = _c.site;
-        if (url == null || site == null) return NavigationActionPolicy.CANCEL;
-        if (url.origin == site.baseUri.origin) {
+        if (url == null || !_c.content.isOpen) {
+          return NavigationActionPolicy.CANCEL;
+        }
+        if (_c.content.allowsNavigation(url)) {
           return NavigationActionPolicy.ALLOW;
         }
         if (url.scheme == 'http' ||
@@ -537,7 +539,7 @@ class TomPdfJsViewState extends State<TomPdfJsView> {
         const Icon(Icons.error_outline, size: 32),
         const SizedBox(height: 8),
         Text(_c.failure ?? 'could not open', textAlign: TextAlign.center),
-        if (_c.site != null) ...[
+        if (_c.content.isOpen) ...[
           const SizedBox(height: 8),
           TextButton(
             onPressed: () => unawaited(_c.reload()),
@@ -568,6 +570,17 @@ final class _WebViewChannel implements TomPdfJsChannel {
   @override
   Future<void> call(String function, [List<Object?> args = const []]) async {
     // Starts the function and returns: the page answers through messages.
+    if (kIsWeb) {
+      // A browser: posted to the iframe (its eval is refused by the page's
+      // Content-Security-Policy).
+      final posted = await postFrameCall(
+        await web.getIFrameId(),
+        function,
+        args,
+      );
+      if (!posted) pdfJsTrail('call $function: no frame to post to');
+      return;
+    }
     final call =
         'window.forgeBridge && window.forgeBridge.$function'
         '(${args.map(jsonEncode).join(', ')}); void 0;';

@@ -1,3 +1,22 @@
+# Changelog
+
+## 0.3.0
+
+- **Android and iOS** (OR-13 (c)). The build hook (`hook/build.dart`)
+  bundles PDFium into an Android or iOS application: the pdfium-binaries
+  build of the target from the binaries layer (`tom_binaries/pdfium/
+  android-arm64`, `android-x64`, `ios-arm64`, `ios-arm64-simulator`),
+  checked against its `pdfium.version.json` (the bindings' release, the
+  library's SHA-256). `TomPdfiumLocator` finds it there
+  (`mobileLibraryPath`: `libpdfium.so` on Android, the bundle's
+  `Frameworks/pdfium.framework/pdfium` on iOS). Android arm and x86 and the
+  iOS simulator on x64 have no build. The iOS build needs iOS 17.
+- PDFium's notices (its licence, the third-party code built into it, the
+  build scripts) ship as assets and go on the application's licence page
+  (`registerPdfiumLicenses`, called by `PdfiumEngine.acquire`).
+- `kPdfiumBindingsTag` is in `bindings_tag.dart` (free of Flutter, for the
+  hook); `library.dart` re-exports it.
+
 ## 0.2.0
 
 - `TomPdfiumLocator` looks in the running application's bundle first:

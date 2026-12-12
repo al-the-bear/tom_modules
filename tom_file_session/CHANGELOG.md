@@ -1,3 +1,14 @@
+# Changelog
+
+## 1.11.0
+
+- `TomDocumentStorage`: where a binary document an editor opens lives (the
+  storage hook the office and PDF editors share): a file system, a URI, the
+  local path when it has one, and the save rules for it
+  (`binaryFiles`). `tomDocumentStorageOf` (`io.dart`) gives a
+  `TomLocalFileSystem`'s file its local path; any other file system's file
+  has none, whatever its URI's scheme.
+
 ## 1.10.0
 
 - On `tom_todo_model` 4.1.0 (the item model; every 3.x name is kept, so

@@ -1,37 +1,44 @@
 // Copyright (c) 2026 Peter Nicolai Alexis Kyaw
 // SPDX-License-Identifier: BSD-3-Clause
 
-/// The pdf.js view in a window:
+/// The pdf.js view in a window or a browser tab. On a desktop
 /// `TOM_PDF_FILE=<a pdf> TOM_PDF_VIEW=components|integrated|full
-/// flutter run -d macos`. The PDFium editor has its own example
-/// (`tom_pdf_pdfium/example`).
+/// flutter run -d macos` opens a file of this machine; without
+/// `TOM_PDF_FILE` (always in a browser: `flutter run -d chrome`) it opens a
+/// sample PDF it makes, through an in-memory file system and the storage
+/// hook. The PDFium editor has its own example (`tom_pdf_pdfium/example`).
 library;
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:tom_file_session/io.dart';
+import 'package:tom_file_session/tom_file_session.dart';
+import 'package:tom_file_system/tom_file_system.dart' show TomMemoryFileSystem;
+import 'package:tom_pdf_editor/testing.dart' show buildSamplePdf;
 import 'package:tom_pdf_editor/tom_pdf_editor.dart';
 import 'package:tom_pdf_pdfjs/tom_pdf_pdfjs.dart';
 
-/// A desktop host: the real file access.
-class DesktopPdfHost implements TomPdfViewHost {
-  DesktopPdfHost(this.filePath, {this.onLink});
+import 'desktop_host.dart'
+    if (dart.library.js_interop) 'src/no_environment.dart'
+    show controllerFromEnvironment;
+
+/// A host for a document of an in-memory file system: its files are the
+/// file system's.
+class MemoryPdfHost implements TomPdfViewHost {
+  MemoryPdfHost(this.storage);
+
+  /// Where the document is.
+  final TomDocumentStorage storage;
 
   @override
-  final String filePath;
-
-  /// Called for every external link.
-  final void Function(String url)? onLink;
+  String get filePath => storage.path;
 
   @override
-  String get name => filePath.split('/').last;
+  String get name => storage.name;
 
   @override
-  String get authorName => Platform.environment['USER'] ?? 'user';
+  String get authorName => 'user';
 
   @override
-  TomBinaryFiles get files => const TomBinaryFileAccess();
+  TomBinaryFiles get files => TomFileSystemBinaryFiles(storage.fileSystem);
 
   @override
   void notice(BuildContext context, String message, {required String kind}) {
@@ -41,32 +48,30 @@ class DesktopPdfHost implements TomPdfViewHost {
   }
 
   @override
-  void openLink(String url) => onLink?.call(url);
+  void openLink(String url) {}
 
   @override
   void historyChanged() {}
 }
 
-/// `TOM_PDF_FILE`: the PDF to open; `TOM_PDF_VIEW`: the mode, `components`
-/// (the default), `integrated` or `full`.
-void main() {
-  final path = Platform.environment['TOM_PDF_FILE'];
-  final view = Platform.environment['TOM_PDF_VIEW'] ?? 'components';
-  if (path == null) {
-    runApp(
-      const MaterialApp(
-        home: Scaffold(body: Center(child: Text('Set TOM_PDF_FILE to a PDF.'))),
-      ),
-    );
-    return;
-  }
-  final mode = TomPdfJsMode.values.firstWhere(
-    (m) => view == m.name,
-    orElse: () => TomPdfJsMode.components,
-  );
+/// The sample PDF ([buildSamplePdf]) in a new in-memory file system, at
+/// `memory:/docs/sample.pdf`, and a controller over it through the storage
+/// hook: no file of this machine is read or written.
+Future<TomPdfJsController> openMemorySample({int pages = 3}) async {
+  final memory = TomMemoryFileSystem(root: Uri.parse('memory:/'));
+  final uri = memory.uriOf('docs/sample.pdf');
+  await memory.write(uri, buildSamplePdf(pages: pages));
+  final storage = TomDocumentStorage(fileSystem: memory, uri: uri);
+  return TomPdfJsController(MemoryPdfHost(storage), storage: storage);
+}
+
+Future<void> main() async {
+  // `?trail` in the page's address: the editor's debug trail in the
+  // browser's console.
+  if (Uri.base.queryParameters.containsKey('trail')) kPdfEditorDebug = true;
   runApp(
     PdfJsExampleApp(
-      controller: TomPdfJsController(DesktopPdfHost(path), mode: mode),
+      controller: controllerFromEnvironment() ?? await openMemorySample(),
     ),
   );
 }

@@ -5,8 +5,10 @@
 /// images, text and links from [FakePdfDocument]s, [MemoryBinaryFiles] keeps
 /// files in memory, and [FakePdfEditorHost] records what the editor asks of
 /// its host, with a [FakePdfEngineStatus] — so the editor's tests run
-/// without an engine package.
+/// without an engine package. [buildSamplePdf] makes a small, real PDF for
+/// tests and examples that run an engine on any platform.
 library;
 
 export 'src/testing/fake_engine.dart';
 export 'src/testing/fake_host.dart';
+export 'src/testing/sample_pdf.dart';

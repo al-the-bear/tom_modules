@@ -8,12 +8,17 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_file_session/io.dart';
+import 'package:tom_file_session/tom_file_session.dart'
+    show TomDocumentStorage, TomFileSystemBinaryFiles;
+import 'package:tom_file_system/tom_file_system.dart' show TomMemoryFileSystem;
 import 'package:tom_pdf_editor/testing.dart';
+import 'package:tom_pdf_pdfjs/io.dart';
 import 'package:tom_pdf_pdfjs/testing.dart';
 import 'package:tom_pdf_pdfjs/tom_pdf_pdfjs.dart';
 
@@ -49,7 +54,11 @@ Future<int> _post(Uri uri, List<int> bytes) async {
 
 /// One pdf.js view over the fake channel.
 class _Rig {
-  _Rig({this.mode = TomPdfJsMode.components, bool readOnlyFile = false}) {
+  _Rig({
+    this.mode = TomPdfJsMode.components,
+    bool readOnlyFile = false,
+    TomDocumentStorage? storage,
+  }) {
     files.write(_path, utf8.encode('%PDF-original'));
     if (readOnlyFile) files.readOnly.add(_path);
     host = FakePdfEditorHost(
@@ -57,7 +66,12 @@ class _Rig {
       files: files,
       engine: FakePdfEngine(const {}),
     );
-    controller = TomPdfJsController(host, mode: mode, server: server);
+    controller = TomPdfJsController(
+      host,
+      mode: mode,
+      storage: storage,
+      content: TomPdfJsServedContent(server: server),
+    );
     channel = FakePdfJsChannel(onCall: _answer);
   }
 
@@ -215,7 +229,7 @@ void main() {
         () => _get(site.uriOf('pdfjs/web/nothing.js')),
       ))!;
       expect(missing.status, 404);
-      expect(rig.controller.documentUri.path, contains('/doc/0/sample.pdf'));
+      expect(rig.controller.documentUri, isNull, reason: 'not opened yet');
     });
   });
 
@@ -440,6 +454,41 @@ void main() {
       expect(rig.controller.conflict, isNull);
     });
 
+    testWidgets('PDFJS-STORE-1: a file of a file system without local paths '
+        'is served from its bytes and saved back through the file system', (
+      tester,
+    ) async {
+      final fs = TomMemoryFileSystem(root: Uri.parse('memory:/'));
+      final uri = fs.uriOf('docs/remote.pdf');
+      await tester.runAsync(
+        () => fs.write(uri, Uint8List.fromList(utf8.encode('%PDF-remote'))),
+      );
+      final rig = _Rig(
+        storage: TomDocumentStorage(fileSystem: fs, uri: uri),
+      );
+      await rig.pump(tester);
+      await rig.open(tester);
+      final c = rig.controller;
+      expect(c.filePath, 'docs/remote.pdf');
+      expect(c.files, isA<TomFileSystemBinaryFiles>());
+      expect(c.documentUri!.path, endsWith('/doc/0/remote.pdf'));
+      final served = (await tester.runAsync(() => _get(c.documentUri!)))!;
+      expect(utf8.decode(served.body), '%PDF-remote');
+      await tester.runAsync(c.save);
+      for (var i = 0; i < 4; i++) {
+        await rig.settle(tester);
+      }
+      final saved = await tester.runAsync(() => fs.read(uri));
+      expect(utf8.decode(saved!.bytes), '%PDF-original%annotated');
+      expect(
+        utf8.decode(rig.files.read(_path)!),
+        '%PDF-original',
+        reason: "the host's own file is not touched",
+      );
+      expect(c.conflict, isNull);
+      expect(c.generation, 1);
+    });
+
     testWidgets('PDFJS-SAVE-2: a save over a changed file shows the conflict '
         'banner; Save as copy keeps the saved bytes beside it, Take theirs '
         'reopens', (tester) async {
@@ -501,7 +550,7 @@ void main() {
     final second = TomPdfJsController(
       rig.host,
       mode: TomPdfJsMode.components,
-      server: rig.server,
+      content: TomPdfJsServedContent(server: rig.server),
     );
     await tester.runAsync(second.start);
     await tester.pumpWidget(
@@ -570,7 +619,7 @@ void main() {
     );
     final c = TomPdfJsController(
       host,
-      testBaseUri: Uri.parse('http://test.invalid/t/'),
+      content: TomPdfJsOfflineContent(Uri.parse('http://test.invalid/t/')),
     );
     final channel = FakePdfJsChannel();
     await tester.pumpWidget(
@@ -582,6 +631,7 @@ void main() {
     );
     await tester.pump();
     expect(c.site, isNull);
+    expect(c.content.isOpen, isTrue);
     expect(
       channel.loads.single.toString(),
       'http://test.invalid/t/pdfjs/web/forge/components.html?readonly=0',

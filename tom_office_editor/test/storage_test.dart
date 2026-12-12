@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_file_system/tom_file_system.dart';
 import 'package:tom_office_editor/testing.dart';
 import 'package:tom_office_editor/tom_office_editor.dart';
@@ -43,14 +44,14 @@ class _Setup {
       ),
     );
     uri = fs.uriOf('shared/report.docx');
-    storage = TomOfficeStorage(fileSystem: fs, uri: uri);
+    storage = TomDocumentStorage(fileSystem: fs, uri: uri);
     _content = content;
   }
 
   late final TomMemoryFileSystem fs;
   late final TestHost host;
   late final Uri uri;
-  late final TomOfficeStorage storage;
+  late final TomDocumentStorage storage;
   final device = FakeOfficeDeviceFiles();
   late final String _content;
 
@@ -192,7 +193,7 @@ void main() {
       final c = await openEditor(
         tester,
         host,
-        storage: TomOfficeStorage(
+        storage: TomDocumentStorage(
           fileSystem: host.fs,
           uri: host.fs.uriOf('/docs/report.docx'),
           localPath: '/docs/report.docx',

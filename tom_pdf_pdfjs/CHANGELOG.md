@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- **The web route** (OR-13 (c)). The view runs in a browser: pdf.js and
+  Forge's files are the application's own assets, the document a blob URL
+  of its bytes, a save handed back by the page as a blob URL and written
+  through the host's save rules (`TomPdfJsWebContent`). In a browser only
+  the `components` mode runs (the generic viewer's pages are made when
+  asked for). Dart's calls reach the page there as posted messages: the
+  iframe's `eval` is refused by the page's Content-Security-Policy, which
+  stays as it is.
+- **`TomPdfJsContent`** delivers pdf.js and the document:
+  `TomPdfJsContent.platform()` (the default: the local content server on a
+  desktop, `TomPdfJsServedContent` in `package:tom_pdf_pdfjs/io.dart`; the
+  application's assets in a browser) or `TomPdfJsOfflineContent` (widget
+  tests). `TomPdfJsController(content:)` replaces `server:` and
+  `testBaseUri:`; `documentUri` is the URI of the last open (`null` before
+  it), `saveUri` is gone (the content's `saveTarget`); the site of a served
+  content is `controller.site` from `io.dart`.
+- **Storage hook.** `TomPdfJsController(storage:)` takes a
+  `TomDocumentStorage`, as the PDFium editor does.
+- The components page finds the pdf.js tree from its `pdfjs` parameter
+  (default two folders up, as the local server serves it); pdf.js's viewer
+  stylesheet is linked by `components.mjs`. The bridge's `save('blob')`
+  answers `saved` with a blob URL of the bytes.
+- pdf.js's notices go on the application's licence page
+  (`registerPdfJsLicenses`, called by `start`); pdf.js ships no `NOTICE`
+  file.
 - `TomPdfJsController.setReadOnly(readOnly, tooltip:)`: the host's read-only
   request can start and end while the document is open, keeping unsaved
   changes in the page; a page loaded read-only is loaded anew when it ends.

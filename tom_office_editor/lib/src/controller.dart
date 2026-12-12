@@ -209,7 +209,7 @@ class TomOfficeEditorController extends ChangeNotifier {
   final TomOfficeEditorHost host;
 
   /// The storage hook, or `null`: the host's file path.
-  final TomOfficeStorage? storage;
+  final TomDocumentStorage? storage;
 
   /// The editor's files on this machine (working and recovery copies), or
   /// `null`: no working copy and no recovery copy.

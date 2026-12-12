@@ -120,7 +120,7 @@ Future<TomOfficeEditorController> openEditor(
   WidgetTester tester,
   TestHost host, {
   bool readOnly = false,
-  TomOfficeStorage? storage,
+  TomDocumentStorage? storage,
   TomOfficeDeviceFiles? deviceFiles,
   TomOfficePasswords? passwords,
   Duration recoveryInterval = const Duration(minutes: 1),
