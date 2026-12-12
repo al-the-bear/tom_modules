@@ -142,6 +142,9 @@ final class FfiLokOffice implements LokOffice {
       tomLokCallbackPointer().address,
       1,
     ]);
+    // Windows: the document's frame becomes the active frame, the target of
+    // every UNO command (a no-op elsewhere).
+    tomLokFocusFrames();
     return FfiLokDocument(doc.address);
   });
 
