@@ -251,7 +251,13 @@ void main() {
 
   tearDown(() async {
     for (final h in helpers) {
-      h.process.kill(ProcessSignal.sigkill);
+      if (Platform.isWindows) {
+        // `dart run` starts the helper as a child VM, which killing the
+        // parent leaves running (holding the profile and the hook's DLL).
+        Process.runSync('taskkill', ['/T', '/F', '/PID', '${h.process.pid}']);
+      } else {
+        h.process.kill(ProcessSignal.sigkill);
+      }
     }
     helpers.clear();
     if (scratch.existsSync()) scratch.deleteSync(recursive: true);
@@ -344,18 +350,24 @@ void main() {
     h.send(OfficePing(id: 8));
     await h.next<OfficePong>();
 
-    final id = h.nextId;
-    h.send(
-      OfficePaintWindow(
-        id: id,
-        windowId: w.windowId,
-        x: 0,
-        y: 0,
-        w: w.width,
-        h: w.height,
-      ),
-    );
-    final px = await h.next<OfficeWindowPixels>(where: (p) => p.id == id);
+    // Painted until it shows (a dialog may still be laid out when it opens).
+    late OfficeWindowPixels px;
+    for (var attempt = 0; attempt < 20; attempt++) {
+      final id = h.nextId;
+      h.send(
+        OfficePaintWindow(
+          id: id,
+          windowId: w.windowId,
+          x: 0,
+          y: 0,
+          w: w.width,
+          h: w.height,
+        ),
+      );
+      px = await h.next<OfficeWindowPixels>(where: (p) => p.id == id);
+      if (_ink(px.pixels) > 0.01) break;
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
     expect(px.pixels.length, w.width * w.height * 4);
     expect(_ink(px.pixels), greaterThan(0.01), reason: 'a blank dialog');
 
@@ -476,7 +488,8 @@ void main() {
     final saved = await h.next<OfficeSaved>(where: (s) => s.id == id);
     expect(saved.ok, isTrue, reason: '${saved.error}');
     expect(
-      File(target).readAsStringSync(),
+      // LibreOffice ends CSV lines with the platform's line end.
+      File(target).readAsStringSync().replaceAll('\r\n', '\n'),
       'name,amount\nAnna,"1,5"\nBob,2\n',
       reason: 'the semicolons were read as separators, the commas written',
     );
