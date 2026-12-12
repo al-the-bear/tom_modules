@@ -307,9 +307,9 @@ void tomLokSetPasswordAnswer(
 /// The password kinds asked for since the last arming (see the C source).
 int tomLokPasswordAsked() => _Trampoline.instance.asked();
 
-/// Starts LibreOfficeKit: on Windows on a thread of its own that runs
-/// LibreOffice's main loop (unipoll, `runLoop`), elsewhere as
-/// [tomLokInit2]. `nullptr` when it did not load.
+/// Starts LibreOfficeKit as [tomLokInit2]; on Windows every later
+/// [tomLokInvoke] then runs on LibreOffice's main thread (a message hook
+/// there). `nullptr` when it did not load.
 Pointer<LibreOfficeKit> tomLokInitLoop(
   Pointer<Char> installPath,
   Pointer<Char> userProfileUrl,

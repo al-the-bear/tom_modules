@@ -12,12 +12,11 @@
 //    Dart listener (a NativeCallable.listener, which returns at once). Dart
 //    frees the copy with tom_lok_free.
 // 3. tom_lok_invoke: every LibreOfficeKit call of the helper goes through
-//    it. On macOS and Linux it calls the function at once. On Windows the
-//    helper runs LibreOffice in unipoll mode on a thread of its own
-//    (tom_lok_init_loop), whose runLoop polls a queue of calls: LibreOffice's
-//    windows belong to the thread that runs its main loop, and a call from
-//    another thread that touches one (Calc's and Impress's loads do)
-//    deadlocks with it.
+//    it. On macOS and Linux it calls the function at once. On Windows it
+//    runs the call on LibreOffice's main thread (a message hook there,
+//    tom_lok_init_loop): LibreOffice's windows belong to that thread, and a
+//    call from another thread that touches one (Calc's and Impress's loads
+//    do) deadlocks with it.
 // 4. The password answer. LibreOfficeKit asks for a password with a
 //    DOCUMENT_PASSWORD(_TO_MODIFY) callback while documentLoadWithOptions
 //    blocks the helper's thread, so a Dart listener cannot answer in time:
@@ -199,143 +198,132 @@ static int64_t tom_lok_run_job(TomLokJob *job) {
 
 #if defined(_WIN32)
 
-static CRITICAL_SECTION g_loop_cs;
-static CONDITION_VARIABLE g_loop_jobs;
-static CONDITION_VARIABLE g_loop_done;
-static TomLokJob *g_loop_queue = NULL;
-static volatile int g_loop_on = 0;
-static volatile int g_loop_state = 0; // 0 starting, 1 ready, -1 failed
-static DWORD g_loop_thread = 0;
-static LibreOfficeKit *g_loop_kit = NULL;
-static char *g_loop_install = NULL;
-static char *g_loop_profile = NULL;
+#include <tlhelp32.h>
 
-static void tom_lok_loop_signal(int state) {
-  EnterCriticalSection(&g_loop_cs);
-  g_loop_state = state;
-  WakeAllConditionVariable(&g_loop_done);
-  LeaveCriticalSection(&g_loop_cs);
+// LibreOffice's windows belong to its main thread ("VCL Main", started by
+// lok_init_2), and Windows sends that thread a message whenever another
+// thread changes one of them. That thread answers only while it pumps
+// messages; when it waits for the SolarMutex the caller holds, a call from
+// another thread that touches a window deadlocks (Calc's and Impress's loads
+// do, through SetWindowPos). So on Windows every call runs on LibreOffice's
+// main thread: queued here, picked up by a WH_GETMESSAGE hook on that thread
+// whenever it takes a message (it pumps messages while idle), and woken by
+// an empty thread message.
+
+static CRITICAL_SECTION g_main_cs;
+static CONDITION_VARIABLE g_main_done;
+static TomLokJob *g_main_queue = NULL;
+static DWORD g_main_thread = 0;
+static HHOOK g_main_hook = NULL;
+static volatile int g_main_running = 0;
+
+// Runs the queued calls, oldest first; on LibreOffice's main thread only, and
+// not again inside one of them (a call that yields pumps messages too).
+static void tom_lok_run_queue(void) {
+  if (g_main_running) return;
+  g_main_running = 1;
+  for (;;) {
+    EnterCriticalSection(&g_main_cs);
+    TomLokJob *jobs = g_main_queue;
+    g_main_queue = NULL;
+    LeaveCriticalSection(&g_main_cs);
+    if (jobs == NULL) break;
+    TomLokJob *ordered = NULL; // the queue is a stack
+    while (jobs != NULL) {
+      TomLokJob *next = jobs->next;
+      jobs->next = ordered;
+      ordered = jobs;
+      jobs = next;
+    }
+    while (ordered != NULL) {
+      TomLokJob *next = ordered->next;
+      int64_t result = tom_lok_run_job(ordered);
+      EnterCriticalSection(&g_main_cs);
+      ordered->result = result;
+      ordered->done = 1;
+      WakeAllConditionVariable(&g_main_done);
+      LeaveCriticalSection(&g_main_cs);
+      ordered = next;
+    }
+  }
+  g_main_running = 0;
 }
 
-// LibreOffice's main loop asks for events: run the queued calls, or wait for
-// one at most timeoutUs (negative: until woken).
-static int tom_lok_poll(void *data, int timeoutUs) {
-  (void)data;
-  if (g_loop_state == 0) tom_lok_loop_signal(1);
-  EnterCriticalSection(&g_loop_cs);
-  if (g_loop_queue == NULL && timeoutUs != 0) {
-    SleepConditionVariableCS(&g_loop_jobs, &g_loop_cs,
-                             timeoutUs < 0 ? INFINITE
-                                           : (DWORD)(timeoutUs / 1000));
-  }
-  TomLokJob *jobs = g_loop_queue;
-  g_loop_queue = NULL;
-  LeaveCriticalSection(&g_loop_cs);
-  // Oldest first (the queue is a stack).
-  TomLokJob *ordered = NULL;
-  while (jobs != NULL) {
-    TomLokJob *next = jobs->next;
-    jobs->next = ordered;
-    ordered = jobs;
-    jobs = next;
-  }
-  while (ordered != NULL) {
-    TomLokJob *next = ordered->next;
-    int64_t result = tom_lok_run_job(ordered);
-    EnterCriticalSection(&g_loop_cs);
-    ordered->result = result;
-    ordered->done = 1;
-    WakeAllConditionVariable(&g_loop_done);
-    LeaveCriticalSection(&g_loop_cs);
-    ordered = next;
-  }
-  return 0;
+static LRESULT CALLBACK tom_lok_message_hook(int code, WPARAM wparam,
+                                             LPARAM lparam) {
+  if (code >= 0 && wparam == PM_REMOVE) tom_lok_run_queue();
+  return CallNextHookEx(NULL, code, wparam, lparam);
 }
 
-static void tom_lok_wake(void *data) {
-  (void)data;
-  EnterCriticalSection(&g_loop_cs);
-  WakeAllConditionVariable(&g_loop_jobs);
-  LeaveCriticalSection(&g_loop_cs);
+// LibreOffice's main thread: the thread of this process named "VCL Main"
+// (lo_startmain names it so once VCL runs on it).
+static DWORD tom_lok_find_main_thread(void) {
+  typedef HRESULT(WINAPI * GetDescriptionFn)(HANDLE, PWSTR *);
+  GetDescriptionFn describe = (GetDescriptionFn)(void *)GetProcAddress(
+      GetModuleHandleW(L"kernel32.dll"), "GetThreadDescription");
+  if (describe == NULL) return 0;
+  DWORD found = 0;
+  HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+  if (snapshot == INVALID_HANDLE_VALUE) return 0;
+  THREADENTRY32 entry;
+  entry.dwSize = sizeof entry;
+  DWORD pid = GetCurrentProcessId();
+  for (BOOL more = Thread32First(snapshot, &entry); more && !found;
+       more = Thread32Next(snapshot, &entry)) {
+    if (entry.th32OwnerProcessID != pid) continue;
+    HANDLE thread =
+        OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ThreadID);
+    if (thread == NULL) continue;
+    PWSTR name = NULL;
+    if (SUCCEEDED(describe(thread, &name)) && name != NULL) {
+      if (wcscmp(name, L"VCL Main") == 0 || wcscmp(name, L"lo_startmain") == 0) {
+        found = entry.th32ThreadID;
+      }
+      LocalFree(name);
+    }
+    CloseHandle(thread);
+  }
+  CloseHandle(snapshot);
+  return found;
 }
 
-// Sets [assignment] (`NAME=value`) where LibreOffice reads it: the process
-// environment and the shared C runtime's copy (ucrtbase.dll), which was
-// taken at start and is not refreshed by SetEnvironmentVariable; this DLL's
-// own _putenv would change only its own runtime's copy.
-static void tom_lok_setenv(const char *name, const char *value,
-                           const char *assignment) {
-  SetEnvironmentVariableA(name, value);
-  HMODULE ucrt = GetModuleHandleW(L"ucrtbase.dll");
-  if (ucrt != NULL) {
-    typedef int (*PutenvFn)(const char *);
-    PutenvFn shared = (PutenvFn)(void *)GetProcAddress(ucrt, "_putenv");
-    if (shared != NULL) shared(assignment);
-  }
-  _putenv(assignment);
-}
-
-static DWORD WINAPI tom_lok_loop_main(LPVOID unused) {
-  (void)unused;
-  // One thread runs LibreOffice: its main loop is ours (runLoop).
-  tom_lok_setenv("SAL_LOK_OPTIONS", "unipoll", "SAL_LOK_OPTIONS=unipoll");
-  wchar_t *folder = lok_string_to_wide_string(g_loop_install);
-  if (folder != NULL) {
-    SetDllDirectoryW(folder);
-    free(folder);
-  }
-  LibreOfficeKit *kit = lok_init_2(g_loop_install, g_loop_profile);
-  if (kit == NULL) {
-    fprintf(stderr, "tom_lok: lok_init_2 failed on the loop thread\n");
-    tom_lok_loop_signal(-1);
-    return 0;
-  }
-  g_loop_kit = kit;
-  g_loop_on = 1;
-  // tom_lok_poll reports ready at the first poll.
-  kit->pClass->runLoop(kit, tom_lok_poll, tom_lok_wake, NULL);
-  // A runLoop that ends without polling: LibreOffice did not take unipoll.
-  fprintf(stderr, "tom_lok: runLoop returned (%s)\n",
-          g_loop_state == 0 ? "never polled" : "after polling");
-  fflush(stderr);
-  if (g_loop_state == 0) tom_lok_loop_signal(-1);
-  g_loop_on = 0;
-  return 0;
-}
-
-// Starts LibreOffice on a thread of its own running its main loop; answers
-// the office once the loop polls, NULL when LibreOfficeKit did not load.
+// Starts LibreOfficeKit and routes every later call to LibreOffice's main
+// thread; NULL when LibreOfficeKit did not load. Without that thread (an
+// older LibreOffice that does not name it) calls run on the caller's thread.
 TOM_LOK_EXPORT LibreOfficeKit *tom_lok_init_loop(const char *install_path,
                                                  const char *user_profile_url) {
-  InitializeCriticalSection(&g_loop_cs);
-  InitializeConditionVariable(&g_loop_jobs);
-  InitializeConditionVariable(&g_loop_done);
-  g_loop_install = _strdup(install_path);
-  g_loop_profile = user_profile_url ? _strdup(user_profile_url) : NULL;
-  HANDLE thread =
-      CreateThread(NULL, 0, tom_lok_loop_main, NULL, 0, &g_loop_thread);
-  if (thread == NULL) return NULL;
-  CloseHandle(thread);
-  EnterCriticalSection(&g_loop_cs);
-  while (g_loop_state == 0) {
-    SleepConditionVariableCS(&g_loop_done, &g_loop_cs, INFINITE);
+  InitializeCriticalSection(&g_main_cs);
+  InitializeConditionVariable(&g_main_done);
+  LibreOfficeKit *kit = tom_lok_init_2(install_path, user_profile_url);
+  if (kit == NULL) return NULL;
+  g_main_thread = tom_lok_find_main_thread();
+  if (g_main_thread != 0) {
+    g_main_hook = SetWindowsHookExW(WH_GETMESSAGE, tom_lok_message_hook, NULL,
+                                    g_main_thread);
   }
-  LeaveCriticalSection(&g_loop_cs);
-  return g_loop_state == 1 ? g_loop_kit : NULL;
+  if (g_main_hook == NULL) {
+    fprintf(stderr, "tom_lok: LibreOffice's main thread not found (%lu); "
+                    "calls run on the caller's thread\n",
+            (unsigned long)g_main_thread);
+    g_main_thread = 0;
+  }
+  return kit;
 }
 
 static int64_t tom_lok_dispatch(TomLokJob *job) {
-  if (!g_loop_on || GetCurrentThreadId() == g_loop_thread) {
+  if (g_main_hook == NULL || GetCurrentThreadId() == g_main_thread) {
     return tom_lok_run_job(job);
   }
-  EnterCriticalSection(&g_loop_cs);
-  job->next = g_loop_queue;
-  g_loop_queue = job;
-  WakeAllConditionVariable(&g_loop_jobs);
+  EnterCriticalSection(&g_main_cs);
+  job->next = g_main_queue;
+  g_main_queue = job;
   while (!job->done) {
-    SleepConditionVariableCS(&g_loop_done, &g_loop_cs, INFINITE);
+    // Wakes the main thread's GetMessage; again every 50 ms in case it was
+    // inside a call when the message came.
+    PostThreadMessageW(g_main_thread, WM_NULL, 0, 0);
+    SleepConditionVariableCS(&g_main_done, &g_main_cs, 50);
   }
-  LeaveCriticalSection(&g_loop_cs);
+  LeaveCriticalSection(&g_main_cs);
   return job->result;
 }
 
