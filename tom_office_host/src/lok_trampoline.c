@@ -330,6 +330,40 @@ static int64_t tom_lok_dispatch(TomLokJob *job) {
   return job->result;
 }
 
+// LibreOffice dispatches a UNO command to the desktop's active frame, and a
+// frame becomes active when its window gets the focus. A document's window
+// on Windows is real but never shown, so it never gets the focus, and every
+// postUnoCommand fails ("Failed to dispatch"). This gives LibreOffice's frame
+// windows the focus, on its main thread; answers how many it found.
+static BOOL CALLBACK tom_lok_focus_one(HWND window, LPARAM found) {
+  wchar_t name[64];
+  if (GetClassNameW(window, name, 64) > 0 &&
+      wcsncmp(name, L"SALFRAME", 8) == 0) {
+    SetFocus(window);
+    ++*(int *)found;
+  }
+  return TRUE;
+}
+
+static int64_t tom_lok_focus_impl(int64_t a0, int64_t a1, int64_t a2,
+                                  int64_t a3, int64_t a4, int64_t a5,
+                                  int64_t a6, int64_t a7, int64_t a8,
+                                  int64_t a9) {
+  (void)a0; (void)a1; (void)a2; (void)a3; (void)a4;
+  (void)a5; (void)a6; (void)a7; (void)a8; (void)a9;
+  int found = 0;
+  EnumThreadWindows(GetCurrentThreadId(), tom_lok_focus_one, (LPARAM)&found);
+  return found;
+}
+
+TOM_LOK_EXPORT int tom_lok_focus_frames(void) {
+  if (g_main_hook == NULL) return -1;
+  TomLokJob job;
+  memset(&job, 0, sizeof job);
+  job.fn = (void *)tom_lok_focus_impl;
+  return (int)tom_lok_dispatch(&job);
+}
+
 #else
 
 TOM_LOK_EXPORT LibreOfficeKit *tom_lok_init_loop(const char *install_path,
@@ -340,6 +374,9 @@ TOM_LOK_EXPORT LibreOfficeKit *tom_lok_init_loop(const char *install_path,
 static int64_t tom_lok_dispatch(TomLokJob *job) {
   return tom_lok_run_job(job);
 }
+
+// Only Windows' real windows need it (see the Windows block).
+TOM_LOK_EXPORT int tom_lok_focus_frames(void) { return 0; }
 
 #endif
 
