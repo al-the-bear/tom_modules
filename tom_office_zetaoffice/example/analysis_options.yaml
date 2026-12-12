@@ -5,6 +5,7 @@ analyzer:
     - build/**
     - example/build/**
     - macos/**
+    - web/**
   errors:
     # Takes its sibling modules by relative path (the workspace's development
     # mode); the package is not published.

@@ -10,29 +10,19 @@ import 'package:tom_file_session/tom_file_session.dart';
 import 'files.dart';
 import 'trail.dart';
 
-/// The host page's assets in the bundle.
-const kZetaOfficeAssets = 'packages/tom_office_zetaoffice/assets/zetaoffice';
-
-/// [TomZetaOfficeServing] on `TomLocalContentServer`, every mount
+/// [TomZetaOfficeServing] on `TomLocalContentServer` (a desktop), every mount
 /// cross-origin isolated (COOP/COEP): `host/` the page from the asset
 /// bundle, `zeta/` the cache folder (`<name>.br` served with
 /// `Content-Encoding: br`), `doc/<name>` the document, `save` and `copy` the
 /// POST routes.
 class TomZetaOfficeServer implements TomZetaOfficeServing {
-  /// A server on [server] (default: the process's shared one), reading the
-  /// document through [files] when it has no local path.
-  TomZetaOfficeServer({
-    TomLocalContentServer? server,
-    AssetBundle? bundle,
-    this.files,
-  }) : _server = server ?? TomLocalContentServer.shared,
-       _bundle = bundle ?? rootBundle;
+  /// A server on [server] (default: the process's shared one).
+  TomZetaOfficeServer({TomLocalContentServer? server, AssetBundle? bundle})
+    : _server = server ?? TomLocalContentServer.shared,
+      _bundle = bundle ?? rootBundle;
 
   final TomLocalContentServer _server;
   final AssetBundle _bundle;
-
-  /// The host's file access (a `TomBinaryFileBytes` reads remote files).
-  final TomBinaryFiles? files;
 
   TomContentSite? _site;
 
@@ -45,6 +35,7 @@ class TomZetaOfficeServer implements TomZetaOfficeServing {
   Future<Uri> start({
     required String documentPath,
     required String name,
+    required TomBinaryFiles access,
     required TomZetaOfficeFiles files,
     required FutureOr<void> Function(Uint8List bytes) onSave,
     required FutureOr<void> Function(Uint8List bytes) onSaveCopy,
@@ -78,7 +69,8 @@ class TomZetaOfficeServer implements TomZetaOfficeServing {
         brotliClient: true,
       ),
     );
-    final access = this.files;
+    // A file without a path on this machine (a TomBinaryFileBytes): its
+    // bytes, read anew for each request.
     site.mount(
       'doc',
       access is TomBinaryFileBytes
@@ -128,6 +120,10 @@ class TomZetaOfficeServer implements TomZetaOfficeServing {
     if (first == 'zeta' || first == 'host') return path;
     return first;
   }
+
+  /// The bytes were POSTed to the save routes: nothing to take.
+  @override
+  Future<void> takeSaved(Map<String, Object?> saved) async {}
 
   @override
   Future<void> stop() async {

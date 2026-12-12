@@ -4,6 +4,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:tom_file_session/tom_file_session.dart' show TomBinaryFiles;
+
 import '../files.dart';
 
 /// Cached ZetaOffice files without a disk: [state] answers [status];
@@ -14,6 +16,7 @@ class FakeZetaOfficeFiles implements TomZetaOfficeFiles {
     this.state = TomZetaOfficeCacheState.missing,
     this.size = kZetaOfficeDownloadBytes,
     this.failDownload = false,
+    this.keptByBrowser = false,
   });
 
   /// The cache's state.
@@ -33,6 +36,10 @@ class FakeZetaOfficeFiles implements TomZetaOfficeFiles {
 
   @override
   String get folder => '/cache/zetaoffice';
+
+  /// Whether it stands for a browser's files (the prompt's wording).
+  @override
+  final bool keptByBrowser;
 
   @override
   Future<TomZetaOfficeCacheStatus> status() async => TomZetaOfficeCacheStatus(
@@ -61,7 +68,9 @@ class FakeZetaOfficeFiles implements TomZetaOfficeFiles {
 }
 
 /// A server without a socket: [start] keeps the save routes, which a test
-/// calls as the page's POST would ([postSave], [postCopy]).
+/// calls as the page's POST would ([postSave], [postCopy]), or as a
+/// browser's blob would: the bytes put in [blobs] under a URL, the `saved`
+/// message naming it, [takeSaved] hands them on.
 class FakeZetaOfficeServing implements TomZetaOfficeServing {
   /// The page's address.
   static final page = Uri.parse('http://127.0.0.1:1/token/host/index.html');
@@ -75,6 +84,18 @@ class FakeZetaOfficeServing implements TomZetaOfficeServing {
   /// Whether it is serving.
   bool serving = false;
 
+  /// The document's path and access of the last start.
+  String? documentPath;
+
+  /// The access the document was read through at the last start.
+  TomBinaryFiles? access;
+
+  /// Saved bytes by blob URL, which [takeSaved] hands on.
+  final blobs = <String, List<int>>{};
+
+  /// The `saved` messages [takeSaved] got.
+  final taken = <Map<String, Object?>>[];
+
   @override
   Uri? get origin => serving ? Uri.parse('http://127.0.0.1:1') : null;
 
@@ -82,12 +103,15 @@ class FakeZetaOfficeServing implements TomZetaOfficeServing {
   Future<Uri> start({
     required String documentPath,
     required String name,
+    required TomBinaryFiles access,
     required TomZetaOfficeFiles files,
     required FutureOr<void> Function(Uint8List bytes) onSave,
     required FutureOr<void> Function(Uint8List bytes) onSaveCopy,
   }) async {
     starts++;
     serving = true;
+    this.documentPath = documentPath;
+    this.access = access;
     _save = onSave;
     _copy = onSaveCopy;
     return page;
@@ -100,6 +124,16 @@ class FakeZetaOfficeServing implements TomZetaOfficeServing {
   /// The page posts a copy's bytes.
   Future<void> postCopy(List<int> bytes) async =>
       _copy!(Uint8List.fromList(bytes));
+
+  @override
+  Future<void> takeSaved(Map<String, Object?> saved) async {
+    taken.add(saved);
+    final url = saved['blob'];
+    if (url is! String) return;
+    final bytes = blobs.remove(url);
+    if (bytes == null) throw StateError('no blob $url');
+    await (saved['copy'] == true ? postCopy(bytes) : postSave(bytes));
+  }
 
   @override
   Future<void> stop() async => serving = false;

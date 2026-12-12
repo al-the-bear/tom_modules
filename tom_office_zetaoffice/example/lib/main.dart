@@ -144,7 +144,7 @@ class ZetaOfficeExamplePageState extends State<ZetaOfficeExamplePage>
     final zeta = TomZetaOfficeController(
       host: host,
       files: TomZetaOfficeCache(),
-      serving: TomZetaOfficeServer(files: host.files),
+      serving: TomZetaOfficeServer(),
     );
     setState(() {
       _host = host;

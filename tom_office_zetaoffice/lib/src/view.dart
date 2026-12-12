@@ -156,13 +156,20 @@ class _TomZetaOfficeViewState extends State<TomZetaOfficeView> {
       case TomZetaOfficeState.needsDownload:
         final damaged =
             _c.cacheStatus?.state == TomZetaOfficeCacheState.damaged;
+        final browser = _c.files.keptByBrowser;
         return centred([
           const Icon(Icons.cloud_download_outlined, size: 40),
           const SizedBox(height: 12),
           Text(
-            'ZetaOffice runs LibreOffice in the browser engine. Its files are '
-            'downloaded once from cdn.zetaoffice.net and kept on this '
-            'machine: ${_mb(_c.downloadSize)} MB.',
+            browser
+                ? 'ZetaOffice runs LibreOffice in this browser. To open '
+                      '${_c.name} the browser loads it from '
+                      'cdn.zetaoffice.net, about ${_mb(_c.downloadSize)} MB, '
+                      'and keeps it in its cache. It needs about 3 GB of '
+                      'memory.'
+                : 'ZetaOffice runs LibreOffice in the browser engine. Its '
+                      'files are downloaded once from cdn.zetaoffice.net and '
+                      'kept on this machine: ${_mb(_c.downloadSize)} MB.',
             key: const ValueKey('zeta-download-text'),
             textAlign: TextAlign.center,
           ),
@@ -180,8 +187,13 @@ class _TomZetaOfficeViewState extends State<TomZetaOfficeView> {
           FilledButton(
             key: const ValueKey('zeta-download'),
             onPressed: () => unawaited(_c.download()),
-            child: Text('Download ${_mb(_c.downloadSize)} MB'),
+            child: Text(
+              browser
+                  ? 'Load ZetaOffice (${_mb(_c.downloadSize)} MB)'
+                  : 'Download ${_mb(_c.downloadSize)} MB',
+            ),
           ),
+          ..._fileDownload(instead: true),
         ]);
       case TomZetaOfficeState.downloading:
         final total = _c.downloadSize;
@@ -218,6 +230,7 @@ class _TomZetaOfficeViewState extends State<TomZetaOfficeView> {
             onPressed: () => unawaited(_c.reload()),
             child: const Text('Reopen'),
           ),
+          ..._fileDownload(),
         ]);
       case TomZetaOfficeState.failed:
         return centred([
@@ -231,6 +244,7 @@ class _TomZetaOfficeViewState extends State<TomZetaOfficeView> {
             onPressed: () => unawaited(_c.prepare()),
             child: const Text('Try again'),
           ),
+          ..._fileDownload(),
         ]);
       case TomZetaOfficeState.starting:
       case TomZetaOfficeState.open:
@@ -238,6 +252,22 @@ class _TomZetaOfficeViewState extends State<TomZetaOfficeView> {
         return const SizedBox.shrink();
     }
   }
+
+  /// The fallback: the file itself as a download, when the host offers one
+  /// (a browser).
+  List<Widget> _fileDownload({bool instead = false}) => [
+    if (_c.offersDownload) ...[
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        key: const ValueKey('zeta-file-download'),
+        icon: const Icon(Icons.download_outlined),
+        onPressed: () => unawaited(_c.downloadFile()),
+        label: Text(
+          instead ? 'Download ${_c.name} instead' : 'Download ${_c.name}',
+        ),
+      ),
+    ],
+  ];
 
   Widget _starting(BuildContext context) {
     final started = _c.startedAt;
@@ -252,7 +282,7 @@ class _TomZetaOfficeViewState extends State<TomZetaOfficeView> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Starting ZetaOffice for ${_c.host.name}… $seconds s'),
+              Text('Starting ZetaOffice for ${_c.name}… $seconds s'),
               const SizedBox(height: 12),
               const LinearProgressIndicator(key: ValueKey('zeta-starting')),
               const SizedBox(height: 8),
@@ -365,6 +395,14 @@ class _WebViewChannel implements TomZetaOfficeChannel {
   static const _callTimeout = Duration(seconds: 10);
 
   @override
-  Future<Uint8List?> snapshot() =>
-      web.takeScreenshot().timeout(_callTimeout, onTimeout: () => null);
+  Future<Uint8List?> snapshot() async {
+    try {
+      return await web.takeScreenshot().timeout(
+        _callTimeout,
+        onTimeout: () => null,
+      );
+    } catch (_) {
+      return null; // a browser's webview takes none
+    }
+  }
 }

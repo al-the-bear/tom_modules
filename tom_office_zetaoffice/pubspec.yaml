@@ -3,9 +3,11 @@ description: >-
   The office editor's ZetaOffice route: ZetaOffice (LibreOffice compiled to
   WebAssembly) in a webview as a Flutter widget, its controller over the
   office editor's host interface, the download and cache of ZetaOffice's
-  files, the local server that hands them to the webview; fakes for tests
-  (testing.dart). License: BSD-3-Clause.
-version: 0.2.0
+  files, the local server that hands them to the webview; in a browser
+  (web.dart) ZetaOffice loaded from allotropia's CDN in an iframe, with the
+  file's download as the fallback; fakes for tests (testing.dart). License:
+  BSD-3-Clause.
+version: 0.3.0
 publish_to: none
 repository: https://github.com/al-the-bear/tom_modules
 
@@ -29,6 +31,8 @@ dependencies:
   # The webview (the workspace's fork, WKWebView on macOS).
   flutter_inappwebview:
     path: ../../xternal/tom_flutter_inappwebview/flutter_inappwebview
+  # The browser route's blob URLs, fetch and download (web.dart).
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_test:

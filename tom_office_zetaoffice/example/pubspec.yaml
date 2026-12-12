@@ -1,7 +1,8 @@
 name: tom_office_zetaoffice_example
 description: >-
   ZetaOffice in a window: opens a sample DOCX, XLSX or PPTX (or the file in
-  TOM_OFFICE_FILE) in the webview, edits and saves it.
+  TOM_OFFICE_FILE) in the webview, edits and saves it. In a browser
+  (lib/web_main.dart) a DOCX it makes, through an in-memory file system.
 publish_to: none
 version: 0.1.0
 
@@ -12,8 +13,12 @@ dependencies:
   flutter:
     sdk: flutter
   path: ^1.9.0
+  # The browser entry's sample DOCX (a zip it writes).
+  archive: ^4.0.0
   tom_file_session:
     path: ../../tom_file_session
+  tom_file_system:
+    path: ../../../basics/tom_file_system
   tom_office_editor:
     path: ../../tom_office_editor
   tom_office_zetaoffice:

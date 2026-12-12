@@ -62,14 +62,23 @@ enum TomZetaOfficeState {
 /// redo and the dirty state, through the same host as the native editor
 /// (`TomOfficeEditorHost`: the file, its access, notices, history changes).
 class TomZetaOfficeController extends ChangeNotifier {
-  /// A controller for [host]'s document, with the cached [files], served by
-  /// [serving]. [startTimeout] is how long the start may take (WebKit's
+  /// A controller for [host]'s document, with ZetaOffice's [files], served
+  /// by [serving]. [startTimeout] is how long the start may take (WebKit's
   /// WebAssembly compilation stalled for about a minute in the spike);
   /// [saveTimeout] how long a save may.
+  ///
+  /// [storage] is the storage hook, as the native office editor takes it:
+  /// the file of the application's file system the document is read from
+  /// and saved to (without it, [TomOfficeEditorHost.filePath] through
+  /// [TomOfficeEditorHost.files]). [fileDownload] hands the file to the user
+  /// as a download (a browser's): offered when ZetaOffice is declined or
+  /// fails ([downloadFile]); none, nothing is offered.
   TomZetaOfficeController({
     required this.host,
     required this.files,
     required this.serving,
+    this.storage,
+    this.fileDownload,
     this.startTimeout = const Duration(minutes: 3),
     this.saveTimeout = const Duration(minutes: 2),
   });
@@ -77,7 +86,25 @@ class TomZetaOfficeController extends ChangeNotifier {
   /// The application.
   final TomOfficeEditorHost host;
 
-  /// The cached ZetaOffice files.
+  /// The storage hook, or `null`: the host's file path.
+  final TomDocumentStorage? storage;
+
+  /// The path the document is read from and saved to, by [documentFiles]'
+  /// rules.
+  late final String filePath = storage?.filePath ?? host.filePath;
+
+  /// The save rules for [filePath]: the host's for a file on this machine,
+  /// the file system's for any other ([TomBinaryFileBytes]).
+  late final TomBinaryFiles documentFiles =
+      storage?.binaryFiles(host.files) ?? host.files;
+
+  /// The document's name.
+  String get name => storage?.name ?? host.name;
+
+  /// Hands the file's bytes to the user as a download of [name], or `null`.
+  final Future<void> Function(String name, Uint8List bytes)? fileDownload;
+
+  /// ZetaOffice's files.
   final TomZetaOfficeFiles files;
 
   /// The tab's local server.
@@ -281,14 +308,15 @@ class TomZetaOfficeController extends ChangeNotifier {
     _switchingTo = null;
     _mismatchAccepted = false;
     try {
-      _revision = await host.files.revisionOf(host.filePath);
+      _revision = await documentFiles.revisionOf(filePath);
       if (_revision == null) {
-        _fail('${host.name} does not exist.');
+        _fail('$name does not exist.');
         return;
       }
       _page = await serving.start(
-        documentPath: host.filePath,
-        name: host.name,
+        documentPath: filePath,
+        name: name,
+        access: documentFiles,
         files: files,
         onSave: _receiveSave,
         onSaveCopy: _receiveCopy,
@@ -383,7 +411,7 @@ class TomZetaOfficeController extends ChangeNotifier {
           host.historyChanged();
         }
       case 'saved':
-        _onSaved(m);
+        unawaited(_takeSaved(m));
       case 'text':
         _reading?.complete('${m['text'] ?? ''}');
         _reading = null;
@@ -395,12 +423,14 @@ class TomZetaOfficeController extends ChangeNotifier {
         final code = '${m['code'] ?? ''}';
         final message = '${m['message'] ?? ''}';
         zetaTrail('page error $code');
-        if (code == 'setReadOnlyFailed') {
+        if (_crashCodes.contains(code)) {
+          _crashed(code, message);
+        } else if (code == 'setReadOnlyFailed') {
           // The document stays as it was; the guards still hold a
           // read-only request.
           _switchingTo = null;
           _notice(
-            '${host.name} could not be switched '
+            '$name could not be switched '
             '${_readOnly ? 'to read-only' : 'back to editing'}: $message',
             kind: 'error',
           );
@@ -408,18 +438,88 @@ class TomZetaOfficeController extends ChangeNotifier {
         } else if (_state == TomZetaOfficeState.starting) {
           _fail(switch (code) {
             'notIsolated' =>
-              'ZetaOffice needs a cross-origin isolated page: $message',
+              'ZetaOffice needs a cross-origin isolated page (the server '
+                  'must send Cross-Origin-Opener-Policy: same-origin and '
+                  'Cross-Origin-Embedder-Policy: require-corp): $message',
+            'scriptFailed' =>
+              'ZetaOffice could not be loaded from ${files.folder}: $message',
             // The document itself: as the LibreOfficeKit route says it.
             // The page's own reasons are readable; ZetaOffice's stack
             // failure is put in words.
             'loadFailed' =>
-              '${host.name} could not be opened: '
+              '$name could not be opened: '
                   '${message.contains('Maximum call stack size exceeded') ? zetaOfficeReason(message) : message}',
             _ => 'ZetaOffice could not start: $message',
           });
         } else {
           _notice(message, kind: 'error');
         }
+    }
+  }
+
+  /// The page's codes for ZetaOffice ending in use: WebAssembly aborted,
+  /// memory ran out, an uncaught error ended its threads.
+  static const _crashCodes = {'aborted', 'outOfMemory', 'crashed'};
+
+  /// ZetaOffice ended while the document was shown (or starting): the
+  /// document is gone with it, the tab says why and offers the download.
+  void _crashed(String code, String message) {
+    if (_state == TomZetaOfficeState.closed) return;
+    final wasDirty = isDirty || _canUndo;
+    _dirty = _unsaved = _canUndo = _canRedo = false;
+    _switchingTo = null;
+    final saving = _saving;
+    _saving = null;
+    if (saving != null && !saving.isCompleted) {
+      saving.complete(TomOfficeSaveOutcome.failed);
+    }
+    _fail(switch (code) {
+      'outOfMemory' =>
+        'ZetaOffice ran out of memory on $name (it needs about 3 GB). '
+            'Unsaved changes are lost.',
+      _ =>
+        'ZetaOffice stopped while showing $name: ${zetaOfficeReason(message)} '
+            'Unsaved changes are lost.',
+    });
+    if (wasDirty) host.historyChanged();
+  }
+
+  /// Whether the tab can hand the file to the user as a download (the
+  /// fallback when ZetaOffice is declined or fails).
+  bool get offersDownload => fileDownload != null;
+
+  /// Hands the file, as it is in the file system, to the user as a download
+  /// ([fileDownload]). False when no download is offered or the file cannot
+  /// be read as bytes.
+  Future<bool> downloadFile() async {
+    final download = fileDownload;
+    final access = documentFiles;
+    if (download == null || access is! TomBinaryFileBytes) return false;
+    try {
+      final bytes = await access.readBytes(filePath);
+      if (bytes == null) {
+        _notice('$name does not exist.', kind: 'error');
+        return false;
+      }
+      zetaTrail('download offered: ${bytes.length} bytes');
+      await download(name, bytes);
+      return true;
+    } catch (e, s) {
+      zetaReport(e, s, 'downloading the file');
+      _notice('$name could not be downloaded: $e', kind: 'error');
+      return false;
+    }
+  }
+
+  /// A `saved` message: the bytes it carries as a blob are taken first
+  /// (a browser), then the message is acted on as a POSTed save's.
+  Future<void> _takeSaved(Map<String, Object?> m) async {
+    try {
+      await serving.takeSaved(m);
+      _onSaved(m);
+    } catch (e, s) {
+      zetaReport(e, s, 'taking the saved bytes');
+      _onSaved({...m, 'ok': false, 'error': '$e'});
     }
   }
 
@@ -456,7 +556,7 @@ class TomZetaOfficeController extends ChangeNotifier {
     if (asked != null && asked != _loadedReadOnly) {
       zetaTrail('the page could not switch the document');
       _notice(
-        '${host.name} could not be switched '
+        '$name could not be switched '
         '${asked ? 'to read-only' : 'back to editing'}.',
         kind: 'error',
       );
@@ -509,7 +609,7 @@ class TomZetaOfficeController extends ChangeNotifier {
       onTimeout: () {
         zetaTrail('save timed out');
         _notice(
-          '${host.name} could not be saved: ZetaOffice did not answer in '
+          '$name could not be saved: ZetaOffice did not answer in '
           '${saveTimeout.inSeconds} s.',
           kind: 'error',
         );
@@ -530,7 +630,7 @@ class TomZetaOfficeController extends ChangeNotifier {
   Future<void> _receiveSave(Uint8List bytes) async {
     zetaTrail('save: ${bytes.length} bytes received');
     try {
-      final result = await host.files.save(host.filePath, bytes, _revision);
+      final result = await documentFiles.save(filePath, bytes, _revision);
       if (result.replaced) {
         _revision = result.revision;
         _conflict = false;
@@ -575,7 +675,7 @@ class TomZetaOfficeController extends ChangeNotifier {
     if (!ok) {
       zetaTrail('save failed in ZetaOffice');
       _notice(
-        '${host.name} could not be saved: '
+        '$name could not be saved: '
         '${zetaOfficeReason('${m['error']}')} The file on disk is unchanged '
         'and your changes are still in this tab.',
         kind: 'error',
@@ -589,7 +689,7 @@ class TomZetaOfficeController extends ChangeNotifier {
       zetaTrail('save: written');
     } else if (written == TomOfficeSaveOutcome.conflict) {
       _notice(
-        '${host.name} changed on disk since it was opened; it was not '
+        '$name changed on disk since it was opened; it was not '
         'overwritten.',
         kind: 'warning',
       );
@@ -600,7 +700,7 @@ class TomZetaOfficeController extends ChangeNotifier {
   /// *Keep mine* after a conflict: saves again over whatever is on disk.
   Future<TomOfficeSaveOutcome> keepMine() async {
     if (!_conflict) return TomOfficeSaveOutcome.refused;
-    _revision = await host.files.revisionOf(host.filePath);
+    _revision = await documentFiles.revisionOf(filePath);
     return save();
   }
 
@@ -633,14 +733,14 @@ class TomZetaOfficeController extends ChangeNotifier {
       exporting.complete(bytes);
       return;
     }
-    final temporary = await host.files.temporaryTarget(host.filePath);
-    final written = await host.files.save(
+    final temporary = await documentFiles.temporaryTarget(filePath);
+    final written = await documentFiles.save(
       temporary,
       bytes,
-      await host.files.revisionOf(temporary),
+      await documentFiles.revisionOf(temporary),
     );
     if (!written.replaced) throw StateError('the copy could not be written');
-    _copyPath = await host.files.keepAsCopy(temporary, host.filePath);
+    _copyPath = await documentFiles.keepAsCopy(temporary, filePath);
     zetaTrail('save as copy: written');
   }
 
@@ -667,7 +767,7 @@ class TomZetaOfficeController extends ChangeNotifier {
   /// is marked in conflict.
   Future<void> checkExternal() async {
     if (_state != TomZetaOfficeState.open) return;
-    final now = await host.files.revisionOf(host.filePath);
+    final now = await documentFiles.revisionOf(filePath);
     final read = _revision;
     if (now == null || read == null || now.sameContent(read)) return;
     if (isDirty) {
@@ -675,7 +775,7 @@ class TomZetaOfficeController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    _notice('${host.name} changed on disk and was reloaded.');
+    _notice('$name changed on disk and was reloaded.');
     await reload();
   }
 
@@ -699,7 +799,7 @@ class TomZetaOfficeController extends ChangeNotifier {
     _switchingTo = null;
     _set(TomZetaOfficeState.processGone);
     _notice(
-      'The web content process showing ${host.name} was ended by the '
+      'The web content process showing $name was ended by the '
       'system; unsaved changes are lost.',
       kind: 'warning',
     );

@@ -7,7 +7,7 @@
 /// the files downloaded once from `cdn.zetaoffice.net` and kept on the
 /// machine; [TomZetaOfficeServer], the local server that hands the page, the
 /// files and the document to the webview. Desktop only (`dart:io`, the
-/// webview plugin).
+/// webview plugin); a browser application imports `web.dart`.
 library;
 
 export 'src/cache.dart' show TomZetaOfficeCache;

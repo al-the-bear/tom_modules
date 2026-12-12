@@ -61,6 +61,10 @@ class TomZetaOfficeCache implements TomZetaOfficeFiles {
   @override
   final String folder;
 
+  /// The files are downloaded and kept here, not by a browser.
+  @override
+  bool get keptByBrowser => false;
+
   /// The CDN folder the files come from.
   final String cdn;
 

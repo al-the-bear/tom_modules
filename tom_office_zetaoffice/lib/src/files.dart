@@ -2,15 +2,17 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 /// What `TomZetaOfficeView` needs from the machine, as interfaces without
-/// `dart:io`: the cached ZetaOffice files ([TomZetaOfficeFiles]), the page
-/// in the webview ([TomZetaOfficeChannel]) and the local server that hands
-/// the files and the document to it ([TomZetaOfficeServing]). The real ones
-/// are in `zetaoffice.dart`, fakes in `testing.dart`.
+/// `dart:io`: ZetaOffice's files ([TomZetaOfficeFiles]), the page in the
+/// webview ([TomZetaOfficeChannel]) and what hands the files and the
+/// document to it ([TomZetaOfficeServing]). The desktop's (a cache and a
+/// local server) are in `tom_office_zetaoffice.dart`, the browser's in
+/// `web.dart`, fakes in `testing.dart`.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:tom_file_session/tom_file_session.dart' show TomBinaryFiles;
 
 /// The state of the cached ZetaOffice files.
 enum TomZetaOfficeCacheState {
@@ -42,12 +44,18 @@ final class TomZetaOfficeCacheStatus {
   final String? reason;
 }
 
-/// The ZetaOffice files on the machine: downloaded once from
+/// ZetaOffice's files: on a desktop downloaded once from
 /// `cdn.zetaoffice.net` after the user confirms, kept with their checksums,
-/// served from [folder].
+/// served from [folder]; in a browser loaded by the browser itself from the
+/// CDN after the user confirms, and kept in its cache ([keptByBrowser]).
 abstract interface class TomZetaOfficeFiles {
-  /// The cache folder (served as the page's `zeta/`).
+  /// The cache folder (served as the page's `zeta/`); in a browser the
+  /// address the page loads ZetaOffice from.
   String get folder;
+
+  /// Whether the browser loads and keeps the files (no download of ours:
+  /// [download] only records the user's consent).
+  bool get keptByBrowser;
 
   /// Checks the cached files against their checksums.
   Future<TomZetaOfficeCacheStatus> status();
@@ -65,6 +73,9 @@ abstract interface class TomZetaOfficeFiles {
 
 /// The download the web spike measured (52.5 MB, Brotli).
 const kZetaOfficeDownloadBytes = 52543023;
+
+/// The host page's assets in the bundle.
+const kZetaOfficeAssets = 'packages/tom_office_zetaoffice/assets/zetaoffice';
 
 /// The webview between Dart and the host page: the real one is the
 /// `TomZetaOfficeView`'s WKWebView, a test gives a fake. Dart never waits on
@@ -88,15 +99,19 @@ abstract interface class TomZetaOfficeChannel {
   Stream<Map<String, Object?>> get messages;
 }
 
-/// The local server of one ZetaOffice tab: the host page, the cached files,
-/// the document, and the two POST routes the saved bytes come back by.
+/// What hands one ZetaOffice tab its page, ZetaOffice's files and the
+/// document, and takes the saved bytes back: on a desktop a local server
+/// (the bytes come by POST), in a browser the application's own assets and
+/// blob URLs (the bytes come as a blob URL in the page's `saved` message,
+/// [takeSaved]).
 abstract interface class TomZetaOfficeServing {
-  /// Starts serving the document at [documentPath] and the files of
-  /// [files]; the saved bytes go to [onSave] and [onSaveCopy]. Returns the
-  /// page's address with its query.
+  /// Starts serving the document at [documentPath], read through [access],
+  /// and the files of [files]; the saved bytes go to [onSave] and
+  /// [onSaveCopy]. Returns the page's address with its query.
   Future<Uri> start({
     required String documentPath,
     required String name,
+    required TomBinaryFiles access,
     required TomZetaOfficeFiles files,
     required FutureOr<void> Function(Uint8List bytes) onSave,
     required FutureOr<void> Function(Uint8List bytes) onSaveCopy,
@@ -104,6 +119,11 @@ abstract interface class TomZetaOfficeServing {
 
   /// The site's origin, for the webview's navigation check.
   Uri? get origin;
+
+  /// The bytes a `saved` message carries as a blob URL (`blob`), handed to
+  /// `onSave` or `onSaveCopy` (`copy`) before the message is acted on;
+  /// nothing when they came another way (POSTed).
+  Future<void> takeSaved(Map<String, Object?> saved);
 
   /// Stops serving.
   Future<void> stop();
