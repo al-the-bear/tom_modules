@@ -114,7 +114,7 @@ order); in the model they are `TomItemWorkflow` fields.
 | `release_phase` | `releasePhase` | a release phase todo | the phase id it serves |
 | `change_item` | `changeItem` | a todo planned into a release | `<product>@<version>#<change item id>`, the id of its entry in the release's `PRM` change set (`CHI-ITEM-<n>`; `tomChangeItemPattern` accepts any list-item id) |
 | `phases` | `phases` | a group | a list of non-empty lists of member ids |
-| `group_kind` | `groupKind` (`TomTodoGroupKind`) | a group | `release`, `release_phase` or `candidates`; none for an ordinary group |
+| `group_kind` | `groupKind` (`TomTodoGroupKind`) | a group | `release`, `release_phase`, `candidates` or `change_set`; none for an ordinary group |
 | `work_type` | `workType` | a group | the process that runs it when queued, or `none` |
 | `remind_target`, `remind_prompt` | `remindTarget`, `remindPrompt` | a todo with a reminder | the reminder also delivered as a prompt to that quest and run |
 | `spec` | `spec` (`TomTodoSpec`) | any todo | the link into the specifications: `provider`, `form` (`change`, `candidate`, `negotiation`, `fork`, `product`), `interface`, `neededBy` (`changeItems`, `features`, `stages`, `byContract`, `byImplementation`), `changeItems`, `generated` (`todo`, `flow`, `flowStatus`, `status`); other keys kept as written |
@@ -170,7 +170,8 @@ dependency change id, `DEP-<n>` (`tomDependencyChangeIdPattern`,
 **What `check()` refuses on one item:**
 - a `group_kind` on a todo that is no group; a release todo without
   `release` or `product`; a release phase todo without `release_phase`; a
-  candidates group without `product`;
+  candidates group without `product`; a change-set group without `release`
+  or `product`;
 - `phases` on a todo that is no group, or not listing every member of
   `comprised_of` exactly once;
 - a reference entry with another field, or whose id is not the record's;

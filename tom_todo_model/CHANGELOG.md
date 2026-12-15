@@ -1,5 +1,16 @@
 # Changelog
 
+## 7.2.0
+
+- **The change-set group.** `TomTodoGroupKind.changeSet` (`group_kind:
+  change_set`): a release's change set while the release is planned or in
+  work, with `release` and `product`; `check()` refuses one without them. It
+  is a member of its product's candidates group until the release is
+  released. The todo schema has the same value.
+
+A new value of `TomTodoGroupKind`: an exhaustive `switch` over it adds the
+case.
+
 ## 7.1.0
 
 - **The dependency change item.** The stored item type `dependency-change`

@@ -58,7 +58,12 @@ enum TomTodoGroupKind {
   releasePhase('release_phase'),
 
   /// A product's candidates group, with `product`.
-  candidates('candidates');
+  candidates('candidates'),
+
+  /// A release's change set while the release is planned or in work: the
+  /// candidates planning takes into it, with `release` and `product`; it is a
+  /// member of its product's candidates group until the release is released.
+  changeSet('change_set');
 
   const TomTodoGroupKind(this.wire);
   final String wire;

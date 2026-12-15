@@ -1808,7 +1808,8 @@ class TomItem {
 
   /// The release model's rules one item can check: a `group_kind` is on a
   /// group, a release todo has `release` and `product`, a release phase todo
-  /// has `release_phase`, a candidates group has `product`, and `phases` is
+  /// has `release_phase`, a candidates group has `product`, a change-set
+  /// group has `release` and `product`, and `phases` is
   /// on a group and lists every member of `comprised_of` exactly once.
   void _checkGroupRules() {
     final wf = workflow;
@@ -1829,6 +1830,10 @@ class TomItem {
           if (wf.releasePhase == null) 'release_phase',
         ],
         TomTodoGroupKind.candidates => [if (wf.product == null) 'product'],
+        TomTodoGroupKind.changeSet => [
+          if (wf.release == null) 'release',
+          if (wf.product == null) 'product',
+        ],
       };
       if (missing.isNotEmpty) {
         throw FormatException(

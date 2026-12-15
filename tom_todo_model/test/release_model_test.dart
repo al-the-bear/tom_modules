@@ -472,6 +472,30 @@ void main() {
       );
     });
 
+    test('a change-set group needs release and product', () {
+      expect(
+        () => group(TomItemWorkflow(groupKind: TomTodoGroupKind.changeSet)),
+        refused('needs release and product'),
+      );
+      expect(
+        () => group(
+          TomItemWorkflow(groupKind: TomTodoGroupKind.changeSet, product: 'p'),
+        ),
+        refused('needs release'),
+      );
+      group(
+        TomItemWorkflow(
+          groupKind: TomTodoGroupKind.changeSet,
+          release: 'p@1.1.0',
+          product: 'p',
+        ),
+      );
+      expect(
+        TomTodoGroupKind.fromWire('change_set'),
+        TomTodoGroupKind.changeSet,
+      );
+    });
+
     test('phases lists every member exactly once', () {
       expect(
         () => group(
