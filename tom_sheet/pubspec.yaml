@@ -1,0 +1,21 @@
+name: tom_sheet
+description: >-
+  A spreadsheet model over tom_formula: the sheet (cells, columns with their
+  widths, rows with their heights), its codec to and from a plain map, row and
+  column insertion and deletion that keep every formula on its cells, and
+  copy, paste, fill and clear as cell writes. License: BSD-3-Clause.
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_modules
+publish_to: none
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  # The formula engine: cells, addresses, references, recalculation.
+  tom_formula:
+    path: ../tom_formula
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6

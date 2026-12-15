@@ -1,0 +1,60 @@
+name: tom_sheet_ui
+description: >-
+  The spreadsheet grid over tom_sheet: a PlutoGrid of a sheet's cells with
+  computed values, the formula bar, per-row heights and column widths,
+  copy, paste and fill, row and column commands, and a hook through which
+  a host draws what its embedded cells hold. The host owns the sheet's
+  storage through an editor interface. License: BSD-3-Clause.
+version: 0.1.0
+publish_to: none
+repository: https://github.com/al-the-bear/tom_modules
+
+environment:
+  sdk: ^3.11.0
+  flutter: ">=1.17.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The sheet model: the sheet, its codec, row and column shifts, the cell
+  # operations.
+  tom_sheet:
+    path: ../tom_sheet
+  # The formula engine the grid computes its values with.
+  tom_formula:
+    path: ../tom_formula
+  # The al-the-bear fork of pluto_grid 8.1.0 with per-row heights (a row's
+  # own height, an embedded row's 4× default). What the branch carries is
+  # recorded in `pluto_grid_fork.yaml` and held by
+  # `test/woneqrb11_fork_conformance_test.dart`; the change is offered
+  # upstream as a pull-request candidate. Back to pub.dev once a release
+  # draws per-row heights. A git dependency: this package cannot be
+  # published to pub.dev while it takes the fork.
+  pluto_grid:
+    git:
+      url: https://github.com/al-the-bear/tom_pluto_grid.git
+      ref: tom/8.1.0-row-heights
+  # The editing-surface marker a cell editor is drawn in.
+  tom_ui_support:
+    path: ../tom_ui_support
+  # Texts and authorization: the components read their texts by id under
+  # the scope the grid is constructed in.
+  tom_flutter_ui:
+    path: ../../core/tom_flutter_ui
+  # TomTexts: the command labels, texts outside widgets, read under the
+  # grid's scope.
+  tom_core_kernel_base:
+    path: ../../core/tom_core_kernel_base
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  # The fork conformance test reads pluto_grid_fork.yaml.
+  yaml: ^3.1.0
+  # The package's own texts installed in tests, and the coverage checks.
+  tom_resource_testing:
+    path: ../../core/tom_resource_testing
+
+flutter:
+  uses-material-design: true
