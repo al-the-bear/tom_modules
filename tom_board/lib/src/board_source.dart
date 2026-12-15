@@ -17,6 +17,10 @@ abstract final class BoardItemKeys {
   static const priority = 'priority';
   static const due = 'due';
   static const tags = 'tags';
+
+  /// The item's types (D1 §3.1): the stored ones and those the item alone
+  /// tells (`email`), by their wire names.
+  static const type = 'type';
 }
 
 /// An item's property [key], by the workspace todo schema's field names;
@@ -33,6 +37,7 @@ Object? boardItemProperty(TomItem item, String key) => switch (key) {
   BoardItemKeys.due => item.due,
   'estimate' => item.estimate,
   BoardItemKeys.tags => item.tags,
+  BoardItemKeys.type => [for (final t in item.types()) t.wire],
   'dependencies' => item.dependencies,
   'blocked_by' => item.blockedBy,
   'blocked_until' => item.blockedUntil,
