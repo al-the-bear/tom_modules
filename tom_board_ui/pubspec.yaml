@@ -1,0 +1,50 @@
+name: tom_board_ui
+description: >-
+  The kanban board widget over tom_board: columns by condition or manual
+  order, cards that move by drag or menu, column management and the
+  condition editor over a match grammar. The host owns the board's storage
+  and the items' writes through callbacks. License: BSD-3-Clause.
+version: 0.1.0
+publish_to: none
+repository: https://github.com/al-the-bear/tom_modules
+
+environment:
+  sdk: ^3.11.0
+  flutter: ">=1.17.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The board model: its columns, pins, projection and drop planning.
+  tom_board:
+    path: ../tom_board
+  # The match grammar the condition editor writes conditions in.
+  tom_query:
+    path: ../../basics/tom_query
+  # The item a card stands for.
+  tom_todo_model: ^7.0.0
+  # The badges of an item card.
+  tom_todo_ui:
+    path: ../tom_todo_ui
+  # The notice a refused move is reported with.
+  tom_ui_support:
+    path: ../tom_ui_support
+  # Texts and authorization: the components read their texts by id under
+  # the scope the board is constructed in.
+  tom_flutter_ui:
+    path: ../../core/tom_flutter_ui
+  # TomTexts: the refusals, texts outside widgets, read under the board's
+  # scope.
+  tom_core_kernel_base:
+    path: ../../core/tom_core_kernel_base
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  # The package's own texts installed in tests, and the coverage checks.
+  tom_resource_testing:
+    path: ../../core/tom_resource_testing
+
+flutter:
+  uses-material-design: true

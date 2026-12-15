@@ -1,0 +1,23 @@
+name: tom_board
+description: >-
+  Boards over items: columns by a `match:` condition or by a manual order,
+  a live projection of records and their items into those columns, and the
+  planning of a drop into a condition column. Pure Dart, over any item
+  source; the widget is tom_board_ui.
+version: 0.1.0
+publish_to: none
+repository: https://github.com/al-the-bear/tom_modules
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  # The `match:` grammar a condition column is written in, and the sort keys.
+  tom_query:
+    path: ../../basics/tom_query
+  # The item a card stands for.
+  tom_todo_model: ^7.0.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6
