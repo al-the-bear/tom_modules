@@ -1,0 +1,45 @@
+name: tom_storage_ui
+description: >-
+  Opening and saving across storage tiers: the location picker over local
+  folders, GitHub and git repositories, the dialogs that name a file or a
+  place in each, the open, save and save-as flows with the access-token step
+  and the report of a refused step — parameterised by the kinds of file an
+  application offers. License: BSD-3-Clause.
+version: 0.1.0
+publish_to: none
+repository: https://github.com/al-the-bear/tom_modules
+
+environment:
+  sdk: ^3.11.0
+  flutter: ">=1.17.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The locators of each tier (TomGitHubLocator, TomGitLocator), the
+  # storage location and the storage outcomes.
+  tom_core_storage:
+    path: ../../core/tom_core_storage
+  # The access-token step a remote step runs inside.
+  tom_credentials_ui:
+    path: ../tom_credentials_ui
+  # The notice a refused step is shown and logged from.
+  tom_basics: ">=3.3.0"
+  # Texts and authorization: the components read their texts by id under
+  # the scope the dialogs are shown in.
+  tom_flutter_ui:
+    path: ../../core/tom_flutter_ui
+  # TomTexts: texts outside widgets, read under the module's scope.
+  tom_core_kernel_base:
+    path: ../../core/tom_core_kernel_base
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  # The package's own texts installed in tests, and the coverage checks.
+  tom_resource_testing:
+    path: ../../core/tom_resource_testing
+
+flutter:
+  uses-material-design: true
