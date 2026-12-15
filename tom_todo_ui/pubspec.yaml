@@ -1,9 +1,10 @@
 name: tom_todo_ui
 description: >-
   Todo widgets over tom_todo_model: the todo row, its badges and the details
-  editor, and the editor of a *.todo.yaml file with validation, archive and
-  delete, and the aggregate over a folder's todo files. License: BSD-3-Clause.
-version: 0.2.0
+  editor, the checklist editor over a list of todos, and the editor of a
+  *.todo.yaml file with validation, archive and delete, and the aggregate
+  over a folder's todo files. License: BSD-3-Clause.
+version: 0.3.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
@@ -28,11 +29,22 @@ dependencies:
   tom_todo_model: ^7.0.0
   tom_ui_support:
     path: ../tom_ui_support
+  # Texts and authorization of the checklist and the transfer bar, read by
+  # id under the scope they are constructed in.
+  tom_flutter_ui:
+    path: ../../core/tom_flutter_ui
+  tom_core_kernel_base:
+    path: ../../core/tom_core_kernel_base
+  # A new todo's id.
+  uuid: ^4.0.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # The package's own texts installed in tests, and the coverage checks.
+  tom_resource_testing:
+    path: ../../core/tom_resource_testing
 
 flutter:
   uses-material-design: true

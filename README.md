@@ -36,7 +36,7 @@ applications share, each package one purpose:
 | [`tom_office_editor`](tom_office_editor/) | The office editor over the installed LibreOffice (LibreOfficeKit in the helper `tom_office_host`, protocol 1): tiles, input, the ribbon, LibreOffice's dialogs, the controller and host interface, detection and the helper launcher. Not published. |
 | [`tom_office_zetaoffice`](tom_office_zetaoffice/) | The office editor's ZetaOffice route (LibreOffice compiled to WebAssembly) in the Tom webview fork, on the office editor's host; ZetaOffice downloaded once and cached. Not published. |
 | [`tom_board_ui`](tom_board_ui/) | The kanban board widget over `tom_board`: columns and cards, moving by drag or menu, column management, the condition editor over a match grammar. Not published. |
-| [`tom_todo_ui`](tom_todo_ui/) | The todo row, badges and details editor, and the `*.todo.yaml` file editor. |
+| [`tom_todo_ui`](tom_todo_ui/) | The todo row, badges and details editor, the checklist editor over a list of todos, and the `*.todo.yaml` file editor. |
 | [`tom_agentic_ui`](tom_agentic_ui/) | The agent and chat UI over `tom_core_agentic`: the composer with its placeholder preview, the send controller and reconnect banner, the prompt queue and trail, the agent connection picker, the change log and its review. |
 | [`tom_ai_trail_ui`](tom_ai_trail_ui/) | The live trails of AI sessions over `tom_llm`, as a panel, a chip or a phone sheet. |
 

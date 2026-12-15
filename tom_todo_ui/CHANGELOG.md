@@ -1,6 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+- **The checklist editor** (`TomTodoChecklist`), taken out of Webwork
+  (`tom_webwork_todos`) and made a list of `TomItem`s with one typed edit per
+  act (`TomChecklistEdit`: insert, retitle, status change, reorder, remove,
+  details), the host storing each as one write: rows drawn with `TomTodoRow`,
+  Enter inserts the next row, an open row written only with a title, the done
+  group, delete asking first when something names the todo
+  (`TomTodoReferrer`), the focused todo, and a host's moving and copying
+  through `TomTodoChecklistTransfer`.
+- `TomTodoTransferBar`: the select, cut, copy and paste bar, drawn by the
+  checklist and by a todo file's host.
+- `TomTodoCopyRow`: a todo row whose edits come back as copies.
+- Texts and authorization of these components in `lib/resources/`
+  (`tom_todo_ui_en.json`, `tom_todo_ui_auth.json`), with coverage tests for
+  them and graded widget tests.
+- Takes `tom_flutter_ui`, `tom_core_kernel_base` and `uuid`.
 
 - `tom_todo_model` ^7.0.0: the status `failed` has its badge and icon
   (`Icons.error_outline`), the `issues` file family its filter label.

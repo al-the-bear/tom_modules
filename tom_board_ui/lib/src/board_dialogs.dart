@@ -599,8 +599,10 @@ class _MoveDialog extends TomStatelessWidget {
             ? TomSimpleDialogOption(
                 key: Key('tom-board-move-to-$index'),
                 tomId: 'moveCard.hereOption',
+                // The option's caption is its child (i18n.md § 3): a
+                // TomText with the option's own id reads its label.
                 child: TomText(
-                  tomId: 'moveCard.hereText',
+                  tomId: 'moveCard.hereOption',
                   params: {'column': column.name},
                 ),
               )
@@ -608,7 +610,10 @@ class _MoveDialog extends TomStatelessWidget {
                 key: Key('tom-board-move-to-$index'),
                 tomId: 'moveCard.columnOption',
                 onPressed: () => Navigator.pop(context, index),
-                child: Text(column.name),
+                child: TomText(
+                  tomId: 'moveCard.columnOption',
+                  params: {'column': column.name},
+                ),
               ),
     ],
   );
