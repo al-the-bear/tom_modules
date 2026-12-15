@@ -1,0 +1,54 @@
+name: tom_annotations_ui
+description: >-
+  The UI of tom_annotations: the annotation panel over an anchor the host
+  resolves (comments with threads and resolution, anchored todos and
+  appointments, each write reversible in the host's history), the controller
+  that keeps one store per folder open, the backend migration and container
+  conversion panel, the undelivered-annotations indicator, and the editor
+  registry a host fills with its todo row and appointment editor.
+  License: BSD-3-Clause.
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_modules
+publish_to: none
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The model, the stores, backend selection and migration, the sync unit.
+  tom_annotations:
+    path: ../tom_annotations
+  # The storage port and the identity a write is attributed to.
+  tom_core_storage:
+    path: ../../core/tom_core_storage
+  # The sync unit and retry member contracts the controller hands the host.
+  tom_core_sync:
+    path: ../../core_extension/tom_core_sync
+  # Appointments and the clock they are drawn in.
+  tom_calendar_model:
+    path: ../tom_calendar_model
+  # The shared todo model a todo annotation carries.
+  tom_todo_model: ^7.0.0
+  # Texts and authorization: the components read their texts by id under
+  # the scope they are constructed in.
+  tom_flutter_ui:
+    path: ../../core/tom_flutter_ui
+  # TomTexts: texts outside widgets, read under the module's scope.
+  tom_core_kernel_base:
+    path: ../../core/tom_core_kernel_base
+  uuid: ^4.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  # The package's own texts installed in tests, and the coverage checks.
+  tom_resource_testing:
+    path: ../../core/tom_resource_testing
+  # Diagnostics sinks the controller and migration tests read back.
+  tom_basics: ">=3.3.0"
+
+flutter:
+  uses-material-design: true
