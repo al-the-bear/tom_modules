@@ -73,8 +73,20 @@ document section.
     so a change made outside is taken in and reported, never written over;
     the file's text comes through `TomTodoFileText` (the application binds
     the file; `TomMemoryTodoFileText` holds it in memory).
+  - `TomInMemoryItemStore` — items in memory with their container, holding
+    every field unless narrowed (`heldFields`): tests, a scratch store, an
+    application that persists the items itself.
   - `TomInMemoryMailStore` — emails in memory (the base fields, `mail`,
     `people`), for tests: nothing here reads real mail.
+  - `TomItemIndex` — the item index (D2 §6a) under `tom_query`'s
+    `TomIndex` contract: one entry per item of every loaded store
+    (`TomItemIndex.load(stores, contextOf:)`, the application answering each
+    item's computed-type context), in store order, its owner the home
+    container and its origin the store; `valueOf` answers the facets as
+    `tom_query`'s predicates test them (dates as `DateTime`, `type` the item
+    types), so `query` takes a board's or a smart list's condition as it
+    stands; `follow` keeps it current from every store's `watch`, re-reading
+    the item a change names, and `changes` says when it moved.
   - `TomItemIndexEntry` — what the item index gathers per item: id, store,
     home, types, headline, description, the todo fields, tags, dependencies,
     memberships; `valueOf(facet)` in wire form.
@@ -96,7 +108,7 @@ document section.
   `workflow`, `TomTodoFileEntry.todo` → `item`, `TomTodoFile.todos` →
   `items`, `withTodo` → `withItem`). See the CHANGELOG for the upgrade.
 
-The package reaches no `dart:io` and no Flutter: it works on the text of a
+It depends on `tom_query` (the index contract) and reaches no `dart:io` and no Flutter: it works on the text of a
 file, and reading and writing the file is the application's. A browser build
 can use it.
 

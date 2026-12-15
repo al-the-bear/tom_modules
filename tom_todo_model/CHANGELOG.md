@@ -1,5 +1,15 @@
 # Changelog
 
+## 7.3.0
+
+- **The item index.** `TomItemIndex`: one `TomItemIndexEntry` per item of
+  every loaded store, under `tom_query`'s `TomIndex` contract (`entries`,
+  `valueOf`, `properties`, `query`), computed types answered from the
+  application's `contextOf`; `follow` converges it from the stores'
+  `watch`, `changes` reports it. A new dependency on `tom_query`.
+- **The in-memory item store.** `TomInMemoryItemStore`: any items, their
+  containers, `heldFields` narrowable, read-only refusing every write.
+
 ## 7.2.0
 
 - **The change-set group.** `TomTodoGroupKind.changeSet` (`group_kind:
