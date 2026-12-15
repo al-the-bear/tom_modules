@@ -1,10 +1,11 @@
 name: tom_calendar_ui
 description: >-
-  Calendar editing widgets over tom_calendar_model: date and time fields that
-  read and write UTC storage in the time frame the host gives, the repeat
-  control for the recurrence subset, and the appointment editor. License:
-  BSD-3-Clause.
-version: 0.1.0
+  Calendar widgets over tom_calendar_model: date and time fields that read
+  and write UTC storage in the time frame the host gives, the repeat control
+  for the recurrence subset, the appointment editor, and the calendar view
+  (month, two-week and week grid with the day list, editing in place) over a
+  host's occurrences. License: BSD-3-Clause.
+version: 0.2.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
@@ -16,11 +17,25 @@ dependencies:
   # The recurrence rule, time frame and clock the fields edit.
   tom_calendar_model:
     path: ../tom_calendar_model
+  # The grid of the calendar view.
+  intl: ^0.20.2
+  table_calendar: ^3.2.0
+  # Texts and authorization of the calendar view, read by id under the scope
+  # it is constructed in.
+  tom_flutter_ui:
+    path: ../../core/tom_flutter_ui
+  tom_core_kernel_base:
+    path: ../../core/tom_core_kernel_base
+  # A new appointment's id.
+  uuid: ^4.0.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # The package's own texts installed in tests, and the coverage checks.
+  tom_resource_testing:
+    path: ../../core/tom_resource_testing
 
 flutter:
   uses-material-design: true
