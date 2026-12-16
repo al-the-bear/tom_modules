@@ -1,0 +1,22 @@
+BEGIN:VCARD
+VERSION:4.0
+UID:urn:uuid:0f3c2b1a-0000-4000-8000-000000000001
+KIND:individual
+FN:Émilie du Châtelet
+N:du Châtelet;Émilie;Gabrielle,Le Tonnelier de Breteuil;Marquise;
+NICKNAME:Émilie,La divine
+ADR;TYPE=home;PREF=1;LABEL="Château de Cirey^nCirey-sur-Blaise":;;Château de Cirey;Cirey-sur-Blaise;;52110;France
+TEL;VALUE=uri;TYPE=voice,cell;PREF=1:tel:+33-1-23-45-67-89
+EMAIL;TYPE=work:emilie@cirey.example
+GENDER:F
+LANG;PREF=1:fr
+IMPP;PREF=1:xmpp:emilie@cirey.example
+X-SOCIALPROFILE;TYPE=mastodon:https://social.example/@emilie
+ORG;SORT-AS="Cirey":Château de Cirey;Bibliothèque;Physique
+ROLE:Translator of Newton
+BDAY:--1217
+ANNIVERSARY:17250620
+NOTE:Translated the Principia into French\; her commentary added the conservation of energy.
+CATEGORIES:Science
+REV:20261118T090000Z
+END:VCARD

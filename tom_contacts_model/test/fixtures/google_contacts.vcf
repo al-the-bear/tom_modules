@@ -1,0 +1,23 @@
+BEGIN:VCARD
+VERSION:3.0
+FN:Grace Hopper
+N:Hopper;Grace;Brewster Murray;Rear Admiral;
+EMAIL;TYPE=INTERNET;TYPE=WORK:grace@navy.example
+EMAIL;TYPE=INTERNET:hopper@example.org
+TEL;TYPE=CELL:+1 202-555-0143
+ADR;TYPE=WORK:;;1000 Navy Pentagon;Washington;DC;20350;United States
+ORG:United States Navy
+TITLE:Computer Scientist
+BDAY:1906-12-09
+URL:https://www.example.org/hopper
+NOTE:Coined "debugging"; said: it's easier to ask forgiveness\, than permission.
+CATEGORIES:myContacts,Navy
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Linus
+N:;Linus;;;
+TEL;TYPE=HOME:+358 40 123 4567
+item1.X-ABLabel:
+CATEGORIES:myContacts
+END:VCARD

@@ -1,0 +1,19 @@
+name: tom_contacts_model
+description: >-
+  Contacts as vCard 4.0 records, property by property: the record with its
+  parameters and every unknown or X- property kept, a .vcf reader and writer
+  (RFC 6350, vCard 3.0 read as well), import matched by UID, merge per record
+  by UID, and the map form a document stores a contacts list in.
+  License: BSD-3-Clause.
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_modules
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  uuid: ^4.0.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6
