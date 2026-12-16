@@ -1,5 +1,14 @@
 # Changelog
 
+## 7.5.0
+
+- **`status` of an item that is no todo.** The flat form writes no
+  `status` for an item whose stored types hold no `todo` and whose status
+  is `none`, and an absent `status` reads as `none` on such an item (still
+  `not-started` on a todo). Webwork documents store their items in this form
+  (webwork 05a_woneb15), most of them no todos. No workspace todo file has
+  `item_types`, so none reads differently.
+
 ## 7.4.0
 
 - **`filed_by.item`.** `TomTodoFiledBy.item`: the queue item whose turn filed

@@ -35,7 +35,8 @@ document section.
     not work itself), or `none` — an item currently not treated as a todo,
     which stays out of the todo and reminder handling until it gets a todo
     status. `TomTodoStatus.isOpen`, `needsAttention` and `isTerminal` group
-    them.
+    them. In the flat form an absent `status` is `not-started` on a todo and
+    `none` on an item whose `item_types` holds no `todo`, which writes none.
   - **Item types.** `todo`, `reminder`, `issue` and `dependency-change` are stored (`itemTypes`);
     `journal-entry`, `mindmap-node` and `email` are computed by
     `types([TomItemTypeContext])` from the item's memberships, its home and

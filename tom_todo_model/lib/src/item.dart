@@ -1970,8 +1970,10 @@ class TomItem {
 
   // ── field lists ────────────────────────────────────────────────────────
 
-  /// The record's top-level keys in D1 §3.1 order (the D1 codec's
-  /// field-order table).
+  /// The item's fields with the planning, dependency, link and workflow
+  /// fields gathered into groups — the grouped layout Webwork documents once
+  /// used. No store writes it now: a Webwork document stores an item in the
+  /// flat form ([toMap], [fields]) like a todo file.
   static const List<String> recordFields = [
     'id',
     'item_types',
@@ -2152,9 +2154,11 @@ class TomItem {
 
   /// The item in the flat todo-file form, set fields only, in [fields]
   /// order. Nothing set is lost: every field that holds something is here.
-  /// `status` is always written; `resources: []` is kept (it claims
-  /// nothing); the stored type `todo` alone — what every todo-file item is —
-  /// is not written. A reference entry is written as `id` and `ref` only.
+  /// `status` is written except `none` on an item that is not a todo, which
+  /// is what an absent `status` reads as there; `resources: []` is kept (it
+  /// claims nothing); the stored type `todo` alone — what every todo-file
+  /// item is — is not written, and an item with no stored type writes
+  /// `item_types: []`. A reference entry is written as `id` and `ref` only.
   Map<String, Object?> toMap() =>
       ref != null ? {'id': id, 'ref': ref} : _flatMap();
 
@@ -2167,6 +2171,9 @@ class TomItem {
     final writeTypes =
         !(storedTypes.length == 1 &&
             storedTypes.single == TomTodoItemTypes.todo);
+    final writeStatus =
+        status != TomTodoStatus.none ||
+        storedTypes.contains(TomTodoItemTypes.todo);
     final map = <String, Object?>{
       'id': id,
       if (writeTypes && storedTypes.isNotEmpty) 'item_types': storedTypes,
@@ -2174,7 +2181,7 @@ class TomItem {
       'title': headline,
       'summary': ?summary,
       'description': ?description,
-      'status': status.wire,
+      if (writeStatus) 'status': status.wire,
       if (priority != null) 'priority': priority!.wire,
       if (flag) 'flag': true,
       if (_start != null) 'start': encodeDate(_start!),
@@ -2238,8 +2245,9 @@ class TomItem {
   }
 
   /// Parses an item in the flat todo-file form. A key outside [fields] is a
-  /// format error. An absent `title` reads as empty, an absent `status` as
-  /// `not-started`, an absent `item_types` as `[todo]`; a computed type in
+  /// format error. An absent `title` reads as empty, an absent `item_types`
+  /// as `[todo]`, an absent `status` as `not-started` on a todo and `none` on
+  /// an item whose `item_types` holds no `todo`; a computed type in
   /// `item_types` is ignored.
   static TomItem fromMap(Map<dynamic, dynamic> map) {
     for (final key in map.keys) {
@@ -2272,23 +2280,26 @@ class TomItem {
     );
     final presentation = map['presentation'];
     final children = map['children'];
+    final itemTypes = types == null
+        ? const [TomTodoItemTypes.todo]
+        : [
+            for (final t in _strings(types))
+              if (TomItemType.tryWire(t)?.computed != true) t,
+          ];
     return TomItem(
       id: id,
       ref: ref?.toString(),
       headline: title,
-      itemTypes: types == null
-          ? const [TomTodoItemTypes.todo]
-          : [
-              for (final t in _strings(types))
-                if (TomItemType.tryWire(t)?.computed != true) t,
-            ],
+      itemTypes: itemTypes,
       summary: map['summary'] as String?,
       description: map['description'] as String?,
       categories: _strings(map['categories']),
       tags: _strings(map['tags']),
-      status: status == null
+      status: status != null
+          ? TomTodoStatus.fromWire(status.toString())
+          : itemTypes.contains(TomTodoItemTypes.todo)
           ? TomTodoStatus.notStarted
-          : TomTodoStatus.fromWire(status.toString()),
+          : TomTodoStatus.none,
       priority: priority == null
           ? null
           : TomTodoPriority.fromWire(priority.toString()),

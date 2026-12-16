@@ -279,6 +279,45 @@ void main() {
       expect(tomApplyDecisionRule(item, previous: previous), isFalse);
       expect(item.status, TomTodoStatus.none);
     });
+
+    test('ITEM-S2: an item that is no todo writes no status and reads back '
+        'as none; a todo writes none, and an absent status is not-started '
+        'on a todo', () {
+      final note = TomItem(
+        id: 'n',
+        itemTypes: const [],
+        status: TomTodoStatus.none,
+      );
+      expect(note.toMap(), {'id': 'n', 'item_types': <String>[], 'title': ''});
+      expect(TomItem.fromMap(note.toMap()).status, TomTodoStatus.none);
+      expect(TomItem.fromMap(note.toMap()).itemTypes, isEmpty);
+
+      final reminder = TomItem(
+        id: 'r',
+        itemTypes: const ['reminder'],
+        status: TomTodoStatus.none,
+      );
+      expect(reminder.toMap().containsKey('status'), isFalse);
+      expect(TomItem.fromMap(reminder.toMap()).status, TomTodoStatus.none);
+
+      final started = TomItem(
+        id: 's',
+        itemTypes: const [],
+        status: TomTodoStatus.notStarted,
+      );
+      expect(started.toMap()['status'], 'not-started');
+
+      final todo = TomItem(id: 't', status: TomTodoStatus.none);
+      expect(todo.toMap()['status'], 'none');
+      expect(TomItem.fromMap({'id': 't'}).status, TomTodoStatus.notStarted);
+      expect(
+        TomItem.fromMap({
+          'id': 't',
+          'item_types': ['todo', 'reminder'],
+        }).status,
+        TomTodoStatus.notStarted,
+      );
+    });
   });
 
   group('ITEM-C 3.x compatibility', () {
