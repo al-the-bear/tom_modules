@@ -144,9 +144,19 @@ class CalendarRecurrenceEditing {
 
   /// [start] is the series' start: a yearly rule restating its date is
   /// interpretable , and only the start can say so.
-  static bool isInterpretable(String? rrule, {DateTime? start}) =>
-      rrule == null ||
-      CalendarRecurrenceRule.tryParse(rrule, start: start) != null;
+  ///
+  /// The forms a repeated item's rule needs — a `BYMONTH` on `YEARLY`, a
+  /// `BYSETPOS`, the last day (`BYMONTHDAY=-1`) — are read and expanded, but
+  /// these controls do not offer them: they are shown as read-only text, so
+  /// the editor never rewrites one into a rule it can express.
+  static bool isInterpretable(String? rrule, {DateTime? start}) {
+    if (rrule == null) return true;
+    final rule = CalendarRecurrenceRule.tryParse(rrule, start: start);
+    return rule != null &&
+        rule.byMonth == null &&
+        rule.bySetPos == null &&
+        rule.byMonthDay.every((d) => d > 0);
+  }
 
   /// [rule] with every day it names moved by [days] (-1, 0 or 1).
   ///
@@ -178,8 +188,13 @@ class CalendarRecurrenceEditing {
       count: rule.count,
       until: rule.until,
       byDay: byDay,
-      byMonthDay: [for (final d in rule.byMonthDay) (d - 1 + days) % 31 + 1]
-        ..sort(),
+      byMonthDay: [
+        for (final d in rule.byMonthDay)
+          // The last day stays the last day.
+          d < 0 ? d : (d - 1 + days) % 31 + 1,
+      ]..sort(),
+      byMonth: rule.byMonth,
+      bySetPos: rule.bySetPos,
     );
   }
 }

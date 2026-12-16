@@ -3,8 +3,13 @@
 /// An RRULE is stored **verbatim** on the appointment ("degrade,
 /// never delete") and is interpreted only if it falls inside the
 /// supported subset — `FREQ`, `INTERVAL`, `COUNT`, `UNTIL`, `BYDAY`,
-/// `BYMONTHDAY`, and on `YEARLY` a `BYMONTH` + `BYMONTHDAY` pair that restates
-/// the start's date. Anything else parses to `null`, which makes the series
+/// `BYMONTHDAY`, on `YEARLY` a `BYMONTH` + `BYMONTHDAY` pair that restates
+/// the start's date, and the forms a repeated item's rule needs: the last day
+/// of the month (`BYMONTHDAY=-1`), a day 29–31 that falls back to a shorter
+/// month's last (`BYMONTHDAY=28,…,d;BYSETPOS=-1`), the first or last working
+/// day (`BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1` or `-1`), and each of these and an
+/// ordinal weekday on `YEARLY` with one `BYMONTH`. Anything else parses to
+/// `null`, which makes the series
 /// render as its base occurrence while the rule survives an export→import
 /// round-trip untouched.
 ///
@@ -48,6 +53,14 @@ class CalendarRecurrenceRule {
   final List<CalendarByDay> byDay;
   final List<int> byMonthDay;
 
+  /// On `YEARLY`: the month the rule falls in, when it is not the start's
+  /// (`BYMONTH`); null otherwise.
+  final int? byMonth;
+
+  /// Which of a period's candidates the rule takes (`BYSETPOS`): 1 the first,
+  /// -1 the last; null for all of them.
+  final int? bySetPos;
+
   const CalendarRecurrenceRule({
     required this.freq,
     this.interval = 1,
@@ -55,6 +68,8 @@ class CalendarRecurrenceRule {
     this.until,
     this.byDay = const [],
     this.byMonthDay = const [],
+    this.byMonth,
+    this.bySetPos,
   });
 
   /// Guard against an unbounded rule with a far-future window.
@@ -97,7 +112,16 @@ class CalendarRecurrenceRule {
   /// * `BYMONTH` anywhere else;
   /// * `BYMONTHDAY` on `WEEKLY`, and an ordinal weekday on `WEEKLY`;
   /// * on `MONTHLY`: more than one `BYDAY` or `BYMONTHDAY` value, both parts
-  ///   together, or a plain (ordinal-less) weekday.
+  ///   together, or a plain (ordinal-less) weekday — except the item forms
+  ///   below;
+  /// * `BYSETPOS` other than `-1` after the run `BYMONTHDAY=28,…,d` (d 29–31)
+  ///   or `1`/`-1` after `BYDAY=MO,TU,WE,TH,FR`; a negative `BYMONTHDAY`
+  ///   other than a lone `-1`.
+  ///
+  /// The item forms, on `MONTHLY` and on `YEARLY` with exactly one `BYMONTH`:
+  /// `BYMONTHDAY=-1`, `BYMONTHDAY=28,…,d;BYSETPOS=-1`,
+  /// `BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1` (or `-1`), and on `YEARLY` one ordinal
+  /// weekday (`BYDAY=2TU`).
   ///
   /// A refusal is not a loss: callers keep the verbatim string.
   static CalendarRecurrenceRule? tryParse(String rrule, {DateTime? start}) {
@@ -108,6 +132,7 @@ class CalendarRecurrenceRule {
     final byDay = <CalendarByDay>[];
     final byMonthDay = <int>[];
     final byMonth = <int>[];
+    int? bySetPos;
     final named = <String>{};
 
     for (final part in rrule.split(';')) {
@@ -152,46 +177,75 @@ class CalendarRecurrenceRule {
             if (n == null || n < 1 || n > 12) return null;
             byMonth.add(n);
           }
+        case 'BYSETPOS':
+          final n = int.tryParse(value);
+          if (n != 1 && n != -1) return null;
+          bySetPos = n;
         default:
-          // BYSETPOS, WKST, BYWEEKNO, … — outside the subset.
+          // WKST, BYWEEKNO, BYHOUR, … — outside the subset.
           return null;
       }
     }
     if (freq == null) return null;
     if (count != null && until != null) return null;
+    if (byMonthDay.any((d) => d < 0) &&
+        !(byMonthDay.length == 1 && byMonthDay.single == -1)) {
+      return null;
+    }
+    final itemForm = _itemForm(byDay, byMonthDay, bySetPos);
+    if (bySetPos != null &&
+        (itemForm == null ||
+            freq == CalendarRecurrenceFreq.daily ||
+            freq == CalendarRecurrenceFreq.weekly)) {
+      return null;
+    }
+    int? month;
     if (byMonth.isNotEmpty) {
-      // A yearly rule whose month and day restate the
-      // start's date is plain `FREQ=YEARLY` and parses to it. Any other use of
-      // BYMONTH — another month, several, without a day, or on another
-      // frequency — expands to dates the subset does not express.
-      final day = start?.toUtc();
-      if (freq != CalendarRecurrenceFreq.yearly ||
-          day == null ||
-          byMonth.length != 1 ||
-          byMonthDay.length != 1 ||
-          byDay.isNotEmpty ||
-          byMonth.single != day.month ||
-          byMonthDay.single != day.day) {
+      if (freq != CalendarRecurrenceFreq.yearly || byMonth.length != 1) {
         return null;
       }
-      byMonthDay.clear();
+      final day = start?.toUtc();
+      if (itemForm != null ||
+          (byDay.length == 1 &&
+              byDay.single.ordinal != null &&
+              byMonthDay.isEmpty)) {
+        // A yearly item form: the month is part of the rule.
+        month = byMonth.single;
+      } else if (day != null &&
+          byMonthDay.length == 1 &&
+          byDay.isEmpty &&
+          byMonth.single == day.month &&
+          byMonthDay.single == day.day) {
+        // A yearly rule whose month and day restate the start's date is
+        // plain `FREQ=YEARLY` and parses to it.
+        byMonthDay.clear();
+      } else {
+        // Any other use of BYMONTH expands to dates the subset does not
+        // express.
+        return null;
+      }
     }
     switch (freq) {
       case CalendarRecurrenceFreq.daily:
-      case CalendarRecurrenceFreq.yearly:
-        // A yearly rule repeats the start date; BYDAY/BYMONTHDAY there would
-        // need BYMONTH/BYWEEKNO semantics the subset does not carry.
         if (byDay.isNotEmpty || byMonthDay.isNotEmpty) return null;
+      case CalendarRecurrenceFreq.yearly:
+        // A yearly rule repeats the start date, or names its month and one
+        // of the item forms.
+        if (month == null && (byDay.isNotEmpty || byMonthDay.isNotEmpty)) {
+          return null;
+        }
       case CalendarRecurrenceFreq.weekly:
         if (byMonthDay.isNotEmpty) return null;
         if (byDay.any((d) => d.ordinal != null)) return null;
       case CalendarRecurrenceFreq.monthly:
         // Exactly one of: one ordinal weekday (`2TU`, `-1FR`), one day of the
-        // month, or neither (the start's day of the month). A plain `TU` on a
-        // monthly rule means *every* Tuesday of the month in RFC 5545, which
-        // the subset does not express.
-        if (byDay.length + byMonthDay.length > 1) return null;
-        if (byDay.any((d) => d.ordinal == null)) return null;
+        // month, an item form, or neither (the start's day of the month). A
+        // plain `TU` on a monthly rule means *every* Tuesday of the month in
+        // RFC 5545, which the subset expresses only as the working-day form.
+        if (itemForm == null) {
+          if (byDay.length + byMonthDay.length > 1) return null;
+          if (byDay.any((d) => d.ordinal == null)) return null;
+        }
     }
     byDay.sort((a, b) {
       final byOrdinal = (a.ordinal ?? 0).compareTo(b.ordinal ?? 0);
@@ -205,12 +259,49 @@ class CalendarRecurrenceRule {
       until: until,
       byDay: List.unmodifiable(byDay),
       byMonthDay: List.unmodifiable(byMonthDay),
+      byMonth: month,
+      bySetPos: bySetPos,
     );
+  }
+
+  /// Whether [byDay], [byMonthDay] and [bySetPos] are one of the item forms
+  /// a `BYSETPOS` belongs to — the working day or the 28-to-d run — or the
+  /// last day (`BYMONTHDAY=-1`); null when they are none of them.
+  static String? _itemForm(
+    List<CalendarByDay> byDay,
+    List<int> byMonthDay,
+    int? bySetPos,
+  ) {
+    if (byDay.isEmpty &&
+        bySetPos == null &&
+        byMonthDay.length == 1 &&
+        byMonthDay.single == -1) {
+      return 'last-day';
+    }
+    if (byDay.isEmpty && bySetPos == -1 && byMonthDay.length >= 2) {
+      final last = byMonthDay.last;
+      if (last < 29 || last > 31 || byMonthDay.length != last - 27) {
+        return null;
+      }
+      for (var i = 0; i < byMonthDay.length; i++) {
+        if (byMonthDay[i] != 28 + i) return null;
+      }
+      return 'day-run';
+    }
+    if (byMonthDay.isEmpty &&
+        bySetPos != null &&
+        byDay.length == 5 &&
+        byDay.every((d) => d.ordinal == null)) {
+      final days = byDay.map((d) => d.weekday).toList()..sort();
+      if (days.join(',') == '1,2,3,4,5') return 'working-day';
+    }
+    return null;
   }
 
   /// The RRULE value for this rule — the inverse of [tryParse].
   ///
-  /// The part order is fixed (`FREQ;INTERVAL;COUNT;UNTIL;BYDAY;BYMONTHDAY`)
+  /// The part order is fixed
+  /// (`FREQ;INTERVAL;COUNT;UNTIL;BYMONTH;BYDAY;BYMONTHDAY;BYSETPOS`)
   /// for the same reason the appointment field order is: two edits
   /// that produce the same rule must produce the same bytes, or a save that
   /// changed nothing still shows up as a diff.
@@ -227,12 +318,14 @@ class CalendarRecurrenceRule {
     if (interval != 1) parts.add('INTERVAL=$interval');
     if (count != null) parts.add('COUNT=$count');
     if (until != null) parts.add('UNTIL=${_formatUntil(until!, allDay)}');
+    if (byMonth != null) parts.add('BYMONTH=$byMonth');
     if (byDay.isNotEmpty) {
       parts.add('BYDAY=${byDay.map(_formatByDay).join(',')}');
     }
     if (byMonthDay.isNotEmpty) {
       parts.add('BYMONTHDAY=${byMonthDay.join(',')}');
     }
+    if (bySetPos != null) parts.add('BYSETPOS=$bySetPos');
     return parts.join(';');
   }
 
@@ -343,12 +436,13 @@ class CalendarRecurrenceRule {
         return _daysInPeriod(month.year, month.month, start);
 
       case CalendarRecurrenceFreq.yearly:
-        return _daysInPeriod(start.year + n, start.month, start);
+        return _daysInPeriod(start.year + n, byMonth ?? start.month, start);
     }
   }
 
   /// Resolves `BYMONTHDAY` / `BYDAY` (or the implicit day-of-month) inside
-  /// one month, dropping positions the month does not have.
+  /// one month, dropping positions the month does not have; `BYSETPOS` then
+  /// takes the first or the last of them.
   List<DateTime> _daysInPeriod(int year, int month, DateTime start) {
     final days = <DateTime>[];
     if (byMonthDay.isNotEmpty) {
@@ -358,6 +452,14 @@ class CalendarRecurrenceRule {
         if (resolved >= 1 && resolved <= last) {
           days.add(DateTime.utc(year, month, resolved));
         }
+      }
+    } else if (byDay.isNotEmpty && byDay.every((d) => d.ordinal == null)) {
+      // Plain weekdays in a month (the working-day form): every such day.
+      final weekdays = {for (final d in byDay) d.weekday};
+      final last = _daysInMonth(year, month);
+      for (var day = 1; day <= last; day++) {
+        final date = DateTime.utc(year, month, day);
+        if (weekdays.contains(date.weekday)) days.add(date);
       }
     } else if (byDay.isNotEmpty) {
       for (final entry in byDay) {
@@ -375,6 +477,10 @@ class CalendarRecurrenceRule {
       }
     }
     days.sort();
+    if (bySetPos != null && days.isNotEmpty) {
+      final picked = bySetPos! > 0 ? days.first : days.last;
+      return [_at(picked, start)];
+    }
     return [for (final d in days) _at(d, start)];
   }
 
@@ -426,6 +532,8 @@ class CalendarRecurrenceRule {
       other.interval == interval &&
       other.count == count &&
       other.until == until &&
+      other.byMonth == byMonth &&
+      other.bySetPos == bySetPos &&
       _listEquals(other.byDay, byDay) &&
       _listEquals(other.byMonthDay, byMonthDay);
 
@@ -437,6 +545,8 @@ class CalendarRecurrenceRule {
     until,
     Object.hashAll(byDay),
     Object.hashAll(byMonthDay),
+    byMonth,
+    bySetPos,
   );
 
   static bool _listEquals(List<Object?> a, List<Object?> b) {

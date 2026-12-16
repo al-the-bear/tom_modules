@@ -1,6 +1,6 @@
 # tom_calendar_model
 
-Published on pub.dev as [`tom_calendar_model` 0.1.0](https://pub.dev/packages/tom_calendar_model).
+Published on pub.dev as [`tom_calendar_model` 0.2.0](https://pub.dev/packages/tom_calendar_model).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -23,8 +23,14 @@ its appointments where it likes; it gets the rules that make them a calendar.
 - **Recurrence** is held **verbatim** as the RRULE string, and parsed into a
   `CalendarRecurrenceRule` only when it falls inside the subset this package
   interprets: `FREQ`, `INTERVAL`, `COUNT` or `UNTIL`, `BYDAY` (with ordinals on
-  `MONTHLY`), `BYMONTHDAY`, and on `YEARLY` a `BYMONTH` + `BYMONTHDAY` pair that
-  restates the start's date. A rule outside it renders as its base occurrence
+  `MONTHLY`), `BYMONTHDAY`, on `YEARLY` a `BYMONTH` + `BYMONTHDAY` pair that
+  restates the start's date, and the forms a repeated item's rule needs: the
+  last day (`BYMONTHDAY=-1`), a day 29–31 falling back to a shorter month's
+  last (`BYMONTHDAY=28,…,d;BYSETPOS=-1`), the first or last working day
+  (`BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1` or `-1`), and these and an ordinal
+  weekday on `YEARLY` with one `BYMONTH`. The editing controls
+  (`CalendarRecurrenceEditing.isInterpretable`) leave those forms read-only.
+  A rule outside it renders as its base occurrence
   and survives a round trip untouched — degrade, never delete. `format` is the
   exact inverse of `tryParse`. Occurrences are expanded into the window asked
   for (`occurrencesIn`, `occurrencesOn`), never materialized.
@@ -45,9 +51,15 @@ its appointments where it likes; it gets the rules that make them a calendar.
   producer names itself with a `PRODID` and an extension prefix: an anchor, the
   creation offset and a task's estimate, tags, dependencies and other facets
   travel as `<prefix>-SECTION`, `-CREATED-IN`, `-ESTIMATE`, `-TAGS`, `-DEPENDS`
-  and `-FIELDS`. A decode never throws on foreign input: what it reinterprets
-  (a `TZID` taken as UTC, a minted `UID`) or drops (a `VALARM`, an unmodelled
-  property) is listed as `ICalendarWarning`s, a `RECURRENCE-ID` override
+  and `-FIELDS`. A task also carries its start (`DTSTART`), a date-only or a
+  floating timed `DUE`, its `RRULE` — with `COUNT` reduced by the repetitions
+  done (`-REPEAT-COUNT`), which the producer's import adds back — a rule
+  without an RRULE (`-REPEAT`), a reminder schedule (`-REMIND`), a flag
+  (`-FLAG`) and its alarms (`CalendarTaskAlarm`, one `VALARM` each: relative
+  to `DUE` or `DTSTART` or at an instant, with RFC 9074 `ACKNOWLEDGED` and
+  snooze, the instant's original text as `-AT`). A decode never throws on
+  foreign input: what it reinterprets (a `TZID` taken as UTC, a minted `UID`)
+  or drops (an event's `VALARM`, an unmodelled property) is listed as `ICalendarWarning`s, a `RECURRENCE-ID` override
   becomes an exception on its series plus a standalone appointment, and
   `writtenByProducer` says whether the file came from this producer.
 
@@ -72,7 +84,7 @@ browser build.
 | `CalendarOccurrenceEdit`, `CalendarAppointmentEditing`, `CalendarRecurrenceEditing` | The editing transforms. |
 | `CalendarTimeFrame`, `CalendarClock` | The frame a day is read in, and "now". |
 | `calendarDescribeTimes`, `calendarDescribeRecurrence` | Times and rules in words. |
-| `CalendarTask`, `CalendarTaskStatus` | A task — the codec's `VTODO`. |
+| `CalendarTask`, `CalendarTaskStatus`, `CalendarTaskAlarm` | A task — the codec's `VTODO` — and its alarms. |
 | `ICalendarCodec`, `ICalendarEvent`, `ICalendarTask`, `ICalendarImport`, `ICalendarWarning`, `ICalendarWarningKind`, `ICalendarDetachedOccurrence` | RFC 5545 interchange and its report. |
 
 ## Example

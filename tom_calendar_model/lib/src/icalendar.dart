@@ -167,9 +167,14 @@ class ICalendarDetachedOccurrence {
 ///
 /// The producer names itself with [prodId] and its own extension properties
 /// with [extensionPrefix]: `<prefix>-SECTION` (an anchor), `-CREATED-IN` (the
-/// offset an appointment was created in), and on a task `-DEPENDS`,
-/// `-ESTIMATE`, `-TAGS` and `-FIELDS`. Those are written and read; every other
-/// property a component carries is reported as dropped.
+/// offset an appointment was created in), on a task `-DEPENDS`, `-ESTIMATE`,
+/// `-TAGS`, `-FIELDS`, `-START`, `-REPEAT`, `-REPEAT-COUNT`, `-REMIND` and
+/// `-FLAG`, and on a task's alarm `-AT`. Those are written and read; every
+/// other property a component carries is reported as dropped.
+///
+/// A task carries its start (`DTSTART`), a date-only or a floating timed
+/// `DUE`, its `RRULE` and its alarms (`VALARM`, RFC 9074 `ACKNOWLEDGED` and
+/// snooze); an event's `VALARM` is still dropped.
 class ICalendarCodec {
   /// The `PRODID` this codec writes, and recognises as its own on import.
   final String prodId;
@@ -205,12 +210,31 @@ class ICalendarCodec {
     'STATUS',
     'PERCENT-COMPLETE',
     'DUE',
+    'DTSTART',
+    'RRULE',
     'PRIORITY',
     '$extensionPrefix-SECTION',
     '$extensionPrefix-DEPENDS',
     '$extensionPrefix-ESTIMATE',
     '$extensionPrefix-TAGS',
     '$extensionPrefix-FIELDS',
+    '$extensionPrefix-START',
+    '$extensionPrefix-REPEAT',
+    '$extensionPrefix-REPEAT-COUNT',
+    '$extensionPrefix-REMIND',
+    '$extensionPrefix-FLAG',
+  };
+
+  Set<String> get _alarmProperties => {
+    'ACTION',
+    'TRIGGER',
+    'UID',
+    'DESCRIPTION',
+    'SUMMARY',
+    'ACKNOWLEDGED',
+    'RELATED-TO',
+    'ATTENDEE',
+    '$extensionPrefix-AT',
   };
 
   // ---------------------------------------------------------------- encode
@@ -283,6 +307,15 @@ class ICalendarCodec {
   List<String> _taskLines(ICalendarTask entry, String stamp) {
     final t = entry.task;
     final fields = t.fields;
+    // The due moment: a date, or a floating local date-time at [dueTime].
+    final due = t.due == null
+        ? null
+        : t.dueTime == null
+        ? ';VALUE=DATE:${_encodeDate(t.due!)}'
+        : ':${_encodeDate(t.due!)}T${t.dueTime!.replaceAll(':', '')}00';
+    // RFC 5545 needs DTSTART as a series' first occurrence: with an RRULE it
+    // is the due moment, and the start travels as <prefix>-START.
+    final seriesStart = t.recurrence == null ? null : due;
     return [
       'BEGIN:VTODO',
       'UID:${_escape(t.id)}',
@@ -290,7 +323,13 @@ class ICalendarCodec {
       'SUMMARY:${_escape(t.title)}',
       if (t.description != null) 'DESCRIPTION:${_escape(t.description!)}',
       'STATUS:${t.status.wire}',
-      if (t.due != null) 'DUE;VALUE=DATE:${_encodeDate(t.due!)}',
+      if (seriesStart != null)
+        'DTSTART$seriesStart'
+      else if (t.start != null)
+        'DTSTART;VALUE=DATE:${_encodeDate(t.start!)}',
+      if (due != null) 'DUE$due',
+      if (t.recurrence != null && seriesStart != null)
+        'RRULE:${_reducedCount(t.recurrence!, t.repeatCount)}',
       if (t.priority != null) 'PRIORITY:${t.priority}',
       // The facets RFC 5545 has no home for. Emitting them keeps export
       // lossless instead of quietly halving the model on the way out.
@@ -302,10 +341,68 @@ class ICalendarCodec {
         '$extensionPrefix-SECTION:${_escape(entry.anchor!)}',
       if (t.tags.isNotEmpty)
         '$extensionPrefix-TAGS:${t.tags.map(_escape).join(',')}',
+      if (t.recurrence != null && t.start != null)
+        '$extensionPrefix-START:${_encodeDate(t.start!)}',
+      if (t.repeat != null) '$extensionPrefix-REPEAT:${_escape(t.repeat!)}',
+      if (t.repeatCount != null)
+        '$extensionPrefix-REPEAT-COUNT:${t.repeatCount}',
+      if (t.remind != null) '$extensionPrefix-REMIND:${_escape(t.remind!)}',
+      if (t.flagged) '$extensionPrefix-FLAG:TRUE',
       if (fields != null && fields.isNotEmpty)
         '$extensionPrefix-FIELDS:${_escape(jsonEncode(fields))}',
+      for (var i = 0; i < t.alarms.length; i++)
+        ..._alarmLines(t, t.alarms[i].uid ?? '${t.id}-alarm-${i + 1}', i),
       'END:VTODO',
     ];
+  }
+
+  /// One alarm, and its snooze alarm when it is snoozed (RFC 9074).
+  List<String> _alarmLines(CalendarTask task, String uid, int index) {
+    final a = task.alarms[index];
+    final trigger = a.beforeEnd != null
+        ? 'TRIGGER;RELATED=END:${_encodeDuration(a.beforeEnd!)}'
+        : a.afterStart != null
+        ? 'TRIGGER:${_encodeDuration(a.afterStart!)}'
+        : 'TRIGGER;VALUE=DATE-TIME:${_encodeDateTime(a.at!)}';
+    return [
+      'BEGIN:VALARM',
+      'UID:${_escape(uid)}',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:${_escape(task.title)}',
+      trigger,
+      if (a.acknowledged != null)
+        'ACKNOWLEDGED:${_encodeDateTime(a.acknowledged!)}',
+      if (a.atText != null) '$extensionPrefix-AT:${_escape(a.atText!)}',
+      'END:VALARM',
+      if (a.snoozedUntil != null) ...[
+        'BEGIN:VALARM',
+        'UID:${_escape('$uid-snooze')}',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:${_escape(task.title)}',
+        'TRIGGER;VALUE=DATE-TIME:${_encodeDateTime(a.snoozedUntil!)}',
+        'RELATED-TO;RELTYPE=SNOOZE:${_escape(uid)}',
+        'END:VALARM',
+      ],
+    ];
+  }
+
+  /// [rrule] with its `COUNT` reduced by [done] repetitions (at least 1).
+  static String _reducedCount(String rrule, int? done) =>
+      _shiftCount(rrule, -(done ?? 0));
+
+  /// [rrule] with [delta] added to its `COUNT`; unchanged without one.
+  static String _shiftCount(String rrule, int delta) {
+    if (delta == 0) return rrule;
+    return rrule
+        .split(';')
+        .map((part) {
+          if (!part.toUpperCase().startsWith('COUNT=')) return part;
+          final n = int.tryParse(part.substring('COUNT='.length));
+          if (n == null) return part;
+          final shifted = n + delta;
+          return 'COUNT=${shifted < 1 ? 1 : shifted}';
+        })
+        .join(';');
   }
 
   // ---------------------------------------------------------------- decode
@@ -322,6 +419,8 @@ class ICalendarCodec {
     final lines = _unfold(ics);
     String? component;
     var properties = <_Property>[];
+    var alarms = <List<_Property>>[];
+    List<_Property>? alarm;
     var nested = <String>[];
     // A top-level component this codec does not model, being skipped whole.
     // `VTIMEZONE` nests `STANDARD`/`DAYLIGHT`, so this is a depth, not a flag.
@@ -338,6 +437,21 @@ class ICalendarCodec {
         }
         continue;
       }
+      if (alarm != null) {
+        if (upper == 'END:VALARM') {
+          alarms.add(alarm);
+          alarm = null;
+        } else if (upper.startsWith('BEGIN:')) {
+          final name = upper.substring('BEGIN:'.length);
+          nested.add(name);
+          report.droppedComponent(name);
+          alarm = null;
+        } else {
+          final property = _Property.parse(line);
+          if (property != null) alarm.add(property);
+        }
+        continue;
+      }
       if (nested.isNotEmpty) {
         if (upper.startsWith('BEGIN:')) {
           nested.add(upper.substring('BEGIN:'.length));
@@ -349,6 +463,7 @@ class ICalendarCodec {
       if (upper == 'BEGIN:VEVENT' || upper == 'BEGIN:VTODO') {
         component = upper.substring('BEGIN:'.length);
         properties = [];
+        alarms = [];
         continue;
       }
       if (component != null && upper == 'END:$component') {
@@ -356,7 +471,7 @@ class ICalendarCodec {
           final event = _eventFrom(properties, report);
           if (event != null) decoded.add(event);
         } else {
-          final task = _taskFrom(properties, report);
+          final task = _taskFrom(properties, alarms, report);
           if (task != null) tasks.add(task);
         }
         component = null;
@@ -379,8 +494,12 @@ class ICalendarCodec {
         }
         continue;
       }
+      if (component == 'VTODO' && upper == 'BEGIN:VALARM') {
+        alarm = [];
+        continue;
+      }
       if (upper.startsWith('BEGIN:')) {
-        // A sub-component (VALARM, …) this codec does not model.
+        // A sub-component (an event's VALARM, …) this codec does not model.
         final name = upper.substring('BEGIN:'.length);
         nested.add(name);
         report.droppedComponent(name);
@@ -686,7 +805,11 @@ class ICalendarCodec {
     );
   }
 
-  ICalendarTask? _taskFrom(List<_Property> properties, _WarningReport report) {
+  ICalendarTask? _taskFrom(
+    List<_Property> properties,
+    List<List<_Property>> alarms,
+    _WarningReport report,
+  ) {
     final byName = <String, List<_Property>>{};
     for (final p in properties) {
       (byName[p.name] ??= []).add(p);
@@ -736,10 +859,54 @@ class ICalendarCodec {
     }
 
     DateTime? due;
+    String? dueTime;
     final rawDue = byName['DUE']?.first;
     if (rawDue != null) {
-      // A task's due is a date, so a timed DUE keeps only its date.
-      due = _decodeInstant(rawDue, uid, report);
+      // A timed DUE is a floating wall clock: its date is the due day, its
+      // time the due time, read as written.
+      final wall = _wallClock(rawDue.value);
+      if (wall != null && !rawDue.isDate) {
+        due = wall.$1;
+        dueTime = wall.$2;
+        final tzid = rawDue.parameters['TZID'];
+        if (tzid != null || rawDue.value.trim().endsWith('Z')) {
+          report.add(
+            ICalendarWarningKind.assumedUtc,
+            'DUE "${rawDue.value.trim()}" is '
+            '${tzid == null ? 'in UTC' : 'in TZID=$tzid'}; a task\'s due time '
+            'is a wall clock, and ${wall.$2} was kept as it',
+            uid: uid,
+            dedupe: 'tz|$uid|due',
+          );
+        }
+      } else {
+        due = _decodeInstant(rawDue, uid, report);
+      }
+    }
+    final recurrence = byName['RRULE']?.first.value.trim();
+    final repeatCount = int.tryParse(
+      byName['$extensionPrefix-REPEAT-COUNT']?.first.value.trim() ?? '',
+    );
+    DateTime? start;
+    final rawStart = byName['DTSTART']?.first;
+    final extensionStart = byName['$extensionPrefix-START']?.first;
+    if (recurrence != null) {
+      // DTSTART is the series' first occurrence; the start is our own.
+      if (extensionStart != null) {
+        start = _decodeInstant(extensionStart, uid, report);
+      }
+      if (rawStart != null && due == null) {
+        final wall = _wallClock(rawStart.value);
+        if (wall != null && !rawStart.isDate) {
+          due = wall.$1;
+          dueTime = wall.$2;
+        } else {
+          due = _decodeInstant(rawStart, uid, report);
+        }
+      }
+    } else if (rawStart != null) {
+      final wall = _wallClock(rawStart.value);
+      start = wall?.$1 ?? _decodeInstant(rawStart, uid, report);
     }
 
     // 0 is "undefined"; anything outside 0–9 is not a priority.
@@ -759,6 +926,18 @@ class ICalendarCodec {
         status: status,
         priority: priority,
         due: due,
+        dueTime: dueTime,
+        start: start,
+        recurrence: recurrence == null
+            ? null
+            : _shiftCount(recurrence, repeatCount ?? 0),
+        repeatCount: repeatCount,
+        repeat: _unescapeOrNull(byName['$extensionPrefix-REPEAT']?.first.value),
+        remind: _unescapeOrNull(byName['$extensionPrefix-REMIND']?.first.value),
+        flagged:
+            byName['$extensionPrefix-FLAG']?.first.value.trim().toUpperCase() ==
+            'TRUE',
+        alarms: _alarmsFrom(alarms, uid, report),
         estimate: estimate == null ? null : _unescape(estimate),
         tags: _splitList(byName['$extensionPrefix-TAGS']?.first.value),
         dependencies: _splitList(
@@ -772,6 +951,109 @@ class ICalendarCodec {
       ),
       anchor: anchor == null ? null : _unescape(anchor),
     );
+  }
+
+  static String? _unescapeOrNull(String? raw) =>
+      raw == null ? null : _unescape(raw);
+
+  /// A date-time value as its wall clock: the date (UTC midnight) and
+  /// `HH:MM`; null for a value that is not a date-time.
+  static (DateTime, String)? _wallClock(String value) {
+    final match = _wireDateTime.firstMatch(value.trim());
+    if (match == null) return null;
+    int g(int i) => int.parse(match.group(i)!);
+    return (
+      DateTime.utc(g(1), g(2), g(3)),
+      '${match.group(4)}:${match.group(5)}',
+    );
+  }
+
+  /// The alarms of a task: every `VALARM` an entry, a snooze alarm (RFC
+  /// 9074 `RELATED-TO;RELTYPE=SNOOZE`) the `snoozedUntil` of the alarm it
+  /// names. An alarm's `REPEAT` and `DURATION` are not kept and reported.
+  List<CalendarTaskAlarm> _alarmsFrom(
+    List<List<_Property>> components,
+    String uid,
+    _WarningReport report,
+  ) {
+    final out = <CalendarTaskAlarm>[];
+    final snoozes = <String, DateTime>{};
+    for (final component in components) {
+      final byName = <String, List<_Property>>{};
+      for (final p in component) {
+        (byName[p.name] ??= []).add(p);
+      }
+      for (final name in byName.keys) {
+        if (!_alarmProperties.contains(name)) {
+          report.dropped(
+            'VALARM $name',
+            'the $name property of an alarm is not modelled',
+          );
+        }
+      }
+      final trigger = byName['TRIGGER']?.first;
+      if (trigger == null) {
+        report.add(
+          ICalendarWarningKind.skippedComponent,
+          'an alarm of VTODO $uid has no TRIGGER and was skipped',
+          uid: uid,
+          dedupe: 'alarm-trigger|$uid|${out.length}',
+        );
+        continue;
+      }
+      final related = byName['RELATED-TO']?.first;
+      final absolute =
+          trigger.parameters['VALUE']?.toUpperCase() == 'DATE-TIME' ||
+          _wireDateTime.hasMatch(trigger.value.trim());
+      final instant = absolute ? _decodeInstant(trigger, uid, report) : null;
+      if (related != null &&
+          related.parameters['RELTYPE']?.toUpperCase() == 'SNOOZE' &&
+          instant != null) {
+        snoozes[_unescape(related.value.trim())] = instant;
+        continue;
+      }
+      final offset = absolute ? null : _parseDuration(trigger.value);
+      if (!absolute && offset == null) {
+        report.add(
+          ICalendarWarningKind.skippedComponent,
+          'an alarm of VTODO $uid has a TRIGGER that could not be read and '
+          'was skipped',
+          uid: uid,
+          dedupe: 'alarm-trigger|$uid|${out.length}',
+        );
+        continue;
+      }
+      final toEnd = trigger.parameters['RELATED']?.toUpperCase() == 'END';
+      final acknowledged = byName['ACKNOWLEDGED']?.first;
+      final atText = byName['$extensionPrefix-AT']?.first.value;
+      out.add(
+        CalendarTaskAlarm(
+          uid: _unescapeOrNull(byName['UID']?.first.value.trim()),
+          beforeEnd: offset != null && toEnd ? offset : null,
+          afterStart: offset != null && !toEnd ? offset : null,
+          at: instant,
+          atText: atText == null ? null : _unescape(atText),
+          acknowledged: acknowledged == null
+              ? null
+              : _decodeInstant(acknowledged, uid, report),
+        ),
+      );
+    }
+    return [
+      for (final a in out)
+        if (a.uid != null && snoozes.containsKey(a.uid))
+          CalendarTaskAlarm(
+            uid: a.uid,
+            beforeEnd: a.beforeEnd,
+            afterStart: a.afterStart,
+            at: a.at,
+            atText: a.atText,
+            acknowledged: a.acknowledged,
+            snoozedUntil: snoozes[a.uid],
+          )
+        else
+          a,
+    ];
   }
 
   /// Reads `<prefix>-FIELDS` as a JSON object. A value that is not one is
@@ -875,6 +1157,27 @@ class ICalendarCodec {
     }
     int g(int i) => int.parse(match.group(i)!);
     return DateTime.utc(g(1), g(2), g(3), g(4), g(5), g(6));
+  }
+
+  /// [d] as an RFC 5545 §3.3.6 duration: days and a time part, `PT0S` for
+  /// none, a `-` before it when negative.
+  static String _encodeDuration(Duration d) {
+    final sign = d.isNegative ? '-' : '';
+    var rest = d.abs();
+    final days = rest.inDays;
+    rest -= Duration(days: days);
+    final hours = rest.inHours;
+    rest -= Duration(hours: hours);
+    final minutes = rest.inMinutes;
+    rest -= Duration(minutes: minutes);
+    final seconds = rest.inSeconds;
+    final time = [
+      if (hours > 0) '${hours}H',
+      if (minutes > 0) '${minutes}M',
+      if (seconds > 0) '${seconds}S',
+    ].join();
+    if (days == 0 && time.isEmpty) return 'PT0S';
+    return '${sign}P${days > 0 ? '${days}D' : ''}${time.isEmpty ? '' : 'T$time'}';
   }
 
   static final RegExp _wireDuration = RegExp(

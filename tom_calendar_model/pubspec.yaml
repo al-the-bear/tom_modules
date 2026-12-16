@@ -4,7 +4,7 @@ description: >-
   an RRULE subset with live expansion, occurrence and series edits, a
   display time frame and clock, and a deterministic iCalendar (RFC 5545) codec
   for events and tasks.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:

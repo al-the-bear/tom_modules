@@ -89,17 +89,13 @@ String calendarDescribeRecurrence(CalendarAppointment appointment) {
       }
     case CalendarRecurrenceFreq.monthly:
       buffer.write(every('month', 'months'));
-      if (rule.byMonthDay.isNotEmpty) {
-        buffer.write(' on ${_monthDay(rule.byMonthDay.single)}');
-      } else if (rule.byDay.isNotEmpty) {
-        final d = rule.byDay.single;
-        buffer.write(
-          ' on the ${_ordinal(d.ordinal!)} '
-          '${_weekdayNames[d.weekday - 1]}',
-        );
-      }
+      buffer.write(_dayInMonth(rule));
     case CalendarRecurrenceFreq.yearly:
       buffer.write(every('year', 'years'));
+      if (rule.byMonth != null) {
+        buffer.write(' in ${_monthNames[rule.byMonth! - 1]}');
+        buffer.write(_dayInMonth(rule));
+      }
   }
   if (rule.count != null) {
     buffer.write(rule.count == 1 ? ', once' : ', ${rule.count} times');
@@ -156,6 +152,43 @@ String _nth(int n) {
 }
 
 String _monthDay(int day) => day > 0 ? 'day $day' : 'the ${_ordinal(day)} day';
+
+/// The day of the month a monthly rule, or a yearly rule with its month,
+/// names: ` on day 15`, ` on the second Tuesday`, ` on the last day`,
+/// ` on day 31, or the last day of a shorter month`, ` on the first working
+/// day`; empty for the start's day.
+String _dayInMonth(CalendarRecurrenceRule rule) {
+  if (rule.bySetPos != null && rule.byMonthDay.isNotEmpty) {
+    return ' on day ${rule.byMonthDay.last}, or the last day of a shorter '
+        'month';
+  }
+  if (rule.bySetPos != null) {
+    return ' on the ${rule.bySetPos! > 0 ? 'first' : 'last'} working day';
+  }
+  if (rule.byMonthDay.isNotEmpty) {
+    return ' on ${_monthDay(rule.byMonthDay.single)}';
+  }
+  if (rule.byDay.isNotEmpty) {
+    final d = rule.byDay.single;
+    return ' on the ${_ordinal(d.ordinal!)} ${_weekdayNames[d.weekday - 1]}';
+  }
+  return '';
+}
+
+const _monthNames = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 /// `2026-07-22 09:00–10:00`, or both dates when the end is on another day.
 String _range(CalendarAppointment a, Duration offset) {
