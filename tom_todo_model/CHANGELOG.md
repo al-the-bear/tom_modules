@@ -1,5 +1,20 @@
 # Changelog
 
+## 7.8.0
+
+- **The `repeat` rule as an RFC 5545 RRULE.** `TomTodoRepeat.toRRule` writes
+  every calendar rule form as its exact RRULE — `INTERVAL` from `every`,
+  `COUNT`, `UNTIL` as a date (or that day's 23:59:59 floating when the rule
+  has a time), a day 29–31 as `BYMONTHDAY=28,…,d;BYSETPOS=-1`, the last day as
+  `BYMONTHDAY=-1`, the nth weekday as `BYDAY=2TU`, a working day as
+  `BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1` (or `-1`), the yearly forms with `BYMONTH`
+  — and null for `after` and `manual`, which repeat from completion.
+  `TomTodoRepeat.fromRRule` reads exactly those shapes (parts in any order,
+  `WKST=MO` allowed) and gives null for any other.
+- **`key=value` pairs.** `toPairs` / `fromPairs` write and read a rule as its
+  schema keys in order (`rule=after;every=2;unit=weeks`), the form an
+  iCalendar extension property carries a rule without an RRULE in.
+
 ## 7.7.0
 
 - **The todo schema's `generated`, `review_round`, `rework_round` and
