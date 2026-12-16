@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+- Takes `tom_calendar_model` 0.2.0. Its new rule forms (the last day, a day
+  29–31 falling back to a shorter month, the first or last working day, and
+  the yearly forms with a month) are shown read-only by the repeat control,
+  which does not offer them, so it never rewrites one.
+
 ## 0.2.0
 
 - The calendar view `TomCalendarView`: month, two-week and week grids with the selected day's list, over a host's occurrences (`TomCalendarOccurrence`), each edit one labelled transform (`TomCalendarEdit`), the occurrence actions, the custom-recurrence badge, `TomCalendarController`, `tomCalendarEventKey` and the grid styles. Moved from Webwork's `tom_webwork_calendars`. Month and weekday names follow the reader's language and country in `TomResourceContext` (`tomCalendarLocale`).
