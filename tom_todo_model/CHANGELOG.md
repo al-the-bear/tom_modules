@@ -1,5 +1,17 @@
 # Changelog
 
+## 7.7.0
+
+- **The todo schema's `generated`, `review_round`, `rework_round` and
+  `migrated_from`** are fields of the workflow extension
+  (`TomItemWorkflow.generated`, `reviewRound`, `reworkRound`,
+  `migratedFrom`) and of `TomItem.fields`, in the schema's places: a wrapper
+  group a process item filed, a review todo's and a rework todo's round
+  (from 1), the run state file the `_ai` format migration took the todo from.
+  A file holding them reads them as fields rather than unknown keys and is
+  written back byte for byte; a round below 1 or not a whole number is
+  refused. `_bin/check_todo_model.py` finds the model and the schema agree.
+
 ## 7.6.0
 
 - **`recordFields` and `baseFields` deprecated.** They name the grouped

@@ -527,6 +527,10 @@ class TomItemWorkflow {
     this.changeItem,
     this.workType,
     List<List<String>> phases = const [],
+    this.generated = false,
+    this.reviewRound,
+    this.reworkRound,
+    this.migratedFrom,
     TomTodoSpec? spec,
     this.originCorrelationId,
     this.internalCorrelationId,
@@ -658,6 +662,28 @@ class TomItemWorkflow {
   /// group without phases is one phase.
   List<List<String>> phases;
 
+  /// A group a process item filed around the single todo it was queued for,
+  /// because the item's process works on a group (a wrapper,
+  /// `auto_<date code>-<todo id>`): it is the item's for its run, not
+  /// reviewed by default, completed and archived with its member. The todo
+  /// panel shows it with an *auto* badge and hides it by default.
+  bool generated;
+
+  /// Marks a review todo: the review round (from 1) it reviews. The Tom AI
+  /// extension appends it as a group's last member when the group's work
+  /// starts and its review is on.
+  int? reviewRound;
+
+  /// Marks a rework todo: the review round (from 1) whose findings it fixes.
+  int? reworkRound;
+
+  /// The run state file the `_ai` format migration (format version 14)
+  /// migrated this todo from, relative to the quest folder:
+  /// `config/process-state.<quest>[.<run>].yaml`, kept in `config/migrated/`.
+  /// Written by the migration; a state file a todo names is not migrated
+  /// again.
+  String? migratedFrom;
+
   /// The todo's link into the specifications.
   TomTodoSpec? spec;
 
@@ -772,6 +798,9 @@ class TomItemWorkflow {
     'change_item',
     'work_type',
     'phases',
+    'generated',
+    'review_round',
+    'rework_round',
     'spec',
     'origin_correlation_id',
     'internal_correlation_id',
@@ -782,6 +811,7 @@ class TomItemWorkflow {
     'filed_by',
     'on_done',
     'on_event',
+    'migrated_from',
     'processes',
     'last_answer',
     'resources',
@@ -847,6 +877,14 @@ class TomItemWorkflow {
     if (phases.any((p) => p.isEmpty)) {
       throw const FormatException('Todo "phases" may not hold an empty phase');
     }
+    for (final (key, round) in [
+      ('review_round', reviewRound),
+      ('rework_round', reworkRound),
+    ]) {
+      if (round != null && round < 1) {
+        throw FormatException('Todo "$key" must be a round from 1: $round');
+      }
+    }
     final seen = <String>{};
     for (final p in processes) {
       p.check();
@@ -910,6 +948,10 @@ class TomItemWorkflow {
     changeItem: changeItem,
     workType: workType,
     phases: phases,
+    generated: generated,
+    reviewRound: reviewRound,
+    reworkRound: reworkRound,
+    migratedFrom: migratedFrom,
     spec: spec,
     originCorrelationId: originCorrelationId,
     internalCorrelationId: internalCorrelationId,
@@ -960,6 +1002,9 @@ class TomItemWorkflow {
     'change_item': ?changeItem,
     'work_type': ?workType,
     if (phases.isNotEmpty) 'phases': [for (final p in phases) List.of(p)],
+    if (generated) 'generated': true,
+    'review_round': ?reviewRound,
+    'rework_round': ?reworkRound,
     if (spec != null) 'spec': spec!.toMap(),
     'origin_correlation_id': ?originCorrelationId,
     'internal_correlation_id': ?internalCorrelationId,
@@ -970,6 +1015,7 @@ class TomItemWorkflow {
     if (filedBy != null) 'filed_by': filedBy!.toMap(),
     if (onDone != null) 'on_done': onDone!.toMap(),
     if (onEvent.isNotEmpty) 'on_event': [for (final e in onEvent) e.toMap()],
+    'migrated_from': ?migratedFrom,
     if (processes.isNotEmpty)
       'processes': [for (final p in processes) p.toMap()],
     'last_answer': ?lastAnswer,
@@ -1021,6 +1067,10 @@ class TomItemWorkflow {
       changeItem: map['change_item']?.toString(),
       workType: map['work_type']?.toString(),
       phases: tomReadPhases(map['phases']),
+      generated: _flag(map['generated'], 'generated'),
+      reviewRound: _round(map, 'review_round'),
+      reworkRound: _round(map, 'rework_round'),
+      migratedFrom: map['migrated_from']?.toString(),
       spec: map['spec'] == null
           ? null
           : (map['spec'] is Map
@@ -1052,6 +1102,14 @@ class TomItemWorkflow {
       archived: TomItem._date(map, 'archived'),
       deleted: TomItem._date(map, 'deleted'),
     );
+  }
+
+  /// A review or rework round: a whole number, or null when absent.
+  static int? _round(Map<dynamic, dynamic> map, String key) {
+    final value = map[key];
+    if (value == null) return null;
+    if (value is int) return value;
+    throw FormatException('Todo "$key" must be a whole number, not "$value"');
   }
 
   /// The `guidelines` mapping: aspect names to a choice (a string) or a list
@@ -2101,6 +2159,7 @@ class TomItem {
     'blocking',
     'comprised_of',
     'phases',
+    'generated',
     'group_kind',
     'work_type',
     'blocked_until',
@@ -2141,10 +2200,13 @@ class TomItem {
     'chat_variables',
     'revisioning_mode',
     'review',
+    'review_round',
+    'rework_round',
     'derived_from',
     'feedback_source',
     'on_done',
     'on_event',
+    'migrated_from',
     'processes',
     'filed_by',
     'resources',

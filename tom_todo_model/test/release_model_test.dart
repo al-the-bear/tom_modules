@@ -288,7 +288,7 @@ void main() {
           flat.indexOf('comprised_of') + 1,
           flat.indexOf('blocked_until'),
         ),
-        ['phases', 'group_kind', 'work_type'],
+        ['phases', 'generated', 'group_kind', 'work_type'],
       );
       expect(
         flat,
@@ -316,12 +316,14 @@ void main() {
           'chat_variables',
           'revisioning_mode',
           'review',
+          'review_round',
+          'rework_round',
           'derived_from',
         ]),
       );
       expect(
-        flat.sublist(flat.indexOf('on_done'), flat.indexOf('on_done') + 4),
-        ['on_done', 'on_event', 'processes', 'filed_by'],
+        flat.sublist(flat.indexOf('on_done'), flat.indexOf('on_done') + 5),
+        ['on_done', 'on_event', 'migrated_from', 'processes', 'filed_by'],
       );
       expect(flat.last, 'issue');
       final wf = TomItemWorkflow.fields;

@@ -63,6 +63,10 @@ TomItem everyNewField() => TomItem(
   workflow: TomItemWorkflow(
     userAction: true,
     executionRole: 'idea_author',
+    generated: true,
+    reviewRound: 2,
+    reworkRound: 1,
+    migratedFrom: 'config/process-state.webwork.default.yaml',
     resources: const [],
   ),
 );
@@ -426,6 +430,121 @@ todos:
       final reread = TomTodoFile.parse(after);
       expect(reread.entries[1].item, everyNewField());
       expect(reread.entries[1].unknownKeys, isEmpty);
+    });
+  });
+
+  group('ITEM-K the schema keys generated, review_round, rework_round, '
+      'migrated_from', () {
+    // As the Tom AI extension and the _ai format migration write them: a
+    // wrapper group a process item filed, its review and rework todos, and a
+    // todo migrated from a run state file.
+    const file = '''
+todos:
+  - id: auto_alpn-wrap
+    title: Wrapper
+    status: group
+    comprised_of: [w1, review1, rework1]
+    generated: true
+  - id: review1
+    title: Review round 2
+    status: not-started
+    review: review
+    review_round: 2
+  - id: rework1
+    title: Rework of round 1
+    status: in-progress
+    rework_round: 1
+  - id: m1
+    title: Migrated
+    status: completed
+    migrated_from: config/process-state.webwork.default.yaml
+    processes: []
+''';
+
+    test('ITEM-K1: each is a field of the item, none an unknown key', () {
+      final parsed = TomTodoFile.parse(file);
+      final [wrap, review, rework, migrated] = [
+        for (final e in parsed.entries) e,
+      ];
+      for (final e in parsed.entries) {
+        expect(e.error, isNull, reason: e.item?.id);
+        expect(e.unknownKeys, isEmpty, reason: e.item?.id);
+      }
+      expect(wrap.item!.workflow!.generated, isTrue);
+      expect(review.item!.workflow!.reviewRound, 2);
+      expect(rework.item!.workflow!.reworkRound, 1);
+      expect(
+        migrated.item!.workflow!.migratedFrom,
+        'config/process-state.webwork.default.yaml',
+      );
+      expect(wrap.item!.toMap()['generated'], isTrue);
+      expect(review.item!.toMap()['review_round'], 2);
+      expect(rework.item!.toMap()['rework_round'], 1);
+      expect(
+        migrated.item!.toMap()['migrated_from'],
+        'config/process-state.webwork.default.yaml',
+      );
+    });
+
+    test('ITEM-K2: a file holding them is written back byte for byte, '
+        'unchanged and with another key edited', () {
+      final parsed = TomTodoFile.parse(file);
+      for (var i = 0; i < parsed.entries.length; i++) {
+        expect(parsed.withItem(i, parsed.entries[i].item!.copy()), file);
+      }
+      final review = parsed.entries[1].item!.copy()..headline = 'Review 2';
+      expect(
+        parsed.withItem(1, review),
+        file.replaceFirst('title: Review round 2', 'title: Review 2'),
+      );
+    });
+
+    test('ITEM-K3: set on an item, each is written under its key in the '
+        'schema\'s place, and cleared it goes', () {
+      const plain = '''
+todos:
+  - id: a
+    title: A
+    status: not-started
+    notes: n
+''';
+      final parsed = TomTodoFile.parse(plain);
+      final item = parsed.entries.single.item!.copy();
+      item.workflow = TomItemWorkflow(
+        generated: true,
+        reviewRound: 3,
+        reworkRound: 2,
+        migratedFrom: 'config/process-state.q.yaml',
+      );
+      final after = parsed.withItem(0, item);
+      expect(
+        after,
+        'todos:\n'
+        '  - id: a\n'
+        '    title: A\n'
+        '    status: not-started\n'
+        '    generated: true\n'
+        '    notes: n\n'
+        '    review_round: 3\n'
+        '    rework_round: 2\n'
+        '    migrated_from: config/process-state.q.yaml\n',
+      );
+      final reread = TomTodoFile.parse(after).entries.single.item!;
+      expect(reread.toMap(), item.toMap());
+      expect(
+        TomTodoFile.parse(after).withItem(0, reread.copy()..workflow = null),
+        plain,
+      );
+    });
+
+    test('ITEM-K4: a round below 1, or not a whole number, is refused', () {
+      for (final bad in ['review_round: 0', 'rework_round: two']) {
+        final entry = TomTodoFile.parse(
+          'todos:\n  - id: a\n    title: A\n    $bad\n',
+        ).entries.single;
+        expect(entry.item, isNull, reason: bad);
+        expect(entry.error, contains(bad.split(':').first), reason: bad);
+      }
     });
   });
 }

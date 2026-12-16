@@ -24,7 +24,10 @@ document section.
   `workflow` (the quest tooling's fields: `decisions`, `userAction`, `scope`,
   the roles, `role`, `guidelines`, `guidelinesText`, `profile`,
   `chatVariables` (`TomTodoChatVariables`: values and `restore`), the release
-  model's keys (see below), `filedBy`, `onDone`, `onEvent`, `processes`,
+  model's keys (see below), `generated` (a wrapper group a process item
+  filed), `reviewRound` / `reworkRound` (a review or rework todo's round),
+  `filedBy`, `onDone`, `onEvent`, `migratedFrom` (the run state file the
+  `_ai` format migration took the todo from), `processes`,
   `lastAnswer`, `resources`, `claimHold`,
   `claimFree`, `dueReminded`, `archived`, `deleted`). `TomItem.fields` is
   the flat form's every key, in order; `planningFields` and

@@ -99,9 +99,9 @@ TomTodo everyField() => TomTodo(
 
 void main() {
   group('WONETESTA5-A the codec', () {
-    test('WONETESTA5-01: the closed field set is the schema\'s 86 fields; '
+    test('WONETESTA5-01: the closed field set is the schema\'s 90 fields; '
         'the 3.x fields are emitted in the 3.x order [1011]', () {
-      expect(TomItem.fields, hasLength(86));
+      expect(TomItem.fields, hasLength(90));
       final threeX = everyField().toMap().keys.toList();
       expect(
         TomItem.fields.where(threeX.contains).toList(),
