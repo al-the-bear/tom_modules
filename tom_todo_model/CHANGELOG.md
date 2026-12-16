@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.4.0
+
+- **`filed_by.item`.** `TomTodoFiledBy.item`: the queue item whose turn filed
+  the todo, so a resend of that item can list what it filed already. The todo
+  schema has the same key.
+
 ## 7.3.0
 
 - **The item index.** `TomItemIndex`: one `TomItemIndexEntry` per item of

@@ -446,9 +446,18 @@ class TomTodoOnDone {
 }
 
 /// Who filed a todo (workspace schema `filed_by`). Every part is optional;
-/// [at] is `yyyy-MM-ddTHH:MM` with `Z` or an offset, kept verbatim.
+/// [at] is `yyyy-MM-ddTHH:MM` with `Z` or an offset, kept verbatim; [item] is
+/// the queue item whose turn filed it, so a resend of that item can list what
+/// it filed already.
 class TomTodoFiledBy {
-  TomTodoFiledBy({this.quest, this.run, this.session, this.todo, this.at}) {
+  TomTodoFiledBy({
+    this.quest,
+    this.run,
+    this.session,
+    this.todo,
+    this.item,
+    this.at,
+  }) {
     check();
   }
 
@@ -456,6 +465,7 @@ class TomTodoFiledBy {
   String? run;
   String? session;
   String? todo;
+  String? item;
   String? at;
 
   /// Rejects an [at] that is not `yyyy-MM-ddTHH:MM` with `Z` or an offset.
@@ -472,16 +482,25 @@ class TomTodoFiledBy {
     run: run,
     session: session,
     todo: todo,
+    item: item,
     at: at,
   );
 
-  static const Set<String> fields = {'quest', 'run', 'session', 'todo', 'at'};
+  static const Set<String> fields = {
+    'quest',
+    'run',
+    'session',
+    'todo',
+    'item',
+    'at',
+  };
 
   Map<String, Object?> toMap() => {
     if (quest != null) 'quest': quest,
     if (run != null) 'run': run,
     if (session != null) 'session': session,
     if (todo != null) 'todo': todo,
+    if (item != null) 'item': item,
     if (at != null) 'at': at,
   };
 
@@ -496,6 +515,7 @@ class TomTodoFiledBy {
       run: map['run']?.toString(),
       session: map['session']?.toString(),
       todo: map['todo']?.toString(),
+      item: map['item']?.toString(),
       at: map['at']?.toString(),
     );
   }

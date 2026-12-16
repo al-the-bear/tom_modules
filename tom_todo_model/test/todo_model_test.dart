@@ -468,6 +468,28 @@ void main() {
       expect(read, todo);
       expect(read.resources, isEmpty);
     });
+
+    test(
+      'COLLAB2-09: filed_by.item names the queue item whose turn filed it',
+      () {
+        final read = TomTodo.fromMap({
+          ...plain.toMap(),
+          'filed_by': {
+            'run': 'r1',
+            'item': 'b7c1e2',
+            'at': '2026-12-16T10:00Z',
+          },
+        });
+        expect(read.filedBy!.item, 'b7c1e2');
+        expect(read.toMap()['filed_by'], {
+          'run': 'r1',
+          'item': 'b7c1e2',
+          'at': '2026-12-16T10:00Z',
+        });
+        expect(read.filedBy!.copy().item, 'b7c1e2');
+        expect(TomTodoFiledBy.fields, contains('item'));
+      },
+    );
   });
 
   group('WONETESTA5-C the decision rule', () {
