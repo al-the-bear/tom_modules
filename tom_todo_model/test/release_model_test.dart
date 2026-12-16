@@ -853,9 +853,16 @@ void main() {
         () => TomItemIssue(mirror: {'at': '07.12.2026'}),
         refused('mirror.at'),
       );
+      // An unknown key of the extension itself is kept (webwork D1 §3.5);
+      // one inside a nested mapping is still refused.
+      expect(TomItemIssue.fromMap({'priority': 'x'}).unknownFields, {
+        'priority': 'x',
+      });
       expect(
-        () => TomItemIssue.fromMap({'priority': 'x'}),
-        refused('Unknown issue field'),
+        () => TomItemIssue.fromMap({
+          'reporter': {'login': 'a', 'team': 'x'},
+        }),
+        refused('Unknown issue.reporter field'),
       );
       TomItemIssue(
         severity: 'critical',

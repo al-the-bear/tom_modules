@@ -15,6 +15,7 @@
 /// [TomItem.headline] and `references` for the external links.
 library;
 
+import 'extension_fields.dart';
 import 'item_issue.dart';
 import 'todo.dart';
 import 'todo_release.dart';
@@ -387,30 +388,49 @@ class TomItemPeople {
     List<TomItemAddress> to = const [],
     List<TomItemAddress> cc = const [],
     List<TomItemAddress> bcc = const [],
+    Map<String, Object?> unknownFields = const {},
   }) : to = List.of(to),
        cc = List.of(cc),
-       bcc = List.of(bcc);
+       bcc = List.of(bcc),
+       unknownFields = tomExtensionUnknownFields(unknownFields, const []);
 
   TomItemAddress? from;
   List<TomItemAddress> to;
   List<TomItemAddress> cc;
   List<TomItemAddress> bcc;
 
+  /// The keys this model does not know, kept as written and written back
+  /// after the known ones, sorted by code point (webwork D1 §3.5): a field a
+  /// later minor adds survives this writer.
+  Map<String, Object?> unknownFields;
+
   static const List<String> fields = ['from', 'to', 'cc', 'bcc'];
 
-  bool get isEmpty => from == null && to.isEmpty && cc.isEmpty && bcc.isEmpty;
+  bool get isEmpty =>
+      from == null &&
+      to.isEmpty &&
+      cc.isEmpty &&
+      bcc.isEmpty &&
+      unknownFields.isEmpty;
 
-  TomItemPeople copy() => TomItemPeople(from: from, to: to, cc: cc, bcc: bcc);
+  TomItemPeople copy() => TomItemPeople(
+    from: from,
+    to: to,
+    cc: cc,
+    bcc: bcc,
+    unknownFields: unknownFields,
+  );
 
   Map<String, Object?> toMap() => {
     if (from != null) 'from': from!.toMap(),
     if (to.isNotEmpty) 'to': [for (final a in to) a.toMap()],
     if (cc.isNotEmpty) 'cc': [for (final a in cc) a.toMap()],
     if (bcc.isNotEmpty) 'bcc': [for (final a in bcc) a.toMap()],
+    ...tomExtensionWrittenUnknown(unknownFields),
   };
 
+  /// Reads the extension; a key it does not know is kept in [unknownFields].
   static TomItemPeople fromMap(Map<dynamic, dynamic> map) {
-    _known(map, fields, 'people');
     List<TomItemAddress> list(String key) => [
       for (final a in (map[key] as List? ?? const []))
         TomItemAddress.fromMap(a as Map),
@@ -422,6 +442,7 @@ class TomItemPeople {
       to: list('to'),
       cc: list('cc'),
       bcc: list('bcc'),
+      unknownFields: tomExtensionUnknownFields(map, fields),
     );
   }
 }
@@ -438,8 +459,10 @@ class TomItemMail {
     this.received,
     this.mailbox,
     List<String> mailFlags = const [],
+    Map<String, Object?> unknownFields = const {},
   }) : mailReferences = List.of(mailReferences),
-       mailFlags = List.of(mailFlags);
+       mailFlags = List.of(mailFlags),
+       unknownFields = tomExtensionUnknownFields(unknownFields, const []);
 
   String? messageId;
   String? threadId;
@@ -449,6 +472,11 @@ class TomItemMail {
   String? received;
   String? mailbox;
   List<String> mailFlags;
+
+  /// The keys this model does not know, kept as written and written back
+  /// after the known ones, sorted by code point (webwork D1 §3.5): a field a
+  /// later minor adds survives this writer.
+  Map<String, Object?> unknownFields;
 
   static const List<String> fields = [
     'message_id',
@@ -472,6 +500,7 @@ class TomItemMail {
     received: received,
     mailbox: mailbox,
     mailFlags: mailFlags,
+    unknownFields: unknownFields,
   );
 
   Map<String, Object?> toMap() => {
@@ -483,10 +512,11 @@ class TomItemMail {
     'received': ?received,
     'mailbox': ?mailbox,
     if (mailFlags.isNotEmpty) 'mail_flags': List.of(mailFlags),
+    ...tomExtensionWrittenUnknown(unknownFields),
   };
 
+  /// Reads the extension; a key it does not know is kept in [unknownFields].
   static TomItemMail fromMap(Map<dynamic, dynamic> map) {
-    _known(map, fields, 'mail');
     return TomItemMail(
       messageId: map['message_id']?.toString(),
       threadId: map['thread_id']?.toString(),
@@ -496,6 +526,7 @@ class TomItemMail {
       received: map['received']?.toString(),
       mailbox: map['mailbox']?.toString(),
       mailFlags: _strings(map['mail_flags']),
+      unknownFields: tomExtensionUnknownFields(map, fields),
     );
   }
 }

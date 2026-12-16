@@ -2,6 +2,7 @@
 /// `issues*.todo.yaml` file (build_tom `issues_in_quests.md` § 2.3).
 library;
 
+import 'extension_fields.dart';
 import 'todo_release.dart';
 
 /// An issue id, `<KEY>-<date code><two letters>[<letter>]`: the quest's issue
@@ -37,7 +38,9 @@ class TomItemIssue {
     List<Map<String, Object?>> tests = const [],
     Map<String, Object?>? mirror,
     Map<String, Object?>? migratedFrom,
-  }) : reporter = _map(reporter),
+    Map<String, Object?> unknownFields = const {},
+  }) : unknownFields = tomExtensionUnknownFields(unknownFields, const []),
+       reporter = _map(reporter),
        report = _map(report),
        labels = List.of(labels),
        changeItems = List.of(changeItems),
@@ -79,6 +82,12 @@ class TomItemIssue {
 
   /// `{repo, number, ids}`: the issue it was migrated from.
   Map<String, Object?>? migratedFrom;
+
+  /// The keys this model does not know, kept as written and written back
+  /// after the known ones, sorted by code point (webwork D1 §3.5): a field a
+  /// later minor adds survives this writer. Only the extension's own keys;
+  /// the nested mappings stay checked.
+  Map<String, Object?> unknownFields;
 
   static const List<String> fields = [
     'severity',
@@ -218,10 +227,11 @@ class TomItemIssue {
     if (tests.isNotEmpty) 'tests': [for (final t in tests) _map(t)],
     if (mirror != null) 'mirror': _map(mirror),
     if (migratedFrom != null) 'migrated_from': _map(migratedFrom),
+    ...tomExtensionWrittenUnknown(unknownFields),
   };
 
+  /// Reads the extension; a key it does not know is kept in [unknownFields].
   static TomItemIssue fromMap(Map<dynamic, dynamic> map) {
-    _known(map, fields, 'issue');
     Map<String, Object?>? sub(String key) {
       final v = map[key];
       if (v == null) return null;
@@ -254,6 +264,7 @@ class TomItemIssue {
       ],
       mirror: sub('mirror'),
       migratedFrom: sub('migrated_from'),
+      unknownFields: tomExtensionUnknownFields(map, fields),
     );
   }
 }

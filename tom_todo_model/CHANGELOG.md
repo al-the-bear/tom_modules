@@ -1,5 +1,16 @@
 # Changelog
 
+## 7.9.0
+
+- **Unknown keys inside an item extension are kept** (webwork D1 §3.5).
+  `TomItemPeople`, `TomItemMail` and `TomItemIssue` read a key they do not
+  know into `unknownFields` instead of refusing it, copy it deeply with
+  `copy()` / `copyWith`, count it in `isEmpty` and in value equality, and
+  write it back after the known keys, sorted by code point — so a field a
+  later minor adds survives an older writer. The nested mappings of the issue
+  extension (`reporter`, `report`, `tests`, `mirror`, `migrated_from`) stay
+  checked.
+
 ## 7.8.0
 
 - **The `repeat` rule as an RFC 5545 RRULE.** `TomTodoRepeat.toRRule` writes
