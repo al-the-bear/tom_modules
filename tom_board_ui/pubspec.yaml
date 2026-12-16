@@ -19,8 +19,7 @@ dependencies:
   tom_board:
     path: ../tom_board
   # The match grammar the condition editor writes conditions in.
-  tom_query:
-    path: ../../basics/tom_query
+  tom_query: ^0.2.0
   # The item a card stands for.
   tom_todo_model: ^7.0.0
   # The badges of an item card.
