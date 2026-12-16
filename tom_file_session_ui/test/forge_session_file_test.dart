@@ -108,7 +108,7 @@ void main() {
     expect(disk, 'one\r\ntwo\r\nthree\r\n');
   });
 
-  testWidgets('FSF-4b: a save of text that already holds CRLF (an editor '
+  testWidgets('FSF-4-B: a save of text that already holds CRLF (an editor '
       'that hands the session\'s own text back) keeps one CR per line', (
     tester,
   ) async {

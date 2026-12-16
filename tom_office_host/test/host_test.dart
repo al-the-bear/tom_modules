@@ -846,7 +846,7 @@ void main() {
   });
 
   group('HOST-PROFILE the profile options', () {
-    test('HOST-PROFILE-1: a new profile gets the options file (system file '
+    test('HOST-PROFILE-2: a new profile gets the options file (system file '
         'locking off); a profile with its own keeps it', () {
       final temp = Directory.systemTemp.createTempSync('host-profile-');
       addTearDown(() => temp.deleteSync(recursive: true));
