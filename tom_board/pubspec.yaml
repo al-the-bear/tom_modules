@@ -15,7 +15,7 @@ dependencies:
   # The `match:` grammar a condition column is written in, and the sort keys.
   tom_query: ^0.2.0
   # The item a card stands for.
-  tom_todo_model: ^7.0.0
+  tom_todo_model: ^7.4.0
 
 dev_dependencies:
   lints: ^6.0.0
