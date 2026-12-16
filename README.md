@@ -32,6 +32,8 @@ applications share, each package one purpose:
 | [`tom_calendar_ui`](tom_calendar_ui/) | Date, time and repeat fields over `tom_calendar_model`, the appointment editor, the calendar view (month, two weeks, week, day list). |
 | [`tom_rich_text_editor`](tom_rich_text_editor/) | The rich-text editor over `appflowy_editor` (used under MPL-2.0): no history of its own, block plugins, the code and page-break blocks, the block codec with stable ids, the formatting commands and tool bar, and the Markdown file editor. Not published. |
 | [`tom_text_highlight`](tom_text_highlight/) | The one syntax-highlighting interface (`SyntaxHighlighter`, `HighlightSpan`), token themes, and light highlighters for YAML, Markdown, JSON, shell and `.env`; Flutter only. |
+| [`tom_highlight_js`](tom_highlight_js/) | Every highlight.js language (about 190, through the `highlight` package) as `tom_text_highlight` highlighters: an optional fallback an application registers for code blocks in languages beyond `tom_text_highlight`'s own. |
+| [`tom_file_session_ui`](tom_file_session_ui/) | The binding of an editor to a `tom_file_session` session and the frame that shows the file's state above it (loading, not readable, refused, read-only, deleted or changed on disk); Flutter and `tom_file_session` only. |
 | [`tom_file_editors`](tom_file_editors/) | Byte-preserving file editors over `tom_file_session` (text, `.env`, YAML and Markdown highlighting), the schema cache, the Markdown renderer. |
 | [`tom_mermaid_view`](tom_mermaid_view/) | Mermaid diagrams in a webview with the bundled mermaid.js (11.13.0, MIT); the webview is the Tom fork, taken by path. Not published. |
 | [`tom_pdf_editor`](tom_pdf_editor/) | The PDF editor without an engine: scroll, zoom, page list, search, selection and copy, links, annotations and forms over the engine interface; the controller and host interface. Not published. |
@@ -45,6 +47,7 @@ applications share, each package one purpose:
 | [`tom_todo_ui`](tom_todo_ui/) | The todo row, badges and details editor, the checklist editor over a list of todos, and the `*.todo.yaml` file editor. |
 | [`tom_agentic_ui`](tom_agentic_ui/) | The agent and chat UI over `tom_core_agentic`: the composer with its placeholder preview, the send controller and reconnect banner, the prompt queue and trail, the agent connection picker, the change log and its review. |
 | [`tom_ai_trail_ui`](tom_ai_trail_ui/) | The live trails of AI sessions over `tom_llm`, as a panel, a chip or a phone sheet. |
+| [`tom_tool_installer_ui`](tom_tool_installer_ui/) | The Flutter side of `tom_tool_installer`: the install help (what is missing, why, the routes this machine can take), the confirmation that shows the publisher, the terms and what goes where before an install runs, and the run's progress and result. Not published. |
 
 Each package has its own README and changelog, and each is published on
 pub.dev except those marked *Not published*; inside the workspace they are
