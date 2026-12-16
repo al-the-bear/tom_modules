@@ -4,7 +4,7 @@ description: >-
   editor, the checklist editor over a list of todos, and the editor of a
   *.todo.yaml file with validation, archive and delete, and the aggregate
   over a folder's todo files. License: BSD-3-Clause.
-version: 0.3.0
+version: 0.4.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
@@ -37,6 +37,8 @@ dependencies:
     path: ../../core/tom_core_kernel_base
   # A new todo's id.
   uuid: ^4.0.0
+  # An aspect's aspect.yaml, read for the choices the details editor offers.
+  yaml: ^3.1.3
 
 dev_dependencies:
   flutter_test:

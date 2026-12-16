@@ -16,6 +16,7 @@ import 'package:tom_todo_model/tom_todo_model.dart';
 
 import 'package:tom_file_editors/tom_file_editors.dart';
 import 'package:tom_ui_support/tom_ui_support.dart';
+import '../todo/todo_agent.dart';
 import '../todo/todo_details.dart';
 import '../todo/todo_row.dart';
 import 'todo_aggregate.dart';
@@ -121,9 +122,15 @@ class TomTodoFileEditor extends StatefulWidget {
     required this.host,
     this.readOnly = false,
     this.readOnlyTooltip,
+    this.agentOffers,
   });
 
   final TomTodoFileEditorHost host;
+
+  /// The roles and guideline choices the details editor's *Agent* section
+  /// offers, asked for when the editor opens; null offers nothing (both are
+  /// typed).
+  final Future<TomTodoAgentOffers?> Function()? agentOffers;
 
   /// The user may only read the file (an authorization that grades the
   /// editor `read`): no field takes input, no todo is added, removed, moved,
@@ -787,6 +794,7 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
     final edited = await showTomTodoDetails(
       context,
       readOnly: readOnly,
+      agentOffers: widget.agentOffers?.call(),
       todo: entry.item!.copy(),
       candidates: [
         for (final other in file.items)

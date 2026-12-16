@@ -19,6 +19,7 @@ import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 import 'package:uuid/uuid.dart';
 
+import '../todo/todo_agent.dart';
 import '../todo/todo_details.dart';
 import '../todo/todo_row.dart';
 import 'checklist_edit.dart';
@@ -80,6 +81,7 @@ class TomTodoChecklist extends TomStatefulWidget {
     this.onPromote,
     this.transfer,
     this.newItemId,
+    this.agentOffers,
   });
 
   /// The todos as they are now, in order.
@@ -124,6 +126,11 @@ class TomTodoChecklist extends TomStatefulWidget {
 
   /// Mints a new todo's id; default a UUID v4.
   final String Function()? newItemId;
+
+  /// The roles and guideline choices the details editor's *Agent* section
+  /// offers, asked for when the editor opens; null offers nothing (both are
+  /// typed).
+  final Future<TomTodoAgentOffers?> Function()? agentOffers;
 
   @override
   State<TomTodoChecklist> createState() => _TomTodoChecklistState();
@@ -372,6 +379,7 @@ class _TomTodoChecklistState extends TomState<TomTodoChecklist> {
       todo: item,
       candidates: widget.candidates?.call() ?? const [],
       author: widget.author,
+      agentOffers: widget.agentOffers?.call(),
     );
     if (edited == null || !mounted) return;
     _edit(

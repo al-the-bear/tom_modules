@@ -10,6 +10,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
+import 'todo_agent.dart';
 import 'todo_details.dart';
 import 'todo_row.dart';
 
@@ -25,6 +26,7 @@ class TomTodoCopyRow extends StatefulWidget {
     this.readOnly = false,
     this.author,
     this.candidates,
+    this.agentOffers,
   });
 
   final TomItem item;
@@ -39,6 +41,11 @@ class TomTodoCopyRow extends StatefulWidget {
 
   /// The todos a dependency may name, for the details editor.
   final List<TomTodoCandidate> Function()? candidates;
+
+  /// The roles and guideline choices the details editor's *Agent* section
+  /// offers, asked for when the editor opens; null offers nothing (both are
+  /// typed).
+  final Future<TomTodoAgentOffers?> Function()? agentOffers;
 
   @override
   State<TomTodoCopyRow> createState() => _TomTodoCopyRowState();
@@ -104,6 +111,7 @@ class _TomTodoCopyRowState extends State<TomTodoCopyRow> {
                 todo: item,
                 candidates: widget.candidates?.call() ?? const [],
                 author: widget.author,
+                agentOffers: widget.agentOffers?.call(),
               );
               if (edited == null) return;
               _report((d) => tomCopyTodoDetails(edited, d));

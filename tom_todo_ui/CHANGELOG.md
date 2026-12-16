@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0
+
+- The details editor's *Agent* section (webwork D8 §4, 05a_woneb20): a todo's
+  `role` and `guidelines` as stored, each aspect in *Replace*, *Add* or
+  *Remove* mode with its choices, offered the roles and choices of the host's
+  `TomTodoAgentOffers` (`agentOffers` on `showTomTodoDetails`,
+  `TomTodoChecklist`, `TomTodoCopyRow` and `TomTodoFileEditor`).
+  `tomCopyTodoDetails` carries both fields.
+- `tomReadTodoAgentOffers` reads the offers from a workspace's `_ai` (and its
+  `_agent_guidelines`); `package:tom_todo_ui/io.dart` adds
+  `tomFindTodoAgentOffers`, the nearest workspace above a local path.
+- `TomTodoAgentBadges`: the role and the number of aspects on a row or card,
+  drawn by `TomTodoBadges`.
+- Texts and declarations of these parts under `agent` in `lib/resources/`.
+- Takes `yaml`.
+
 ## 0.3.0
 
 - **The checklist editor** (`TomTodoChecklist`), taken out of Webwork

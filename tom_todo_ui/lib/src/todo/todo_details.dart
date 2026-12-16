@@ -19,6 +19,8 @@ import 'package:tom_todo_model/tom_todo_model.dart';
 
 import 'package:tom_file_editors/tom_file_editors.dart';
 
+import 'todo_agent.dart';
+
 /// A todo the dependency picker can offer: its id, its title, and where it
 /// lives, so two todos with the same title can be told apart.
 class TomTodoCandidate {
@@ -60,7 +62,9 @@ void tomCopyTodoDetails(TomItem from, TomItem to) {
     ..scope = copy.workflow?.scope
     ..decisions = copy.workflow?.decisions ?? []
     ..archived = copy.workflow?.archived
-    ..deleted = copy.workflow?.deleted;
+    ..deleted = copy.workflow?.deleted
+    ..role = copy.workflow?.role
+    ..guidelines = copy.workflow?.guidelines ?? {};
 }
 
 /// One decision's three fields in the editor.
@@ -143,6 +147,10 @@ class _ReferenceFields {
 /// attributionOf`): a status moved to `completed` here records it as
 /// `completed_by`, null when no identity is set.
 ///
+/// [agentOffers] are the roles and guideline choices the *Agent* section
+/// offers (the host's: its workspace's `_ai`), filled in when they arrive —
+/// the editor does not wait for them; without them both are typed.
+///
 /// [readOnly] shows the todo without letting it change — a host whose user
 /// may only read the file: every field can be selected and copied but takes
 /// no input, nothing is added or removed, there is no Save, and the dialog
@@ -152,6 +160,7 @@ Future<TomItem?> showTomTodoDetails(
   required TomItem todo,
   required List<TomTodoCandidate> candidates,
   String? author,
+  Future<TomTodoAgentOffers?>? agentOffers,
   bool readOnly = false,
 }) => showDialog<TomItem>(
   context: context,
@@ -160,6 +169,7 @@ Future<TomItem?> showTomTodoDetails(
       todo: todo,
       candidates: candidates,
       author: author,
+      agentOffers: agentOffers,
       readOnly: readOnly,
     );
     // A phone gets the whole screen: a form this long in a centred dialog
@@ -180,12 +190,14 @@ class _TodoDetailsEditor extends StatefulWidget {
     required this.todo,
     required this.candidates,
     required this.author,
+    required this.agentOffers,
     required this.readOnly,
   });
 
   final TomItem todo;
   final List<TomTodoCandidate> candidates;
   final String? author;
+  final Future<TomTodoAgentOffers?>? agentOffers;
   final bool readOnly;
 
   @override
@@ -235,6 +247,22 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
   late final List<_ReferenceFields> _references = [
     for (final r in _draft.links.external) _ReferenceFields(r),
   ];
+  late final TomTodoAgentDraft _agent = TomTodoAgentDraft.of(_draft)
+    ..addListener(_agentChanged);
+
+  void _agentChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// The *Agent* section, constructed under the package's own scope: the
+  /// dialog may have been opened from any host's.
+  late final TomTodoAgentSection _agentSection = tomTodoUiScope.runInScope(
+    () => TomTodoAgentSection(
+      draft: _agent,
+      offers: widget.agentOffers,
+      readOnly: widget.readOnly,
+    ),
+  );
   String? _estimateError;
   String? _blockedUntilError;
 
@@ -262,6 +290,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
     for (final r in _references) {
       r.dispose();
     }
+    _agent.dispose();
     super.dispose();
   }
 
@@ -302,6 +331,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
       _estimateError == null &&
       _blockedUntilError == null &&
       _decisions.every((d) => d.summary.text.trim().isNotEmpty) &&
+      _agent.roleIsValid &&
       _references.every((r) => r.isBlank || r.toReference() != null);
 
   void _addTag() {
@@ -341,6 +371,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
     (_draft.workflow ??= TomItemWorkflow())
       ..scope = scope.isEmpty ? null : scope
       ..decisions = [for (final d in _decisions) d.toDecision()];
+    _agent.applyTo(_draft);
     // The schema's decision rule, applied in the same edit: an open question
     // makes the todo decision-needed, answering the last one moves it back to
     // not-started — so the answer and the status are one undo entry.
@@ -576,6 +607,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                       ),
                   ],
                 ),
+                _agentSection,
                 const SizedBox(height: 16),
                 ..._blockerFields(theme),
                 if (_draft.blocking.isNotEmpty) ...[

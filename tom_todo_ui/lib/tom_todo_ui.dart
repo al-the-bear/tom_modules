@@ -9,7 +9,9 @@ export 'src/checklist/checklist_edit.dart';
 export 'src/checklist/todo_checklist.dart';
 export 'src/checklist/todo_referrer.dart';
 export 'src/checklist/todo_transfer_bar.dart';
-export 'src/todo/todo_badges.dart';
+export 'src/todo/todo_agent.dart'
+    show TomTodoAgentBadges, TomTodoAgentOffers, tomReadTodoAgentOffers;
+export 'src/todo/todo_badges.dart' show TomTodoBadges;
 export 'src/todo/todo_details.dart'
     show TomTodoCandidate, showTomTodoDetails, tomCopyTodoDetails;
 export 'src/todo/todo_copy_row.dart';

@@ -9,6 +9,7 @@ import 'package:tom_resource_testing/tom_resource_testing.dart';
 bool migrated(String file) =>
     file.startsWith('lib/src/checklist/') ||
     file == 'lib/src/todo/todo_copy_row.dart' ||
+    file == 'lib/src/todo/todo_agent.dart' ||
     file.startsWith('lib/resources/');
 
 void main() {

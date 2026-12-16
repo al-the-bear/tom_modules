@@ -139,6 +139,7 @@ Future<_Host> _open(
   WidgetTester tester, {
   bool aggregate = false,
   bool readOnly = false,
+  TomTodoAgentOffers? agentOffers,
 }) async {
   tester.view.physicalSize = const Size(1400, 900);
   tester.view.devicePixelRatio = 1;
@@ -153,7 +154,11 @@ Future<_Host> _open(
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        body: TomTodoFileEditor(host: host, readOnly: readOnly),
+        body: TomTodoFileEditor(
+          host: host,
+          readOnly: readOnly,
+          agentOffers: agentOffers == null ? null : () async => agentOffers,
+        ),
       ),
     ),
   );
@@ -350,5 +355,66 @@ void main() {
     await _real(tester);
     expect(host.session.text, todoFile);
     expect(_row('gx1_ajka-plant'), findsOneWidget);
+  });
+
+  testWidgets('TODOFILE-AGENT: the details set a role and guidelines from the '
+      'host\'s offers, written into the file', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1600);
+    final host = await _open(
+      tester,
+      agentOffers: const TomTodoAgentOffers(
+        roles: ['code_reviewer'],
+        aspects: {
+          'dart': ['flutter', 'packages'],
+        },
+      ),
+    );
+    await tester.tap(
+      find.descendant(
+        of: _row('gx1_ajka-plant'),
+        matching: find.byTooltip('Todo options'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('tom-todo-details')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('tom-todo-details-agent')));
+    await tester.tap(find.text('Agent'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('tom-todo-details-role-offers')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('code_reviewer').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('tom-todo-details-aspect-offers')),
+    );
+    await tester.tap(find.byKey(const Key('tom-todo-details-aspect-offers')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('dart').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('tom-todo-details-mode-dart')),
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('tom-todo-details-mode-dart')),
+        matching: find.text('Add'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const Key('tom-todo-details-choice-offers-dart')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('flutter').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('tom-todo-details-save')));
+    await tester.pumpAndSettle();
+    final item = TomTodoFile.parse(host.session.text).entries[0].item!;
+    expect(item.workflow!.role, 'code_reviewer');
+    expect(item.workflow!.guidelines, {
+      'dart': ['+flutter'],
+    });
+    expect(host.session.text, contains('role: code_reviewer'));
   });
 }
