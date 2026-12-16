@@ -86,14 +86,32 @@ void main() {
     });
 
     test('ITEM-F2: every key of the flat form is a field, in field order; '
-        'the field set is the D1 field lists flattened', () {
+        'the field set is every field, top-level', () {
       final keys = everyNewField().toMap().keys.toList();
       expect(keys.every(TomItem.fields.contains), isTrue);
       expect(TomItem.fields.where(keys.contains).toList(), keys);
-      // The D1 groups and extensions flattened: title is the headline,
-      // references and related the links, every workflow key top-level.
+      // The base fields, the todo and dependency fields, the links, the
+      // extensions and every workflow key, all top-level.
       final flattened = {
-        ...TomItem.baseFields.map((f) => f == 'headline' ? 'title' : f),
+        'id',
+        'item_types',
+        'title',
+        'summary',
+        'description',
+        'categories',
+        'tags',
+        'assignees',
+        'memberships',
+        'source',
+        'notes',
+        'created',
+        'updated',
+        'author',
+        'edited_by',
+        'body_type',
+        'body',
+        'presentation',
+        'template',
         ...TomItem.planningFields,
         ...TomItem.dependencyFields,
         'references',

@@ -26,9 +26,11 @@ document section.
   `chatVariables` (`TomTodoChatVariables`: values and `restore`), the release
   model's keys (see below), `filedBy`, `onDone`, `onEvent`, `processes`,
   `lastAnswer`, `resources`, `claimHold`,
-  `claimFree`, `dueReminded`, `archived`, `deleted`). `TomItem.recordFields`,
-  `baseFields`, `planningFields`, `dependencyFields` and each extension's
-  `fields` are the field list per group.
+  `claimFree`, `dueReminded`, `archived`, `deleted`). `TomItem.fields` is
+  the flat form's every key, in order; `planningFields` and
+  `dependencyFields` name the todo and dependency field sets, and each
+  extension's `fields` its own. (`recordFields` and `baseFields`, the grouped
+  layout no store writes, are deprecated and go in the next major release.)
   - **Status.** Every item has one: a todo status (`not-started`,
     `in-progress`, `blocked`, `decision-needed`, `failed`,
     `waiting-for-repeat`, `completed`, `cancelled`), `group` (a todo group,

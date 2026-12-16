@@ -1,5 +1,13 @@
 # Changelog
 
+## 7.6.0
+
+- **`recordFields` and `baseFields` deprecated.** They name the grouped
+  record layout Webwork documents once used; no store writes it since
+  Webwork stores items in the flat form (7.5.0). They are removed in the next
+  major release; use `TomItem.fields`. `planningFields` and
+  `dependencyFields` stay: they name real field sets.
+
 ## 7.5.0
 
 - **`status` of an item that is no todo.** The flat form writes no

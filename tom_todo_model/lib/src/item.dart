@@ -1973,7 +1973,12 @@ class TomItem {
   /// The item's fields with the planning, dependency, link and workflow
   /// fields gathered into groups — the grouped layout Webwork documents once
   /// used. No store writes it now: a Webwork document stores an item in the
-  /// flat form ([toMap], [fields]) like a todo file.
+  /// flat form ([toMap], [fields]) like a todo file. Removed in the next
+  /// major release.
+  @Deprecated(
+    'No store writes the grouped layout; use TomItem.fields, the flat form. '
+    'Removed in the next major release.',
+  )
   static const List<String> recordFields = [
     'id',
     'item_types',
@@ -2003,7 +2008,12 @@ class TomItem {
     'workflow',
   ];
 
-  /// The base fields outside the groups, in [recordFields] order.
+  /// The base fields outside the groups of the grouped layout
+  /// ([recordFields]). Removed in the next major release.
+  @Deprecated(
+    'The base fields of the grouped layout no store writes; use '
+    'TomItem.fields, the flat form. Removed in the next major release.',
+  )
   static const List<String> baseFields = [
     'id',
     'item_types',
