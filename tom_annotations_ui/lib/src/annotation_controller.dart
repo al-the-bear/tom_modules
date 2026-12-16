@@ -49,12 +49,12 @@ import 'annotation_host.dart';
 /// the group by a route of its own could be bound to a different object than
 /// the controller, and a form preference that does not reach the chooser
 /// does not fail. It writes a second collaboration file beside the first.
-typedef TomAnnotationStoreFactory
-    = FutureOr<TomAnnotationStoreResult> Function(
-  TomAnnotationScope scope,
-  TomAnnotationBackend backend,
-  TomCollaborationForm? form,
-);
+typedef TomAnnotationStoreFactory =
+    FutureOr<TomAnnotationStoreResult> Function(
+      TomAnnotationScope scope,
+      TomAnnotationBackend backend,
+      TomCollaborationForm? form,
+    );
 
 /// Builds the D28 §9 sync unit for a folder's collaboration container, or
 /// returns null when this build cannot sync it (woneprpc65).
@@ -66,11 +66,12 @@ typedef TomAnnotationStoreFactory
 /// Called only for a folder whose backend *has* a collaboration container. An
 /// issue-backed folder registers no unit at all: GitHub Issues are not a CAS
 /// object and have no head, so there is nothing for the loop to compare.
-typedef TomCollaborationSyncUnitFactory = TomSyncUnit? Function(
-  TomAnnotationScope scope,
-  TomAnnotationStore store,
-  TomCollaborationForm form,
-);
+typedef TomCollaborationSyncUnitFactory =
+    TomSyncUnit? Function(
+      TomAnnotationScope scope,
+      TomAnnotationStore store,
+      TomCollaborationForm form,
+    );
 
 /// A store, plus whatever building it turned up (D11 §4.1).
 ///
@@ -110,7 +111,8 @@ class TomAnnotationStoreResult {
   }) : warnings = List.unmodifiable(warnings);
 
   @override
-  String toString() => 'TomAnnotationStoreResult(${store.scope.folder}, '
+  String toString() =>
+      'TomAnnotationStoreResult(${store.scope.folder}, '
       '${container?.form.name ?? 'no container'}, '
       '${warnings.length} warning(s))';
 }
@@ -160,8 +162,11 @@ class TomAnnotationNotice {
 ///
 /// May raise [TomKeyRequiredException] when the target form needs a key
 /// nothing has supplied yet; the caller runs it inside the P8 key flow.
-typedef TomCollaborationConverter = Future<TomCollaborationForm>
-    Function(TomAnnotationScope scope, TomCollaborationForm target);
+typedef TomCollaborationConverter =
+    Future<TomCollaborationForm> Function(
+      TomAnnotationScope scope,
+      TomCollaborationForm target,
+    );
 
 /// What a completed §4.2 conversion did.
 ///
@@ -250,8 +255,8 @@ class TomOrphanedSource {
     required this.backend,
     required Set<String> sectionIds,
     required Future<void> Function(TomOrphanedSource) retire,
-  })  : sectionIds = Set.unmodifiable(sectionIds),
-        _retire = retire;
+  }) : sectionIds = Set.unmodifiable(sectionIds),
+       _retire = retire;
 
   /// How many sections it still stores for.
   int get sections => sectionIds.length;
@@ -261,8 +266,8 @@ class TomOrphanedSource {
   /// not apply: only a GitHub Issues store holds more than its folder.
   Set<String> unheldBy(Set<String> held) =>
       backend == TomAnnotationBackend.githubIssues
-          ? sectionIds.difference(held)
-          : const {};
+      ? sectionIds.difference(held)
+      : const {};
 
   /// True once this source has been retired.
   @visibleForTesting
@@ -312,8 +317,8 @@ class TomSourceProbe {
   TomSourceProbe._({
     required List<TomOrphanedSource> orphans,
     required Map<TomAnnotationBackend, Object> unreachable,
-  })  : orphans = List.unmodifiable(orphans),
-        unreachable = Map.unmodifiable(unreachable);
+  }) : orphans = List.unmodifiable(orphans),
+       unreachable = Map.unmodifiable(unreachable);
 
   /// Whether this probe established anything at all.
   ///
@@ -372,8 +377,8 @@ class TomBackendMigration {
     required this.pinPersisted,
     required TomAnnotationStore source,
     required Future<void> Function(TomBackendMigration) settle,
-  })  : _source = source,
-        _settle = settle;
+  }) : _source = source,
+       _settle = settle;
 
   /// True once the source has been retired or abandoned.
   @visibleForTesting
@@ -445,8 +450,7 @@ class TomAnnotationController extends ChangeNotifier {
   FutureOr<TomAnnotationStoreResult> _createStore(
     TomAnnotationScope scope,
     TomAnnotationBackend backend,
-  ) =>
-      _factory(scope, backend, settings.formFor(scope.folder));
+  ) => _factory(scope, backend, settings.formFor(scope.folder));
 
   final Map<TomAnnotationScope, _FolderEntry> _folders = {};
 
@@ -491,7 +495,7 @@ class TomAnnotationController extends ChangeNotifier {
   /// fields and they are not interchangeable — see [author].
   TomIdentity identity;
 
-  /// The string stamped into an annotation envelope.
+  /// The string stamped into an annotation as its `author` or `edited_by`.
   ///
   /// The **stable id**, never the display name. D11 §1.2 calls `author` a "free
   /// string — a display name, or the GitHub login", and the second half is the
@@ -515,7 +519,7 @@ class TomAnnotationController extends ChangeNotifier {
   /// a switch that is live but will not survive a restart is a different promise
   /// from a saved one.
   final Future<bool> Function(TomCollaborationSettings settings)?
-      persistSettings;
+  persistSettings;
 
   /// Writes the D3 §1.2 `identity` group, answering whether the write landed.
   ///
@@ -579,13 +583,13 @@ class TomAnnotationController extends ChangeNotifier {
     this.persistIdentity,
     this.identity = TomIdentity.unknown,
     TomScope? scope,
-  })  : _factory = createStore,
-        _convert = convertContainer,
-        _syncUnits = syncUnits,
-        _texts = TomTexts(
-          scope ??
-              TomScope.withScope('tom_annotations_ui', () => TomScope.current),
-        );
+  }) : _factory = createStore,
+       _convert = convertContainer,
+       _syncUnits = syncUnits,
+       _texts = TomTexts(
+         scope ??
+             TomScope.withScope('tom_annotations_ui', () => TomScope.current),
+       );
 
   /// The folder the file at a locator belongs to, under the host's names.
   final TomAnnotationScope Function(String documentLocator) scopeFor;
@@ -800,13 +804,14 @@ class TomAnnotationController extends ChangeNotifier {
         await store.dispose();
         return;
       }
-      final entry = _FolderEntry(
-        store: store,
-        backend: backend,
-        container: built.container,
-      )
-        ..holders = open.holders
-        ..subscription = store.changes.listen((_) => notifyListeners());
+      final entry =
+          _FolderEntry(
+              store: store,
+              backend: backend,
+              container: built.container,
+            )
+            ..holders = open.holders
+            ..subscription = store.changes.listen((_) => notifyListeners());
       _folders[scope] = entry;
       _trackSync(scope, entry);
     } catch (error, stack) {
@@ -820,16 +825,18 @@ class TomAnnotationController extends ChangeNotifier {
       // which is D3 §7.1's rule stated as the shape of the map rather than as
       // care taken at the call site — and the failure enters it as its type
       // and what it says about itself structurally, never as its text.
-      diagnostics.log(TomDiagnosticEvent(
-        operation: 'collaboration.open.failed',
-        level: TomDiagnosticLevel.error,
-        fields: {
-          'folder': scope.folder,
-          // Structure only (D3 §7.1): the failure's text can quote the file
-          // it failed on.
-          ...tomFailureFields(error),
-        },
-      ));
+      diagnostics.log(
+        TomDiagnosticEvent(
+          operation: 'collaboration.open.failed',
+          level: TomDiagnosticLevel.error,
+          fields: {
+            'folder': scope.folder,
+            // Structure only (D3 §7.1): the failure's text can quote the file
+            // it failed on.
+            ...tomFailureFields(error),
+          },
+        ),
+      );
     } finally {
       _openings.remove(scope);
       // A controller disposed under the open has nobody left to tell, and a
@@ -964,8 +971,8 @@ class TomAnnotationController extends ChangeNotifier {
   }
 
   /// True while any open document still lives in [scope].
-  bool _holdsFolder(TomAnnotationScope scope) => _documents.keys
-      .any((locator) => scopeFor(locator) == scope);
+  bool _holdsFolder(TomAnnotationScope scope) =>
+      _documents.keys.any((locator) => scopeFor(locator) == scope);
 
   // ── D11 §5 backend switching ────────────────────────────────────────────
 
@@ -982,8 +989,7 @@ class TomAnnotationController extends ChangeNotifier {
   ///
   /// A property of the locator, so it is answerable for a folder that is not
   /// open — which is why it is not `null` alongside a null [backendOf].
-  List<TomAnnotationBackend> backendsAvailableTo(
-          TomAnnotationScope scope) =>
+  List<TomAnnotationBackend> backendsAvailableTo(TomAnnotationScope scope) =>
       tomAvailableBackends(scope);
 
   /// The copy awaiting a verdict for [scope], if there is one.
@@ -995,8 +1001,7 @@ class TomAnnotationController extends ChangeNotifier {
   /// Null is the "not asked" state and is deliberately not collapsed into an
   /// empty probe: a surface that could not tell them apart would say "nothing
   /// to retire" about a folder it has never looked at.
-  TomSourceProbe? sourceProbe(TomAnnotationScope scope) =>
-      _probes[scope];
+  TomSourceProbe? sourceProbe(TomAnnotationScope scope) => _probes[scope];
 
   /// Ask every backend [scope] could serve, except the one serving it, whether
   /// it still holds annotations for the folder (woneprpc75).
@@ -1040,12 +1045,14 @@ class TomAnnotationController extends ChangeNotifier {
           // still the home of anything at all.
           final sections = store.knownAnchors().toSet();
           if (sections.isNotEmpty) {
-            orphans.add(TomOrphanedSource._(
-              scope: scope,
-              backend: backend,
-              sectionIds: sections,
-              retire: _retireOrphan,
-            ));
+            orphans.add(
+              TomOrphanedSource._(
+                scope: scope,
+                backend: backend,
+                sectionIds: sections,
+                retire: _retireOrphan,
+              ),
+            );
           }
         } finally {
           await store.dispose();
@@ -1054,19 +1061,20 @@ class TomAnnotationController extends ChangeNotifier {
         unreachable[backend] = error;
         // The panel says only that the check could not be made; what failed is
         // recorded here, as structure (D3 §7.1).
-        diagnostics.log(TomDiagnosticEvent(
-          operation: 'collaboration.probe.failed',
-          level: TomDiagnosticLevel.warn,
-          fields: {
-            'folder': scope.folder,
-            'backend': backend.wire,
-            ...tomFailureFields(error),
-          },
-        ));
+        diagnostics.log(
+          TomDiagnosticEvent(
+            operation: 'collaboration.probe.failed',
+            level: TomDiagnosticLevel.warn,
+            fields: {
+              'folder': scope.folder,
+              'backend': backend.wire,
+              ...tomFailureFields(error),
+            },
+          ),
+        );
       }
     }
-    final probe =
-        TomSourceProbe._(orphans: orphans, unreachable: unreachable);
+    final probe = TomSourceProbe._(orphans: orphans, unreachable: unreachable);
     _probes[scope] = probe;
     if (!_disposed) notifyListeners();
     return probe;
@@ -1195,13 +1203,10 @@ class TomAnnotationController extends ChangeNotifier {
       // the folder off the loop and puts nothing back, which is right — an
       // issue thread is not a CAS object.
       await _untrackSync(entry);
-      final adopted = _FolderEntry(
-        store: target,
-        backend: to,
-        container: built.container,
-      )
-        ..holders = entry.holders
-        ..subscription = target.changes.listen((_) => notifyListeners());
+      final adopted =
+          _FolderEntry(store: target, backend: to, container: built.container)
+            ..holders = entry.holders
+            ..subscription = target.changes.listen((_) => notifyListeners());
       _folders[scope] = adopted;
       // The live backend just moved, so every previous answer about which
       // backends are not serving this folder is about the other arrangement.
@@ -1285,9 +1290,7 @@ class TomAnnotationController extends ChangeNotifier {
   }) async {
     final convert = _convert;
     if (convert == null) {
-      throw StateError(
-        _texts.text('refusals.noConverterText.label'),
-      );
+      throw StateError(_texts.text('refusals.noConverterText.label'));
     }
     final entry = _folders[scope];
     if (entry == null) {
@@ -1355,30 +1358,30 @@ class TomAnnotationController extends ChangeNotifier {
 
     try {
       final reached = await convert(scope, target);
-      diagnostics.log(TomDiagnosticEvent(
-        operation: 'collaboration.convert',
-        fields: {
-          'folder': scope.folder,
-          'from': from.name,
-          'to': reached.name,
-        },
-      ));
-      return TomCollaborationFormChange(
-        scope: scope,
-        from: from,
-        to: reached,
+      diagnostics.log(
+        TomDiagnosticEvent(
+          operation: 'collaboration.convert',
+          fields: {
+            'folder': scope.folder,
+            'from': from.name,
+            'to': reached.name,
+          },
+        ),
       );
+      return TomCollaborationFormChange(scope: scope, from: from, to: reached);
     } catch (error) {
-      diagnostics.log(TomDiagnosticEvent(
-        operation: 'collaboration.convert.failed',
-        level: TomDiagnosticLevel.error,
-        fields: {
-          'folder': scope.folder,
-          'from': from.name,
-          'to': target.name,
-          ...tomFailureFields(error),
-        },
-      ));
+      diagnostics.log(
+        TomDiagnosticEvent(
+          operation: 'collaboration.convert.failed',
+          level: TomDiagnosticLevel.error,
+          fields: {
+            'folder': scope.folder,
+            'from': from.name,
+            'to': target.name,
+            ...tomFailureFields(error),
+          },
+        ),
+      );
       rethrow;
     } finally {
       // Whatever happened, the folder gets a live store back. On the failure
@@ -1411,13 +1414,16 @@ class TomAnnotationController extends ChangeNotifier {
         await built.store.dispose();
         rethrow;
       }
-      final converted = _FolderEntry(
-        store: built.store,
-        backend: backend,
-        container: built.container,
-      )
-        ..holders = holders
-        ..subscription = built.store.changes.listen((_) => notifyListeners());
+      final converted =
+          _FolderEntry(
+              store: built.store,
+              backend: backend,
+              container: built.container,
+            )
+            ..holders = holders
+            ..subscription = built.store.changes.listen(
+              (_) => notifyListeners(),
+            );
       _folders[scope] = converted;
       // Back on the loop under the *new* form's locator — which is why the old
       // one was remembered rather than re-derived.
@@ -1427,16 +1433,18 @@ class TomAnnotationController extends ChangeNotifier {
       _errors.add(
         TomAnnotationError(scope: scope, error: error, stackTrace: stack),
       );
-      diagnostics.log(TomDiagnosticEvent(
-        operation: 'collaboration.open.failed',
-        level: TomDiagnosticLevel.error,
-        fields: {
-          'folder': scope.folder,
-          // Structure only (D3 §7.1): the failure's text can quote the file
-          // it failed on.
-          ...tomFailureFields(error),
-        },
-      ));
+      diagnostics.log(
+        TomDiagnosticEvent(
+          operation: 'collaboration.open.failed',
+          level: TomDiagnosticLevel.error,
+          fields: {
+            'folder': scope.folder,
+            // Structure only (D3 §7.1): the failure's text can quote the file
+            // it failed on.
+            ...tomFailureFields(error),
+          },
+        ),
+      );
     }
   }
 
@@ -1458,10 +1466,10 @@ class TomAnnotationController extends ChangeNotifier {
   /// journalled — the work is durable, it simply has not been delivered — so the
   /// status line is the only place the user can find out.
   Map<TomAnnotationScope, Map<String, Object>> get offlineFailures => {
-        for (final entry in _folders.entries)
-          if (entry.value.store.offlineFailures.isNotEmpty)
-            entry.key: Map.unmodifiable(entry.value.store.offlineFailures),
-      };
+    for (final entry in _folders.entries)
+      if (entry.value.store.offlineFailures.isNotEmpty)
+        entry.key: Map.unmodifiable(entry.value.store.offlineFailures),
+  };
 
   /// The rate limit the open folders are waiting out, or null.
   ///
@@ -1479,8 +1487,10 @@ class TomAnnotationController extends ChangeNotifier {
   }
 
   /// Total undelivered sections across every open folder.
-  int get offlineFailureCount => _folders.values
-      .fold(0, (sum, entry) => sum + entry.store.offlineFailures.length);
+  int get offlineFailureCount => _folders.values.fold(
+    0,
+    (sum, entry) => sum + entry.store.offlineFailures.length,
+  );
 
   /// Asks every folder with undelivered writes to try again (§7.3).
   ///
@@ -1512,11 +1522,13 @@ class TomAnnotationController extends ChangeNotifier {
     try {
       await entry.store.retryUndelivered();
     } catch (error) {
-      _errors.add(TomAnnotationError(
-        scope: scope,
-        error: error,
-        stackTrace: StackTrace.current,
-      ));
+      _errors.add(
+        TomAnnotationError(
+          scope: scope,
+          error: error,
+          stackTrace: StackTrace.current,
+        ),
+      );
     }
   }
 

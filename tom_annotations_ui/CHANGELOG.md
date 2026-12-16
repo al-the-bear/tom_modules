@@ -10,7 +10,8 @@ left to the host.
 - **The panel.** `TomAnnotationPanel`: comments with replies, resolution and
   quoting, anchored todos and appointments on one anchor, each write a
   `TomAnnotationEdit` recorded on the host's history; positions that no longer
-  resolve shown as orphaned, never removed.
+  resolve shown as orphaned, never removed. A new todo is an item created
+  by the identity now, its block the selected position (webwork 05a_woneb12).
 - **The host.** `TomAnchorResolver` (label, whether an anchor and a position
   resolve, the text at a position, the selected position, anchor-level-only,
   jump, the subject for the host's editors), `TomAnnotationPanelHost`, and

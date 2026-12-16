@@ -6,8 +6,9 @@ Taken out of Webwork (`tom_webwork_core`), with the anchor left to the host.
 
 ### Added
 
-- **The model.** `TomComment`, `TomAnnotatedTodo` (a shared-model todo with
-  the envelope), appointments (`tom_calendar_model`), `TomAnnotationEnvelope`,
+- **The model.** `TomComment`, `TomAnnotatedTodo` (the `TomItem` itself in
+  the todo-file form, its author, `edited_by`, created and updated its own,
+  plus `blockId`; webwork 05a_woneb12), appointments (`tom_calendar_model`),
   the per-anchor bucket `TomAnchorAnnotations` and the folder file
   `TomCollaboration` with its codec.
 - **The names.** `TomCollaborationNames`: every file name, journal directory,

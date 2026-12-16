@@ -137,7 +137,7 @@ TomAnnotationMergeResult tomMergeAnnotations(
       theirs: theirs.buckets[anchor]?.todos ?? const [],
       idOf: (t) => t.id,
       mapOf: (t) => t.toMap(),
-      stampOf: (t) => t.envelope.mergeStamp,
+      stampOf: (t) => t.mergeStamp,
       into: bucket.todos,
       conflicts: conflicts,
     );
@@ -150,7 +150,7 @@ TomAnnotationMergeResult tomMergeAnnotations(
       theirs: theirs.buckets[anchor]?.appointments ?? const [],
       idOf: (a) => a.id,
       mapOf: (a) => a.toMap(),
-      // Appointments carry no envelope (D11 §1.4 keeps the D9 schema
+      // Appointments carry no provenance (D11 §1.4 keeps the D9 schema
       // unchanged), so they always fall through to the content tiebreak.
       stampOf: (a) => null,
       into: bucket.appointments,
@@ -214,7 +214,7 @@ void _mergeKind<T>({
   }
 }
 
-/// How the keyed merge reads one annotation kind: its id, its envelope stamp
+/// How the keyed merge reads one annotation kind: its id, its merge stamp
 /// and its canonical YAML text.
 class _AnnotationCodec<T> implements TomRecordCodec<T> {
   final String Function(T) _idOf;

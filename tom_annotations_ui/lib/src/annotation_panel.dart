@@ -88,22 +88,24 @@ class TomAnnotationPanelState extends TomState<TomAnnotationPanel> {
     _threadFailure = null;
     final anchor = widget.anchor;
     unawaited(
-      store.loadAnchor(anchor).then(
-        (_) {
-          if (!mounted || anchor != widget.anchor) return;
-          setState(() {
-            _threadInFlight = false;
-            _threadFailure = store.offlineFailures[anchor];
-          });
-        },
-        onError: (Object error) {
-          if (!mounted || anchor != widget.anchor) return;
-          setState(() {
-            _threadInFlight = false;
-            _threadFailure = error;
-          });
-        },
-      ),
+      store
+          .loadAnchor(anchor)
+          .then(
+            (_) {
+              if (!mounted || anchor != widget.anchor) return;
+              setState(() {
+                _threadInFlight = false;
+                _threadFailure = store.offlineFailures[anchor];
+              });
+            },
+            onError: (Object error) {
+              if (!mounted || anchor != widget.anchor) return;
+              setState(() {
+                _threadInFlight = false;
+                _threadFailure = error;
+              });
+            },
+          ),
     );
   }
 
@@ -656,7 +658,8 @@ class TomAnnotationPanelState extends TomState<TomAnnotationPanel> {
           children: [
             for (final root in resolvedRoots) ...[
               tile(root, isReply: false),
-              for (final reply in repliesByRoot[root.id] ?? const <TomComment>[])
+              for (final reply
+                  in repliesByRoot[root.id] ?? const <TomComment>[])
                 tile(reply, isReply: true),
             ],
             for (final reply in resolvedReplies) tile(reply, isReply: false),
@@ -673,16 +676,13 @@ class TomAnnotationPanelState extends TomState<TomAnnotationPanel> {
       store,
       widget.anchor,
       TomAnnotatedTodo(
-        todo: TomItem(id: _uuid.v4(), headline: '')
-          ..recordCreation(
-            on: _now,
-            author: TomIdentity.attributionOf(_author),
-          ),
-        envelope: TomAnnotationEnvelope(
+        item: TomItem(
+          id: _uuid.v4(),
+          headline: '',
           created: _now,
           author: _author,
-          blockId: _selectedPosition,
         ),
+        blockId: _selectedPosition,
       ),
       label: _texts.text('history.addTodoText.label'),
     ),
@@ -711,28 +711,28 @@ class TomAnnotationPanelState extends TomState<TomAnnotationPanel> {
       for (final annotated in todos)
         Row(
           children: [
-            if (annotated.envelope.blockId != null)
-              resolves(annotated.envelope.blockId!)
+            if (annotated.blockId != null)
+              resolves(annotated.blockId!)
                   ? _AnchorBadge(
                       id: annotated.id,
-                      excerpt: _excerpt(annotated.envelope.blockId!),
+                      excerpt: _excerpt(annotated.blockId!),
                     )
                   : _OrphanBadge(id: annotated.id),
             Expanded(
               child: builder == null
-                  ? (annotated.todo.headline.isEmpty
+                  ? (annotated.item.headline.isEmpty
                         ? TomText(
                             tomId: 'panel.untitledItemText',
                             style: theme.textTheme.bodySmall,
                           )
                         : Text(
-                            annotated.todo.headline,
+                            annotated.item.headline,
                             style: theme.textTheme.bodySmall,
                           ))
                   : builder(
                       context,
                       TomAnnotationTodoContext(
-                        todo: annotated.todo,
+                        todo: annotated.item,
                         readOnly: widget.readOnly,
                         anchor: widget.anchor,
                         subject: subject,
@@ -742,7 +742,7 @@ class TomAnnotationPanelState extends TomState<TomAnnotationPanel> {
                           () => TomTodoAnnotationEdit.update(
                             store,
                             widget.anchor,
-                            annotated.withTodo(edited),
+                            annotated.withItem(edited),
                             editedAt: _now,
                             editor: _author,
                             label: _texts.text('history.editTodoText.label'),

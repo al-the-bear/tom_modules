@@ -16,9 +16,10 @@ import 'comment.dart';
 /// **only** — never by document — so a bucket resolves across every document in
 /// the folder regardless of that document's own storage format.
 ///
-/// Anchored **todos reuse the C3 item model verbatim** (D8 §2.1) wrapped in the
-/// §1.3 envelope: a todo is a todo wherever it is stored, which is what lets
-/// a host's todo index present both kinds with one field set.
+/// Anchored **todos are items verbatim** (D11 §1.3): the `TomItem` in the
+/// todo-file form, its provenance its own, plus the block it points at — a
+/// todo is the same item wherever it is stored, which is what lets the item
+/// index read every store with one field set.
 class TomCollaboration {
   static const String formatVersion = '1';
 

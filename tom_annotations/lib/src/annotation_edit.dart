@@ -24,8 +24,8 @@
 ///
 /// ## The one rule
 ///
-/// Every write carries **payload and envelope together** where it has one. D11
-/// §7.2 reconciles on `TomAnnotationEnvelope.editedAt`, so restoring a
+/// Every write carries **the content and its provenance together**. D11
+/// §7.2 reconciles on the `updated` stamp, so restoring a
 /// payload while leaving a newer `updated` behind would let an undone edit win
 /// a later merge against the very value it was undone back to. That is why the
 /// reversal stores the annotation *as it was* rather than the fields that
@@ -195,7 +195,7 @@ final class TomCommentEdit extends _Edit<TomComment> {
   ///
   /// The stamp records the editor in `editedBy` and keeps the comment's
   /// `author` (D11 §8.1 rule 7) — the same rule
-  /// [TomTodoAnnotationEdit.update] applies to a todo's envelope, with the
+  /// [TomTodoAnnotationEdit.update] applies to a todo's item, with the
   /// same handling of a missing [editor].
   static Future<TomCommentEdit?> update(
     TomAnnotationStore store,
@@ -307,11 +307,11 @@ final class TomTodoAnnotationEdit extends _Edit<TomAnnotatedTodo> {
     );
   }
 
-  /// [editedAt] and [editor] stamp the envelope, and are applied **after**
-  /// the unchanged check for the reason [TomCommentEdit.update] gives: a
-  /// caller that stamped first would make every re-submitted title a change.
-  /// The editor lands in `editedBy`; the envelope's `author` is kept (D11
-  /// §8.1 rule 7). A null [editor] with an [editedAt] records the edit as
+  /// [editedAt] and [editor] stamp the item's `updated` and `edited_by`,
+  /// and are applied **after** the unchanged check for the reason
+  /// [TomCommentEdit.update] gives: a caller that stamped first would make
+  /// every re-submitted title a change. The item's `author` and `created` are
+  /// kept from the stored todo, whatever [todo] carries (D11 §8.1 rule 7). A null [editor] with an [editedAt] records the edit as
   /// unattributed (`editedBy` cleared) instead of crediting it to whoever
   /// edited last, which would be a wrong name rather than a missing one. An
   /// [editor] with no [editedAt] throws: it names an edit that is not
@@ -327,9 +327,10 @@ final class TomTodoAnnotationEdit extends _Edit<TomAnnotatedTodo> {
     _checkStamp(editedAt, editor);
     final previous = _find(store, anchor, todo.id);
     if (previous == null || previous == todo) return null;
+    final kept = previous.withItem(todo.item).anchoredAt(todo.blockId);
     final next = editedAt == null
-        ? todo
-        : todo.withEnvelope(todo.envelope.editedAt(editedAt, editor: editor));
+        ? kept
+        : kept.editedAt(editedAt, editor: editor);
     await store.updateTodo(anchor, next);
     return TomTodoAnnotationEdit(
       store: store,

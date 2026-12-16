@@ -1,11 +1,10 @@
 /// The D11 §1.2 comment — the one annotation kind that is *not* a shared type.
 ///
-/// Todos and appointments are payload + envelope, because the payload already
-/// exists elsewhere in the model (D8 §2.1, D9 §2.2). A comment has no life
-/// outside an annotation, so it is a single flat type: the envelope fields are
-/// its own fields, not a nested object. Wrapping it the way
-/// [TomAnnotatedTodo] wraps a todo would have added a level of indirection
-/// that no other consumer could ever unwrap.
+/// A todo is an item and an appointment a calendar appointment, because both
+/// exist elsewhere in the model (D2 §2.4, D9 §2.2). A comment has no life
+/// outside an annotation, so it is a single flat type with its provenance
+/// (`author`, `editedBy`, `created`, `updated`) and its anchor as its own
+/// fields.
 library;
 
 import 'annotation.dart';
@@ -34,8 +33,7 @@ class TomComment {
   final String author;
 
   /// Who made the last edit; null = never edited, or edited before anyone
-  /// recorded it. The same field, with the same meaning, as
-  /// [TomAnnotationEnvelope.editedBy] on a todo.
+  /// recorded it. The same meaning as a todo item's `edited_by`.
   final String? editedBy;
 
   /// Block-level anchor (D2 §4.1); null = section-level. Opaque to the store.
@@ -76,22 +74,12 @@ class TomComment {
   /// The timestamp merge compares on (D11 §7.2).
   DateTime get mergeStamp => updated ?? created;
 
-  /// The annotation envelope this comment carries inline — so a caller that
-  /// merges the three kinds uniformly does not need a per-kind branch.
-  TomAnnotationEnvelope get envelope => TomAnnotationEnvelope(
-    created: created,
-    updated: updated,
-    author: author,
-    editedBy: editedBy,
-    blockId: blockId,
-  );
-
   /// The same comment marked as edited at [at] by [editor].
   ///
   /// [author] is kept: the person who wrote a comment is not replaced by the
   /// person who last touched it. A null [editor] clears [editedBy]. Mirrors
-  /// [TomAnnotationEnvelope.editedAt], so a comment and a todo record an
-  /// edit the same way.
+  /// [TomAnnotatedTodo.editedAt], so a comment and a todo record an edit the
+  /// same way.
   TomComment editedAt(DateTime at, {required String? editor}) => TomComment(
     id: id,
     created: created,

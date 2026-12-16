@@ -15,7 +15,7 @@ stack.
   (`TomAnchorAnnotations`): its comments, its todos and its appointments. Webwork
   anchors on a section's UUID; a file host can anchor on a path or a line
   (`docs/notes.md#L12`). An annotation may also carry a position inside its
-  anchor (`blockId` on the envelope and the comment), which the module keeps and
+  anchor (`blockId` on a todo and a comment), which the module keeps and
   does not read either.
 - **Names are the host's too.** `TomCollaborationNames` builds every name the
   module writes from one namespace: `collaboration.<namespace>.yaml` and
@@ -26,8 +26,9 @@ stack.
   and the names; `TomAnnotationScope.forDocument` finds the folder of a file,
   bundle directory or `git:` locator.
 - **The model.** `TomComment` (a thread reply names its parent, a resolved
-  comment keeps its text), `TomAnnotatedTodo` (the shared `TomItem` todo with
-  `TomAnnotationEnvelope`'s author, editor and times), appointments
+  comment keeps its text), `TomAnnotatedTodo` (the `TomItem` itself in the
+  todo-file form, its author, editor and times its own, plus `blockId`),
+  appointments
   (`CalendarAppointment`), and `TomCollaboration`, a folder's file, with its
   deterministic YAML codec (`TomCollaborationCodec`).
 - **The store** (`TomAnnotationStore`): load, read an anchor's bucket, nine

@@ -2,8 +2,7 @@
 /// appointments, kept per **anchor** — an opaque string the host chooses and
 /// the module never interprets — in one store per folder.
 ///
-/// The model ([TomComment], [TomAnnotatedTodo], [TomAnnotationEnvelope],
-/// [TomAnchorAnnotations], [TomCollaboration]), the store contract
+/// The model ([TomComment], [TomAnnotatedTodo], [TomAnchorAnnotations], [TomCollaboration]), the store contract
 /// ([TomAnnotationStore]) with its reversible edits ([TomAnnotationEdit]), the
 /// plaintext sidecar store ([TomSidecarAnnotationStore]) with its journal and
 /// three-way merge, the container codec, backend selection and migration, and

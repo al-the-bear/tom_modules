@@ -53,11 +53,12 @@ void main() {
       await store.addTodo(
         _fileAnchor,
         TomAnnotatedTodo(
-          todo: TomItem(
+          item: TomItem(
             id: 'd0000000-0000-4000-8000-000000000001',
             headline: 'Split the long section',
+            created: _t0,
+            author: 'alexis',
           ),
-          envelope: TomAnnotationEnvelope(created: _t0, author: 'alexis'),
         ),
       );
       await store.flush();
@@ -79,7 +80,7 @@ void main() {
         'Typo here.',
       );
       expect(
-        reopened.annotationsFor(_fileAnchor).todos.single.todo.headline,
+        reopened.annotationsFor(_fileAnchor).todos.single.item.headline,
         'Split the long section',
       );
       await store.dispose();

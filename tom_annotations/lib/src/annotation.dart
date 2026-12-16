@@ -1,12 +1,10 @@
-/// The annotation **envelope** and the vocabulary every annotation backend
-/// shares (D11 §1.3, §3).
+/// The anchored todo and the vocabulary every annotation backend shares
+/// (D11 §1.3, §3).
 ///
-/// The envelope is provenance — who wrote this annotation, when, and against
-/// which block — and it is deliberately *not* part of the annotated payload.
-/// A D8 todo is the same type whether it sits in a C3 section body or in a
-/// collaboration bucket; only the sidecar copy is wrapped. Pushing `author`
-/// into `TomTodo` would have been the cheaper edit and would have undone
-/// the swf9 unification the shared model exists for.
+/// A collaboration todo is the item verbatim: its provenance (`author`,
+/// `edited_by`, `created`, `updated`) is the item's own, so it is the same
+/// `TomItem` wherever it is stored, and only the block it points at is the
+/// annotation's.
 library;
 
 import 'package:tom_todo_model/tom_todo_model.dart';
@@ -51,173 +49,110 @@ DateTime tomCanonicalAnnotationTime(DateTime value) {
   return DateTime.utc(u.year, u.month, u.day, u.hour, u.minute, u.second);
 }
 
-/// The D11 §1.3 annotation envelope: provenance wrapped around a payload.
-class TomAnnotationEnvelope {
-  /// When the annotation was first written.
-  final DateTime created;
+/// A todo anchored on a section (D11 §1.3): the item exactly as
+/// `tom_todo_model` holds it, plus the block it points at.
+///
+/// The item carries its own provenance — `author` (who raised it), `edited_by`
+/// (who edited it last), `created` and `updated` — so a collaboration todo is
+/// the same `TomItem` a todo file or a document holds, and the item index
+/// reads it without an adapter. Only [blockId] is the annotation's: which
+/// block of the section the todo is about (D2 §4.1), as a comment and an
+/// appointment carry it too.
+///
+/// D11 §1.3 makes `created` and `author` required: the constructor refuses an
+/// item without them, and it keeps `created` and `updated` to the second in
+/// UTC, so a stamp taken from `DateTime.now()` writes and reads back
+/// unchanged.
+class TomAnnotatedTodo {
+  TomAnnotatedTodo({required TomItem item, this.blockId})
+    : item = _canonical(item);
 
-  /// When it was last edited; null = never. **Drives merge** (D11 §7.2).
-  final DateTime? updated;
-
-  /// Who first wrote the annotation — a display name, or the GitHub login
-  /// when the GitHub backend authored it. **Never changes on an edit**: the
-  /// editor goes to [editedBy] (D11 §1.3, §8.1 rule 7).
-  final String author;
-
-  /// Who made the last edit; null = never edited, or edited before anyone
-  /// recorded it.
-  ///
-  /// A field of its own rather than an overwritten [author]: re-stamping the
-  /// author made a todo somebody else ticked off read as theirs, so the person
-  /// who raised it vanished from it.
-  final String? editedBy;
+  /// The todo, its provenance included.
+  final TomItem item;
 
   /// Block-level anchor (D2 §4.1); null = section-level. Opaque to the store.
   final String? blockId;
 
-  TomAnnotationEnvelope({
-    required DateTime created,
-    DateTime? updated,
-    required this.author,
-    this.editedBy,
-    this.blockId,
-  }) : created = tomCanonicalAnnotationTime(created),
-       updated = updated == null ? null : tomCanonicalAnnotationTime(updated);
-
-  /// The timestamp merge compares on (D11 §7.2): `updated`, or `created` when
-  /// the annotation was never edited.
-  DateTime get mergeStamp => updated ?? created;
-
-  /// The same envelope marked as edited at [at] by [editor].
-  ///
-  /// [author] is kept. A null [editor] **clears** [editedBy] rather than
-  /// keeping it: keeping it would credit this edit to whoever made the last
-  /// one, which is a wrong name rather than a missing one.
-  TomAnnotationEnvelope editedAt(DateTime at, {required String? editor}) =>
-      TomAnnotationEnvelope(
-        created: created,
-        updated: at,
-        author: author,
-        editedBy: editor,
-        blockId: blockId,
+  static TomItem _canonical(TomItem item) {
+    final created = item.created;
+    if (created == null || item.author == null) {
+      throw ArgumentError.value(
+        item.id,
+        'item',
+        'A collaboration todo needs "created" and "author" (D11 §1.3)',
       );
+    }
+    final copy = item.copy()..created = tomCanonicalAnnotationTime(created);
+    final updated = item.updated;
+    if (updated != null) copy.updated = tomCanonicalAnnotationTime(updated);
+    return copy;
+  }
 
-  /// The same envelope anchored at [blockId] — null for section level.
-  TomAnnotationEnvelope anchoredAt(String? blockId) => TomAnnotationEnvelope(
-    created: created,
-    updated: updated,
-    author: author,
-    editedBy: editedBy,
+  /// The item's id — the annotation's identity and its update/remove key.
+  String get id => item.id;
+
+  /// The timestamp merge compares on (D11 §7.2): the item's `updated`, or its
+  /// `created` when it was never edited.
+  DateTime get mergeStamp => item.updated ?? item.created!;
+
+  /// The same anchor holding [replacement]. Its `author` and `created` are
+  /// taken from this todo: who raised a todo and when do not change on an
+  /// edit (D11 §8.1 rule 7).
+  TomAnnotatedTodo withItem(TomItem replacement) => TomAnnotatedTodo(
+    item: replacement.copy()
+      ..author = item.author
+      ..created = item.created,
     blockId: blockId,
   );
 
-  /// The envelope keys, in the D11 §1.5 order, ready to be appended to a
-  /// payload map.
+  /// The same todo marked as edited at [at] by [editor]: the item's
+  /// `updated` and `edited_by`. A null [editor] clears `edited_by` rather
+  /// than keeping it — keeping it would credit this edit to whoever made the
+  /// last one, a wrong name rather than a missing one.
+  TomAnnotatedTodo editedAt(DateTime at, {required String? editor}) =>
+      TomAnnotatedTodo(
+        item: item.copy()
+          ..updated = at
+          ..editedBy = editor,
+        blockId: blockId,
+      );
+
+  /// The same todo anchored at [blockId] — null for section level.
+  TomAnnotatedTodo anchoredAt(String? blockId) =>
+      TomAnnotatedTodo(item: item, blockId: blockId);
+
+  /// The item in the todo-file form (`TomItem.toMap`), then `blockId`.
   Map<String, Object?> toMap() => {
-    'created': tomEncodeAnnotationTime(created),
-    if (updated != null) 'updated': tomEncodeAnnotationTime(updated!),
-    'author': author,
-    if (editedBy != null) 'editedBy': editedBy,
+    ...item.toMap(),
     if (blockId != null) 'blockId': blockId,
   };
 
-  /// The keys this envelope owns — what a payload parser must not see.
-  static const Set<String> fields = {
-    'created',
-    'updated',
-    'author',
-    'editedBy',
-    'blockId',
-  };
-
-  static TomAnnotationEnvelope fromMap(Map<dynamic, dynamic> map) {
-    final created = map['created'];
-    final author = map['author'];
-    if (created == null || author is! String) {
-      throw FormatException(
-        'Annotation envelope needs "created" and "author": $map',
-      );
-    }
-    final updated = map['updated'];
-    final editedBy = map['editedBy'];
-    if (editedBy != null && editedBy is! String) {
-      throw FormatException(
-        'Annotation envelope has a non-string "editedBy": $map',
-      );
-    }
-    return TomAnnotationEnvelope(
-      created: tomDecodeAnnotationTime(created, 'created'),
-      updated: updated == null
-          ? null
-          : tomDecodeAnnotationTime(updated, 'updated'),
-      author: author,
-      editedBy: editedBy as String?,
-      blockId: map['blockId'] as String?,
-    );
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      other is TomAnnotationEnvelope &&
-      other.created == created &&
-      other.updated == updated &&
-      other.author == author &&
-      other.editedBy == editedBy &&
-      other.blockId == blockId;
-
-  @override
-  int get hashCode => Object.hash(created, updated, author, editedBy, blockId);
-
-  @override
-  String toString() =>
-      'TomAnnotationEnvelope($author @ ${tomEncodeAnnotationTime(mergeStamp)})';
-}
-
-/// A D8 todo anchored on a section: the shared payload **verbatim**, plus the
-/// D11 §1.3 envelope.
-///
-/// The composition is the point. [todo] is the same `TomTodo` a C3 section
-/// body holds, so a host's todo index aggregates both without an adapter and a
-/// todo promoted from an annotation to a section loses only its envelope.
-class TomAnnotatedTodo {
-  final TomItem todo;
-  final TomAnnotationEnvelope envelope;
-
-  const TomAnnotatedTodo({required this.todo, required this.envelope});
-
-  /// The todo's own id — the payload identity *and* the envelope's
-  /// update/remove key. There is no second id (D11 §1.3).
-  String get id => todo.id;
-
-  TomAnnotatedTodo withTodo(TomItem replacement) =>
-      TomAnnotatedTodo(todo: replacement, envelope: envelope);
-
-  TomAnnotatedTodo withEnvelope(TomAnnotationEnvelope replacement) =>
-      TomAnnotatedTodo(todo: todo, envelope: replacement);
-
-  /// D11 §1.5 order: the whole D8 §2.1 payload, then the envelope.
-  Map<String, Object?> toMap() => {...todo.toMap(), ...envelope.toMap()};
-
+  /// Reads an entry [toMap] wrote. A key `TomItem.fromMap` does not know is a
+  /// format error, as it is in a todo file; so is an item without `created`
+  /// or `author`.
   static TomAnnotatedTodo fromMap(Map<dynamic, dynamic> map) {
-    final payload = <dynamic, dynamic>{};
-    for (final entry in map.entries) {
-      if (TomAnnotationEnvelope.fields.contains(entry.key)) continue;
-      payload[entry.key] = entry.value;
+    final blockId = map['blockId'];
+    if (blockId != null && blockId is! String) {
+      throw FormatException(
+        'Collaboration todo has a non-string "blockId": $map',
+      );
     }
-    // `TomTodo.fromMap` still runs its own closed-field gate over what is
-    // left, so an unknown key is rejected exactly as it is in a C3 body.
-    return TomAnnotatedTodo(
-      todo: TomItem.fromMap(payload),
-      envelope: TomAnnotationEnvelope.fromMap(map),
-    );
+    final item = TomItem.fromMap({
+      for (final entry in map.entries)
+        if (entry.key != 'blockId') entry.key: entry.value,
+    });
+    if (item.created == null || item.author == null) {
+      throw FormatException(
+        'Collaboration todo "${item.id}" needs "created" and "author": $map',
+      );
+    }
+    return TomAnnotatedTodo(item: item, blockId: blockId as String?);
   }
 
   /// D11 §1.5 order within a bucket: **`id` alone**. A sidecar todo has no
   /// thread and no file-level display order — its ordering is decided by the
   /// index or the board that presents it (D8 §3.3) — so `id` is the whole
-  /// requirement, being total, stable and already unique. Adding `created` to
-  /// the key would buy nothing and make the order depend on a field the
-  /// payload does not own.
+  /// requirement, being total, stable and already unique.
   static List<TomAnnotatedTodo> sorted(Iterable<TomAnnotatedTodo> todos) {
     final list = List.of(todos);
     list.sort((a, b) => a.id.compareTo(b.id));
@@ -227,14 +162,14 @@ class TomAnnotatedTodo {
   @override
   bool operator ==(Object other) =>
       other is TomAnnotatedTodo &&
-      other.todo == todo &&
-      other.envelope == envelope;
+      other.item == item &&
+      other.blockId == blockId;
 
   @override
-  int get hashCode => Object.hash(todo, envelope);
+  int get hashCode => Object.hash(item, blockId);
 
   @override
-  String toString() => 'TomAnnotatedTodo(${todo.id} by ${envelope.author})';
+  String toString() => 'TomAnnotatedTodo(${item.id} by ${item.author})';
 }
 
 /// The three annotation kinds a bucket holds (D11 §1.1).

@@ -55,14 +55,14 @@ TomComment comment({
   resolved: resolved,
 );
 
-/// A todo carrying **every** D8 §2.1 field, because the point of the shared
-/// model is that no field is dropped by an annotation round trip.
+/// A todo carrying the todo fields and its provenance, because the point of
+/// the shared model is that no field is dropped by an annotation round trip.
 TomAnnotatedTodo fullTodo({
   String id = idTodo,
   TomTodoStatus status = TomTodoStatus.inProgress,
   DateTime? updated,
 }) => TomAnnotatedTodo(
-  todo: TomItem(
+  item: TomItem(
     id: id,
     headline: 'Draft the migration note',
     description: 'Two paragraphs, no more.',
@@ -72,13 +72,11 @@ TomAnnotatedTodo fullTodo({
     estimate: 'PT2H',
     tags: const ['docs', 'wave1'],
     dependencies: const ['d0000000-0000-4000-8000-000000000099'],
-  ),
-  envelope: TomAnnotationEnvelope(
     created: t0,
     updated: updated,
     author: 'alexis',
-    blockId: 'block-7',
   ),
+  blockId: 'block-7',
 );
 
 CalendarAppointment appointment({String id = idAppointment}) =>
@@ -140,26 +138,27 @@ void main() async {
       expect(() => TomComment.fromMap(map), throwsA(isA<FormatException>()));
     });
 
-    test('WONEPRP6-03: an annotated todo carries the whole D8 §2.1 field set '
-        'through the envelope wrapper without loss [0727]', () {
+    test('WONEPRP6-03: an annotated todo carries the whole item, its '
+        'provenance included, without loss [0727]', () {
       final t = fullTodo(updated: t1);
       final back = TomAnnotatedTodo.fromMap(t.toMap());
       expect(back, t);
       // The payload is the *same* type a C3 section body holds — the swf9
       // unification — so every field is present, not a projection of it.
-      expect(back.todo.estimate, 'PT2H');
-      expect(back.todo.tags, ['docs', 'wave1']);
-      expect(back.todo.dependencies, ['d0000000-0000-4000-8000-000000000099']);
-      expect(back.envelope.blockId, 'block-7');
-      expect(back.id, back.todo.id, reason: 'there is no second id');
+      expect(back.item.estimate, 'PT2H');
+      expect(back.item.tags, ['docs', 'wave1']);
+      expect(back.item.dependencies, ['d0000000-0000-4000-8000-000000000099']);
+      expect(back.blockId, 'block-7');
+      expect(back.id, back.item.id, reason: 'there is no second id');
     });
 
-    test('WONEPRP6-04: envelope keys are stripped before the todo payload gate '
-        'runs, so "author" is not an unknown todo field [0727]', () {
+    test('WONEPRP6-04: the provenance is the item\'s own, so "author" is a '
+        'todo field and only blockId is the annotation\'s [0727]', () {
       final map = fullTodo().toMap();
       expect(map.containsKey('author'), isTrue);
+      expect(map.keys.last, 'blockId');
       expect(
-        TomAnnotatedTodo.fromMap(map).todo.headline,
+        TomAnnotatedTodo.fromMap(map).item.headline,
         'Draft the migration note',
       );
     });

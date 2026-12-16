@@ -93,7 +93,7 @@ TomAnnotatedTodo fullTodo({
   TomTodoStatus status = TomTodoStatus.inProgress,
   DateTime? updated,
 }) => TomAnnotatedTodo(
-  todo: TomItem(
+  item: TomItem(
     id: id,
     headline: title,
     description: 'Two paragraphs, no more.',
@@ -103,13 +103,11 @@ TomAnnotatedTodo fullTodo({
     estimate: 'PT2H',
     tags: const ['docs', 'wave1'],
     dependencies: const ['d0000000-0000-4000-8000-000000000099'],
-  ),
-  envelope: TomAnnotationEnvelope(
     created: t0,
     updated: updated,
     author: 'alexis',
-    blockId: 'block-7',
   ),
+  blockId: 'block-7',
 );
 
 CalendarAppointment appointment({String id = idAppointment, DateTime? end}) =>
@@ -595,6 +593,31 @@ void main() {
       await store.dispose();
     });
 
+    test('WONEBF12-8: a todo in the fenced block is the item in the '
+        'todo-file form, its provenance its own, then blockId', () async {
+      final server = serverWithRepos();
+      final store = storeOn(server);
+      await store.addTodo(
+        idTasks,
+        fullTodo().editedAt(DateTime.utc(2026, 8, 2), editor: 'grace'),
+      );
+      await store.flush();
+      final body = onlyIssue(server).body;
+      expect(body, contains('title: Draft the migration note'));
+      expect(body, contains('edited_by: grace'));
+      expect(body, contains('author: alexis'));
+      expect(body, contains('blockId: block-7'));
+      expect(body, isNot(contains('editedBy')));
+      await store.dispose();
+
+      final second = storeOn(server);
+      await second.load();
+      final read = second.annotationsFor(idTasks).todos.single;
+      expect(read.item.editedBy, 'grace');
+      expect(read.mergeStamp, DateTime.utc(2026, 8, 2));
+      await second.dispose();
+    });
+
     test('WONEPRP6-37: the whole D8 §2.1 field set survives a round trip — '
         'estimate, tags and dependencies included [0727]', () async {
       final server = serverWithRepos();
@@ -613,11 +636,11 @@ void main() {
             'the fenced block is what keeps the fields GitHub has no '
             'equivalent for; a checkbox list would have lost three of them',
       );
-      expect(read.todo.estimate, 'PT2H');
-      expect(read.todo.tags, ['docs', 'wave1']);
-      expect(read.todo.dependencies, ['d0000000-0000-4000-8000-000000000099']);
+      expect(read.item.estimate, 'PT2H');
+      expect(read.item.tags, ['docs', 'wave1']);
+      expect(read.item.dependencies, ['d0000000-0000-4000-8000-000000000099']);
       expect(
-        read.envelope.blockId,
+        read.blockId,
         'block-7',
         reason: 'the anchor within the section survives too',
       );
@@ -883,14 +906,14 @@ void main() {
           reason: "B's edit carries the later `updated`",
         );
         expect(
-          b.annotationsFor(idTasks).todos.single.todo.headline,
+          b.annotationsFor(idTasks).todos.single.item.headline,
           'B renamed it',
         );
 
         final fresh = storeOn(server);
         await fresh.loadAnchor(idTasks);
         expect(
-          fresh.annotationsFor(idTasks).todos.single.todo.headline,
+          fresh.annotationsFor(idTasks).todos.single.item.headline,
           'B renamed it',
           reason: 'the resolution is what was written, not only what was shown',
         );
@@ -1246,8 +1269,12 @@ void main() {
       await store.addTodo(
         idIntro,
         TomAnnotatedTodo(
-          todo: TomItem(id: idTodo, headline: 'Chase the vendor'),
-          envelope: TomAnnotationEnvelope(author: 'alexis', created: t0),
+          item: TomItem(
+            id: idTodo,
+            headline: 'Chase the vendor',
+            created: t0,
+            author: 'alexis',
+          ),
         ),
       );
       await store.flush();
@@ -1256,15 +1283,12 @@ void main() {
       // The asymmetry with a comment is the point, and it is not a gap: an
       // issue **comment** has a GitHub author, and a todo inside the issue
       // *body* does not — GitHub offers no per-item author there. So §6's
-      // two-source rule makes the fenced block authoritative and the envelope
+      // two-source rule makes the fenced block authoritative and the provenance
       // keeps the D3 §1.2 identity. Attributing it to the account instead
       // would credit whoever last edited the issue with everything in it.
       final second = storeOn(server);
       await second.loadAnchor(idIntro);
-      expect(
-        second.annotationsFor(idIntro).todos.single.envelope.author,
-        'alexis',
-      );
+      expect(second.annotationsFor(idIntro).todos.single.item.author, 'alexis');
       await second.dispose();
     });
   });

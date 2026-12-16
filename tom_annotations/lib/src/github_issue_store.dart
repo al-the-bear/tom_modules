@@ -1433,7 +1433,7 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
     required String currentState,
   }) async {
     if (bucket.todos.isEmpty) return;
-    final done = bucket.todos.every((t) => t.todo.isDone);
+    final done = bucket.todos.every((t) => t.item.isDone);
     final obligated = bucket.appointments.any(_isOutstanding);
     final wanted = done && !obligated ? 'closed' : 'open';
     if (wanted == currentState) return;
