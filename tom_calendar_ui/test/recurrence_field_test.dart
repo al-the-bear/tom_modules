@@ -8,25 +8,28 @@ import 'package:tom_calendar_ui/tom_calendar_ui.dart';
 import 'package:tom_calendar_model/tom_calendar_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 const _apple = 'FREQ=YEARLY;UNTIL=21000826;BYMONTH=8;BYMONTHDAY=26';
 final _birthday = DateTime.utc(1990, 8, 26);
 
 Future<List<String?>> _pump(WidgetTester tester, String rule) async {
   final emitted = <String?>[];
-  await tester.pumpWidget(MaterialApp(
-    home: Scaffold(
-      body: SingleChildScrollView(
-        child: TomRecurrenceField(
-          value: rule,
-          allDay: true,
-          seriesStart: _birthday,
-          frame: CalendarTimeFrame.utc,
-          onChanged: emitted.add,
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: TomRecurrenceField(
+            value: rule,
+            allDay: true,
+            seriesStart: _birthday,
+            frame: CalendarTimeFrame.utc,
+            onChanged: emitted.add,
+          ),
         ),
       ),
     ),
-  ));
+  );
   await tester.pumpAndSettle();
   return emitted;
 }
@@ -39,9 +42,10 @@ void main() {
     expect(find.byKey(const ValueKey('recurrence-custom')), findsNothing);
     expect(
       tester
-          .widget<DropdownButtonFormField<CalendarRecurrenceFreq?>>(
-              find.byKey(const ValueKey('recurrence-freq')))
-          .initialValue,
+          .widget<TomDropdownButtonFormField<CalendarRecurrenceFreq?>>(
+            find.byKey(const ValueKey('recurrence-freq')),
+          )
+          .value,
       CalendarRecurrenceFreq.yearly,
     );
     expect(emitted, isEmpty, reason: 'kept verbatim unless edited');
@@ -51,7 +55,9 @@ void main() {
       'the end date [1019]', (tester) async {
     final emitted = await _pump(tester, _apple);
     await tester.enterText(
-        find.byKey(const ValueKey('recurrence-interval')), '2');
+      find.byKey(const ValueKey('recurrence-interval')),
+      '2',
+    );
     await tester.pumpAndSettle();
     expect(emitted.last, 'FREQ=YEARLY;INTERVAL=2;UNTIL=21000826');
   });

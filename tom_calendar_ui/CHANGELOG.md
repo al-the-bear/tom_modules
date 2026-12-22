@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- The date, time and repeat fields and the appointment editor read their words from `tom_calendar_ui_en.json` and are graded by `tom_calendar_ui_auth.json` (the entries `fields.*`, `appointment.*` and `recurrence.*`), like the calendar view. They are constructed under the package's scope.
+- `TomDateField` and `TomTimeField` take the element `tomId` (a `…Field` of the package) instead of a `label`.
+- The weekday names of the repeat control come from the date formatter for the reader's language; the unit after the interval ("2 weeks") is counted; the count of occurrences has its own labelled field.
+- `TomAppointmentEditor` and `showTomAppointmentEditor`: `heading` and `submitLabel` are optional, null showing the editor's own words ("Appointment", "Save"). `showTomAppointmentEditor` reads them under the scope it is called from.
+- The coverage tests cover the whole package.
+
 ## 0.2.1
 
 - Takes `tom_calendar_model` 0.2.0. Its new rule forms (the last day, a day

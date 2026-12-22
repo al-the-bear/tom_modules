@@ -4,7 +4,7 @@ description: >-
   answers rendered as Markdown, tool calls with their results and a per-run
   summary, as a panel, a status-line chip or a phone sheet. License:
   BSD-3-Clause.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
@@ -20,11 +20,20 @@ dependencies:
     path: ../../basics/tom_llm
   tom_ui_support:
     path: ../tom_ui_support
+  # Texts and authorization of the view, read by id under the scope it is
+  # constructed in.
+  tom_flutter_ui:
+    path: ../../core/tom_flutter_ui
+  tom_core_kernel_base:
+    path: ../../core/tom_core_kernel_base
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # The package's own texts installed in tests, and the coverage checks.
+  tom_resource_testing:
+    path: ../../core/tom_resource_testing
 
 flutter:
   uses-material-design: true

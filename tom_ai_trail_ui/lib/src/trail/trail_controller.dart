@@ -14,10 +14,12 @@ library;
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart' show TomTexts;
 import 'package:tom_llm/tom_llm.dart';
 
 import 'package:tom_ui_support/tom_ui_support.dart';
 import 'docked_run.dart';
+import 'trail_scope.dart';
 
 /// Where a session's trail file is written, as the panel header says it
 ///. Supplied by the root, which owns the trail files.
@@ -85,7 +87,7 @@ class TomAiTrailController extends ChangeNotifier {
   static const double minHeight = 96;
 
   TomAiTrailController({this.trails, LlmSessionRegistry? registry})
-      : registry = registry ?? LlmSessionRegistry() {
+    : registry = registry ?? LlmSessionRegistry() {
     final source = trails;
     if (source != null) {
       _records = source.records.listen(_onRecord);
@@ -110,6 +112,10 @@ class TomAiTrailController extends ChangeNotifier {
   /// unbound.
   TomAiTrailNotice? showNotice;
 
+  /// The words of the refusals, in `tom_ai_trail_ui`'s root scope: a
+  /// controller is not built under any.
+  TomTexts get _texts => TomTexts(tomAiTrailUiScope);
+
   /// Creates a session named [name] — a quest session when [questFolder] is
   /// given — and shows its tab.
   Future<LlmSessionInfo> createSession(
@@ -129,8 +135,7 @@ class TomAiTrailController extends ChangeNotifier {
   /// The files it wrote stay where they are.
   Future<void> removeSession(String id) async {
     if (_isBusy(id)) {
-      throw const LlmSessionException(
-          'A session cannot be removed while it has a run.');
+      throw LlmSessionException(_texts.text('session.removeBusyMessage.text'));
     }
     await registry.remove(id);
     closeSession(id);
@@ -160,8 +165,8 @@ class TomAiTrailController extends ChangeNotifier {
 
   /// Every docked run, in the order their sessions' tabs show.
   List<TomDockedAiRun> get dockedRuns => [
-        for (final id in sessions) ?_docked[id],
-      ];
+    for (final id in sessions) ?_docked[id],
+  ];
 
   /// Whether [sessionId] cannot take another run now: a run is streaming in
   /// it, or one docked there is still being set up or decided.
@@ -176,9 +181,11 @@ class TomAiTrailController extends ChangeNotifier {
     final id = run.sessionId;
     if (_isBusy(id)) {
       throw LlmSessionException(
-          'The session "${sessionName(id)}" already has a run. Wait for it, '
-          'or choose another session for this action from the session '
-          'menu.');
+        _texts.text(
+          'session.busyMessage.text',
+          params: {'name': sessionName(id)},
+        ),
+      );
     }
     _release(id);
     _docked[id] = run;
@@ -194,7 +201,11 @@ class TomAiTrailController extends ChangeNotifier {
     if (run.sessionId == sessionId) return;
     if (_isBusy(sessionId)) {
       throw LlmSessionException(
-          'The session "${sessionName(sessionId)}" already has a run.');
+        _texts.text(
+          'session.busyShortMessage.text',
+          params: {'name': sessionName(sessionId)},
+        ),
+      );
     }
     if (_docked[run.sessionId] == run) _docked.remove(run.sessionId);
     _release(sessionId);

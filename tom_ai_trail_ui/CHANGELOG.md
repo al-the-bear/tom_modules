@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- Texts and authorization through Tom Core's text resources (`tom_ai_trail_ui_en.json`, `tom_ai_trail_ui_auth.json`): the view, its tabs, header, entries, panel, chip, sheet, session menu and dialogs, and the session picker read their words by id under the scope they are constructed in, and their controls are graded by the elements the authorization file declares. The view, the panel and the chip are constructed under the package's scope; `TomAiTrailView`, `TomAiTrailPanel`, `TomAiTrailChip` and `TomAiSessionPicker` are no longer `const`.
+- The run header's time is the reader's (`TomResourceContext`'s time zone); the context line, the tool card's counts and the run summary are one entry each, their numbers formatted for the reader and counted with the language's plural forms. The summary's cost is shown in USD with four decimals.
+- Notices of a session opening or closing, a retry and a stall are worded from the event (`tom_llm` 0.1.3's `LlmTrailNoticeEntry.event`); a notice or an error the far end sent is shown as it came.
+- `tomTrailKindLabel` answers a widget (the entry `filter.*`) instead of a string.
+- `tomAiTrailUiScope`: the package's root scope, where the controller's refusals and `tomAiSessionLine` read their words.
+- Takes `tom_flutter_ui` and `tom_core_kernel_base`.
+
 ## 0.1.0
 
 First version, from the Webwork application's `tom_reusable_ui` package, which is split into nine Tom UI modules in `tom_modules` (`tom_ui_support`, `tom_ui_testing`, `tom_host_ui`, `tom_credentials_ui`, `tom_sync_ui`, `tom_calendar_ui`, `tom_file_editors`, `tom_todo_ui`, `tom_ai_trail_ui`). Type and function names are unchanged.

@@ -260,21 +260,23 @@ class _TomCalendarViewState extends TomCalendarViewState {
       day.day,
       CalendarAppointmentEditing.defaultStartHour,
     );
-    final draft = await showTomAppointmentEditor(
-      context,
-      initial: CalendarAppointment(
-        id: _mintId(),
-        // A blank title cannot be saved, so a new event opens with a
-        // placeholder rather than a form that refuses its own initial state.
-        title: texts.text('editor.newTitleMessage.text'),
-        start: start,
-        end: start.add(const Duration(hours: 1)),
-        // Where it is created is here, and now is when that is known.
-        createdIn: CalendarAppointment.encodeOffset(frame.offsetAt(start)),
+    final draft = await widget.constructionScope.runInScope(
+      () => showTomAppointmentEditor(
+        context,
+        initial: CalendarAppointment(
+          id: _mintId(),
+          // A blank title cannot be saved, so a new event opens with a
+          // placeholder rather than a form that refuses its own initial state.
+          title: texts.text('editor.newTitleMessage.text'),
+          start: start,
+          end: start.add(const Duration(hours: 1)),
+          // Where it is created is here, and now is when that is known.
+          createdIn: CalendarAppointment.encodeOffset(frame.offsetAt(start)),
+        ),
+        frame: frame,
+        heading: texts.text('editor.newHeadingMessage.text'),
+        submitLabel: texts.text('editor.createMessage.text'),
       ),
-      frame: frame,
-      heading: texts.text('editor.newHeadingMessage.text'),
-      submitLabel: texts.text('editor.createMessage.text'),
     );
     if (draft == null || !mounted) return;
     _edit(
@@ -310,15 +312,16 @@ class _TomCalendarViewState extends TomCalendarViewState {
               CalendarOccurrenceEdit.deleteSeries(current, appointmentId: id),
         );
       case _OccurrenceAction.editOccurrence:
-        final edited = await showTomAppointmentEditor(
-          context,
-          initial: occurrence.appointment,
-          frame: frame,
-          heading: texts.text('editor.occurrenceHeadingMessage.text'),
-          submitLabel: texts.text('editor.saveMessage.text'),
-          // A detached occurrence does not recur, so a repeat control would
-          // offer to split a second series out of an exception.
-          showRecurrence: false,
+        final edited = await widget.constructionScope.runInScope(
+          () => showTomAppointmentEditor(
+            context,
+            initial: occurrence.appointment,
+            frame: frame,
+            heading: texts.text('editor.occurrenceHeadingMessage.text'),
+            // A detached occurrence does not recur, so a repeat control would
+            // offer to split a second series out of an exception.
+            showRecurrence: false,
+          ),
         );
         if (edited == null || !mounted) return;
         final newId = _mintId();
@@ -333,14 +336,15 @@ class _TomCalendarViewState extends TomCalendarViewState {
           ),
         );
       case _OccurrenceAction.editSeries:
-        final edited = await showTomAppointmentEditor(
-          context,
-          initial: series,
-          frame: frame,
-          heading: series.recurrence == null
-              ? texts.text('editor.appointmentHeadingMessage.text')
-              : texts.text('editor.seriesHeadingMessage.text'),
-          submitLabel: texts.text('editor.saveMessage.text'),
+        final edited = await widget.constructionScope.runInScope(
+          () => showTomAppointmentEditor(
+            context,
+            initial: series,
+            frame: frame,
+            heading: series.recurrence == null
+                ? texts.text('editor.appointmentHeadingMessage.text')
+                : texts.text('editor.seriesHeadingMessage.text'),
+          ),
         );
         if (edited == null || !mounted) return;
         _edit(
