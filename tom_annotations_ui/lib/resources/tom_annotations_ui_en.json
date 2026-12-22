@@ -39,6 +39,9 @@
       }
     },
     "prose": {
+      "bothPresentText": {
+        "label": "Folder ${folder} holds both ${kdbx} and ${yaml}. The encrypted file is in use; the plaintext one is ignored and will not receive new annotations. Convert or remove one of them."
+      },
       "sidecarText": {
         "label": "Collaboration file"
       },

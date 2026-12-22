@@ -68,12 +68,13 @@ abstract interface class TomAnnotationPanelHost {
   /// the host's own changes. A host with no history ignores it.
   void record(TomAnnotationEdit edit);
 
-  /// [label] was applied here but could not be delivered to the backend of
-  /// [scope]: the host shows and logs it.
+  /// [label] (the edit's: a string, or the host's text reference) was
+  /// applied here but could not be delivered to the backend of [scope]: the
+  /// host shows and logs it.
   void deliveryFailed(
     TomAnnotationScope scope, {
     required String anchor,
-    required String label,
+    required Object label,
     required Object error,
   });
 

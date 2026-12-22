@@ -10,6 +10,8 @@ import 'package:tom_annotations/tom_annotations.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 
+import 'annotation_controller.dart';
+
 /// The name of [backend] for a person.
 String tomBackendLabel(TomTexts texts, TomAnnotationBackend backend) =>
     switch (backend) {
@@ -191,4 +193,23 @@ String tomMigrationFailureMessage(
     ),
   };
   return '$reassurance\n\n$details';
+}
+
+/// What a [notice] about a folder that opened says to the user: a §4.1
+/// discovery finding (both collaboration files present) is worded here from
+/// its scope; any other finding was worded by whoever raised it.
+String tomAnnotationNoticeMessage(TomTexts texts, TomAnnotationNotice notice) {
+  final finding = notice.finding;
+  if (finding.operation != tomCollaborationDiscoveryOperation) {
+    return finding.message;
+  }
+  final names = notice.scope.names;
+  return texts.text(
+    'prose.bothPresentText.label',
+    params: {
+      'folder': notice.scope.folder,
+      'kdbx': names.kdbx,
+      'yaml': names.yaml,
+    },
+  );
 }
