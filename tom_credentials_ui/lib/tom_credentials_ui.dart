@@ -4,6 +4,7 @@
 /// store.
 library;
 
+export 'src/credentials/credentials_scope.dart';
 export 'src/credentials/key_dialog.dart';
 export 'src/credentials/key_fields.dart';
 export 'src/credentials/sign_in.dart';

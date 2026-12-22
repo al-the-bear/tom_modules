@@ -84,3 +84,9 @@ abstract class TomMergeRow {
   /// so two different conflicts cannot produce one key.
   static String joinKey(List<String> parts) => parts.join('\u0000');
 }
+
+/// The label a merge body request carries for the result pane: the pane's
+/// identifier, which a renderer compares a request with (the sides carry the
+/// host's labels, `base`, `ours`, `theirs`), not the word the pane's header
+/// shows (`merge.resultPaneText`).
+const tomMergeResultLabel = 'result';

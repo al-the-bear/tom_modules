@@ -465,6 +465,8 @@ void main() {
         ),
       );
       expect(find.byKey(const Key('tom-token-prompt')), findsOneWidget);
+      // In tom_credentials_ui's words, read in that package's own scope.
+      expect(find.text('Use this token'), findsOneWidget);
       await tester.enterText(find.byKey(const Key('tom-token-secret')), 's');
       await tester.tap(find.byKey(const Key('tom-token-confirm')));
       await tester.pumpAndSettle();

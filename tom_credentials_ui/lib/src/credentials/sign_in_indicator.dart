@@ -8,18 +8,20 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart' show TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 import 'sign_in.dart';
 import 'token_dialog.dart';
 
-class TomSignInIndicator extends StatelessWidget {
+class TomSignInIndicator extends TomStatelessWidget {
   final TomSignIn controller;
 
   /// Drops the label and keeps the icon — the phone's compact strip, where
   /// the tooltip (long-press) and the tap still work.
   final bool iconOnly;
 
-  const TomSignInIndicator({
+  TomSignInIndicator({
     super.key,
     required this.controller,
     this.iconOnly = false,
@@ -37,116 +39,148 @@ class TomSignInIndicator extends StatelessWidget {
     return controller;
   }
 
+  /// Read under the scope the item was constructed in (the workspace
+  /// guideline `i18n.md`); the builders, which run later, re-enter it.
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
-    builder: (context, _) {
-      final signedIn = controller.signedIn;
-      final style = Theme.of(context).textTheme.labelSmall;
-      final note = controller.sessionNote;
-      if (signedIn == null) {
-        return Tooltip(
-          message: note == null
-              ? 'Sign in to ${controller.host}'
-              : 'Sign in to ${controller.host}. $note',
-          child: InkWell(
-            key: const Key('tom-sign-in'),
-            onTap: () => signIn(context, controller),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.login, size: 14),
-                  if (!iconOnly) ...[
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        'Sign in',
-                        key: const Key('tom-sign-in-label'),
-                        style: style,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
+  Widget buildContent(BuildContext context) {
+    final scope = TomScope.current;
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => scope.runInScope(() {
+        final signedIn = controller.signedIn;
+        final style = Theme.of(context).textTheme.labelSmall;
+        final note = controller.sessionNote;
+        if (signedIn == null) {
+          final params = {'host': controller.host, 'note': ?note};
+          return TomTooltip(
+            tomId: 'signIn.signInButton',
+            params: params,
+            child: TomInkWell(
+              key: const Key('tom-sign-in'),
+              tomId: 'signIn.signInButton',
+              onTap: () => scope.runInScope(() => signIn(context, controller)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.login, size: 14),
+                    if (!iconOnly) ...[
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: TomText(
+                          tomId: 'signIn.signInButton',
+                          params: params,
+                          key: const Key('tom-sign-in-label'),
+                          style: style,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+        final account = signedIn.account;
+        final texts = TomTexts(scope);
+        final who = texts.text(
+          'signIn.whoText.label',
+          params: {'host': signedIn.host, 'account': ?account},
+        );
+        return MenuAnchor(
+          menuChildren: [
+            Padding(
+              key: const Key('tom-signed-in-popover'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 360),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _row(
+                      context,
+                      texts.text('signIn.signedInToText.label'),
+                      signedIn.host,
+                    ),
+                    if (account != null)
+                      _row(
+                        context,
+                        texts.text('signIn.accountText.label'),
+                        account,
+                      ),
+                    _row(
+                      context,
+                      texts.text('signIn.keptText.label'),
+                      note ?? texts.text('signIn.keptInSettingsText.label'),
                     ),
                   ],
-                ],
+                ),
+              ),
+            ),
+            TomMenuItemButton(
+              key: const Key('tom-sign-in-replace'),
+              tomId: 'signIn.replaceMenuItem',
+              leadingIcon: const Icon(Icons.edit_outlined, size: 16),
+              onPressed: () =>
+                  scope.runInScope(() => signIn(context, controller)),
+            ),
+            TomMenuItemButton(
+              key: const Key('tom-sign-out'),
+              tomId: 'signIn.signOutMenuItem',
+              leadingIcon: const Icon(Icons.logout, size: 16),
+              onPressed: controller.signOut,
+            ),
+          ],
+          // Runs later, outside the scope: it re-enters it.
+          builder: (context, menu, _) => scope.runInScope(
+            () => TomInkWell(
+              key: const Key('tom-signed-in'),
+              tomId: 'signIn.signedInButton',
+              onTap: () => menu.isOpen ? menu.close() : menu.open(),
+              child: TomTooltip(
+                tomId: 'signIn.signedInButton',
+                params: {'who': who, 'note': ?note},
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.account_circle_outlined, size: 14),
+                      if (!iconOnly) ...[
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: TomText(
+                            tomId: 'signIn.signedInButton',
+                            params: {'who': who},
+                            key: const Key('tom-signed-in-label'),
+                            style: style,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
         );
-      }
-      final account = signedIn.account;
-      final who = account == null ? signedIn.host : '$account@${signedIn.host}';
-      return MenuAnchor(
-        menuChildren: [
-          Padding(
-            key: const Key('tom-signed-in-popover'),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 360),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _row(context, 'Signed in to', signedIn.host),
-                  if (account != null) _row(context, 'Account', account),
-                  _row(
-                    context,
-                    'Kept',
-                    note ?? 'In your settings, until you revoke it.',
-                  ),
-                ],
-              ),
-            ),
-          ),
-          MenuItemButton(
-            key: const Key('tom-sign-in-replace'),
-            leadingIcon: const Icon(Icons.edit_outlined, size: 16),
-            onPressed: () => signIn(context, controller),
-            child: const Text('Replace the token…'),
-          ),
-          MenuItemButton(
-            key: const Key('tom-sign-out'),
-            leadingIcon: const Icon(Icons.logout, size: 16),
-            onPressed: controller.signOut,
-            child: const Text('Sign out'),
-          ),
-        ],
-        builder: (context, menu, _) => InkWell(
-          key: const Key('tom-signed-in'),
-          onTap: () => menu.isOpen ? menu.close() : menu.open(),
-          child: Tooltip(
-            message: note == null ? 'Signed in as $who' : '$who. $note',
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.account_circle_outlined, size: 14),
-                  if (!iconOnly) ...[
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        who,
-                        key: const Key('tom-signed-in-label'),
-                        style: style,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-  );
+      }),
+    );
+  }
 
+  /// One line of the popover: [label] (its own text, with its colon) and
+  /// [value].
   static Widget _row(BuildContext context, String label, String value) {
     final theme = Theme.of(context).textTheme;
     return Padding(
@@ -154,7 +188,8 @@ class TomSignInIndicator extends StatelessWidget {
       child: Text.rich(
         TextSpan(
           children: [
-            TextSpan(text: '$label: ', style: theme.labelMedium),
+            TextSpan(text: label, style: theme.labelMedium),
+            const TextSpan(text: ' '),
             TextSpan(text: value, style: theme.bodySmall),
           ],
         ),

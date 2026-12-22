@@ -3,6 +3,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart' show TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 import 'merge_model.dart';
 import 'merge_renderers.dart';
@@ -20,7 +22,7 @@ import 'merge_renderers.dart';
 /// [TomMergeRow.seed]. Rows the application hands over again after a rebuild
 /// keep their decisions. Conflicts that offer a comparison are listed before
 /// those where a side cannot be shown.
-class TomMergeView extends StatefulWidget {
+class TomMergeView extends TomStatefulWidget {
   /// The queue. The application rebuilds the view as it changes.
   final List<TomMergeRow> rows;
 
@@ -42,23 +44,24 @@ class TomMergeView extends StatefulWidget {
   /// retires.
   final bool rememberSettled;
 
-  final String title;
+  /// The view's title; null: the package's own words.
+  final String? title;
 
-  const TomMergeView({
+  TomMergeView({
     super.key,
     required this.rows,
     required this.renderers,
     required this.onConfirm,
     this.needsSave,
     this.rememberSettled = false,
-    this.title = 'Resolve conflicts',
+    this.title,
   });
 
   @override
   State<TomMergeView> createState() => _TomMergeViewState();
 }
 
-class _TomMergeViewState extends State<TomMergeView> {
+class _TomMergeViewState extends TomState<TomMergeView> {
   final Map<String, TomMergeResolution> _resolutions = {};
   final Set<String> _settled = {};
   String? _selectedKey;
@@ -79,17 +82,22 @@ class _TomMergeViewState extends State<TomMergeView> {
     ];
   }
 
+  /// Read under the scope the view was constructed in (the workspace
+  /// guideline `i18n.md`); the layout builder, which runs later, re-enters it.
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
+    final scope = TomScope.current;
+    final texts = TomTexts(scope);
+    final title = widget.title ?? texts.text('merge.titleText.label');
     final rows = _rows;
     if (rows.isEmpty) {
       return _Frame(
-        title: widget.title,
-        child: const Center(
-          key: Key('tom-merge-empty'),
+        title: title,
+        child: Center(
+          key: const Key('tom-merge-empty'),
           child: Padding(
-            padding: EdgeInsets.all(32),
-            child: Text('No conflicts to resolve.'),
+            padding: const EdgeInsets.all(32),
+            child: TomText(tomId: 'merge.noConflictsText'),
           ),
         ),
       );
@@ -101,9 +109,12 @@ class _TomMergeViewState extends State<TomMergeView> {
     );
 
     return _Frame(
-      title: '${widget.title} (${rows.length})',
+      title: texts.text(
+        'merge.countedTitleText.label',
+        params: {'title': title, 'count': rows.length},
+      ),
       child: LayoutBuilder(
-        builder: (context, constraints) {
+        builder: (context, constraints) => scope.runInScope(() {
           final narrow = constraints.maxWidth < 720;
           final detail = _MergeDetail(
             key: ValueKey(selected.key),
@@ -145,7 +156,7 @@ class _TomMergeViewState extends State<TomMergeView> {
               Expanded(child: detail),
             ],
           );
-        },
+        }),
       ),
     );
   }
@@ -163,14 +174,14 @@ class _TomMergeViewState extends State<TomMergeView> {
   }
 }
 
-class _Frame extends StatelessWidget {
+class _Frame extends TomStatelessWidget {
   final String title;
   final Widget child;
 
-  const _Frame({required this.title, required this.child});
+  _Frame({required this.title, required this.child});
 
   @override
-  Widget build(BuildContext context) => SizedBox(
+  Widget buildContent(BuildContext context) => SizedBox(
     width: 1000,
     height: 640,
     child: Column(
@@ -179,10 +190,10 @@ class _Frame extends StatelessWidget {
           title: Text(title),
           automaticallyImplyLeading: false,
           actions: [
-            TextButton(
+            TomTextButton(
               key: const Key('tom-merge-close'),
+              tomId: 'merge.closeButton',
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Close'),
             ),
             const SizedBox(width: 8),
           ],
@@ -252,7 +263,7 @@ class _ConflictDropdown extends StatelessWidget {
 }
 
 /// One conflict: the read-only sides, the result, and the decision buttons.
-class _MergeDetail extends StatelessWidget {
+class _MergeDetail extends TomStatelessWidget {
   final TomMergeRow row;
   final bool narrow;
   final TomMergeRendererRegistry renderers;
@@ -261,7 +272,7 @@ class _MergeDetail extends StatelessWidget {
   final VoidCallback onConfirm;
   final bool needsSave;
 
-  const _MergeDetail({
+  _MergeDetail({
     super.key,
     required this.row,
     required this.narrow,
@@ -277,16 +288,23 @@ class _MergeDetail extends StatelessWidget {
   /// degenerate — a 31 px side is no comparison at all.
   static const double _minDetailHeight = 420;
 
+  /// The layout builder runs later, outside the scope; it re-enters it.
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final column = _column(context);
-      if (constraints.maxHeight >= _minDetailHeight) return column;
-      return SingleChildScrollView(
-        child: SizedBox(height: _minDetailHeight, child: column),
-      );
-    },
-  );
+  Widget buildContent(BuildContext context) {
+    final scope = TomScope.current;
+    return LayoutBuilder(
+      builder: (context, constraints) => scope.runInScope(() {
+        final column = _column(context);
+        if (constraints.maxHeight >= _minDetailHeight) return column;
+        return SingleChildScrollView(
+          child: SizedBox(height: _minDetailHeight, child: column),
+        );
+      }),
+    );
+  }
+
+  /// The detail's texts, read under the scope it was constructed in.
+  TomTexts get _texts => TomTexts(TomScope.current);
 
   Widget _column(BuildContext context) {
     final sides = row.sides;
@@ -295,8 +313,9 @@ class _MergeDetail extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Text(
-            '${row.headline}  ·  ${row.locator}',
+          child: TomText(
+            tomId: 'merge.rowText',
+            params: {'headline': row.headline, 'locator': row.locator},
             style: Theme.of(context).textTheme.titleSmall,
             overflow: TextOverflow.ellipsis,
           ),
@@ -345,18 +364,18 @@ class _MergeDetail extends StatelessWidget {
         Expanded(
           flex: 2,
           child: _PaneFrame(
-            label: 'result',
+            label: _texts.text('merge.resultPaneText.label'),
             child: resolution.deletes
-                ? const Center(
-                    key: Key('tom-merge-result-delete'),
-                    child: Text('This will be deleted.'),
+                ? Center(
+                    key: const Key('tom-merge-result-delete'),
+                    child: TomText(tomId: 'merge.willBeDeletedText'),
                   )
                 : _MergeBody(
                     key: ValueKey(resolution.value),
                     row: row,
                     renderers: renderers,
                     value: resolution.value,
-                    label: 'result',
+                    label: tomMergeResultLabel,
                     readOnly: !row.resultEditable,
                     onChanged: () => onResolutionChanged(
                       TomMergeResolution(value: resolution.value),
@@ -369,19 +388,15 @@ class _MergeDetail extends StatelessWidget {
   }
 }
 
-class _SideTabs extends StatelessWidget {
+class _SideTabs extends TomStatelessWidget {
   final List<TomMergeSide> sides;
   final TomMergeRow row;
   final TomMergeRendererRegistry renderers;
 
-  const _SideTabs({
-    required this.sides,
-    required this.row,
-    required this.renderers,
-  });
+  _SideTabs({required this.sides, required this.row, required this.renderers});
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(
+  Widget buildContent(BuildContext context) => DefaultTabController(
     length: sides.length,
     child: _headerThenRest(
       header: TabBar(tabs: [for (final side in sides) Tab(text: side.label)]),
@@ -423,7 +438,7 @@ Widget _headerThenRest({required Widget header, required Widget body}) =>
     );
 
 /// One version: a deletion, an unreachable side, or the row's renderer.
-class _MergeBody extends StatelessWidget {
+class _MergeBody extends TomStatelessWidget {
   final TomMergeRow row;
   final TomMergeRendererRegistry renderers;
   final Object? value;
@@ -432,7 +447,7 @@ class _MergeBody extends StatelessWidget {
   final VoidCallback? onChanged;
   final String? absentBecause;
 
-  const _MergeBody({
+  _MergeBody({
     super.key,
     required this.row,
     required this.renderers,
@@ -444,14 +459,14 @@ class _MergeBody extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final value = this.value;
     if (value == null) {
       final absent = absentBecause;
       if (absent != null) {
         return _AbsentSide(key: const Key('tom-merge-absent'), reason: absent);
       }
-      return const Center(child: Text('(deleted on this side)'));
+      return Center(child: TomText(tomId: 'merge.deletedOnThisSideText'));
     }
     return renderers.build(
       context,
@@ -491,7 +506,7 @@ class _PaneFrame extends StatelessWidget {
   }
 }
 
-class _DecisionBar extends StatelessWidget {
+class _DecisionBar extends TomStatelessWidget {
   final TomMergeRow row;
   final List<TomMergeSide> sides;
   final TomMergeResolution current;
@@ -503,7 +518,7 @@ class _DecisionBar extends StatelessWidget {
   /// there is; the bar says that rather than looking like a choice.
   final bool keepsWhatIsThere;
 
-  const _DecisionBar({
+  _DecisionBar({
     required this.row,
     required this.keepsWhatIsThere,
     required this.sides,
@@ -516,7 +531,7 @@ class _DecisionBar extends StatelessWidget {
   /// A [Wrap], not a [Row]: the number of sides and the labels vary and the
   /// view must work on a phone, where a row of buttons overflows.
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget buildContent(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     child: Wrap(
       spacing: 8,
@@ -529,40 +544,63 @@ class _DecisionBar extends StatelessWidget {
           if (!(keepsWhatIsThere &&
               sides.length == 1 &&
               current.source == side.label))
-            OutlinedButton(
-              key: Key('tom-merge-take-${side.label}'),
-              onPressed: () => onResolutionChanged(
-                TomMergeResolution(value: row.take(side), source: side.label),
-              ),
-              child: Text(
-                side.value == null
-                    ? 'Delete (${side.label})'
-                    : 'Use ${side.label}',
-              ),
-            ),
-        Text(
-          current.deletes
-              ? 'Result: delete'
-              : 'Result: ${current.source ?? 'edited'}',
-          style: Theme.of(context).textTheme.labelSmall,
-        ),
-        FilledButton(
-          key: const Key('tom-merge-confirm'),
-          onPressed: onConfirm,
-          child: Text(
-            keepsWhatIsThere &&
-                    current.source == row.seed.source &&
-                    !current.deletes
-                ? 'Keep this version'
-                : 'Confirm',
+            side.value == null
+                ? TomOutlinedButton(
+                    key: Key('tom-merge-take-${side.label}'),
+                    tomId: 'merge.deleteSideButton',
+                    params: {'side': side.label},
+                    onPressed: () => onResolutionChanged(
+                      TomMergeResolution(
+                        value: row.take(side),
+                        source: side.label,
+                      ),
+                    ),
+                  )
+                : TomOutlinedButton(
+                    key: Key('tom-merge-take-${side.label}'),
+                    tomId: 'merge.useSideButton',
+                    params: {'side': side.label},
+                    onPressed: () => onResolutionChanged(
+                      TomMergeResolution(
+                        value: row.take(side),
+                        source: side.label,
+                      ),
+                    ),
+                  ),
+        switch ((current.deletes, current.source)) {
+          (true, _) => TomText(
+            tomId: 'merge.resultDeleteText',
+            style: Theme.of(context).textTheme.labelSmall,
           ),
-        ),
+          (false, final source?) => TomText(
+            tomId: 'merge.resultSourceText',
+            params: {'source': source},
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+          (false, null) => TomText(
+            tomId: 'merge.resultEditedText',
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+        },
+        keepsWhatIsThere &&
+                current.source == row.seed.source &&
+                !current.deletes
+            ? TomFilledButton(
+                key: const Key('tom-merge-confirm'),
+                tomId: 'merge.keepVersionButton',
+                onPressed: onConfirm,
+              )
+            : TomFilledButton(
+                key: const Key('tom-merge-confirm'),
+                tomId: 'merge.confirmButton',
+                onPressed: onConfirm,
+              ),
         // Only when it is true: a line that is always there is a line nobody
         // reads.
         if (needsSave)
-          Text(
+          TomText(
             key: const Key('tom-merge-needs-save'),
-            'Saved with your next save',
+            tomId: 'merge.needsSaveText',
             style: Theme.of(context).textTheme.labelSmall,
           ),
       ],

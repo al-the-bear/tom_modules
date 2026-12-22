@@ -1,0 +1,12 @@
+{
+  "tom_host_ui": {
+    "print": {
+      "platformDestinationText": {
+        "label": "your browser — print or save as PDF from there"
+      },
+      "browserDestinationText": {
+        "label": "your browser’s print dialog"
+      }
+    }
+  }
+}

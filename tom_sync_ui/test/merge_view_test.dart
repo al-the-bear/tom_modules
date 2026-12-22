@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart' show TomAuthState;
+import 'package:tom_resource_testing/tom_resource_testing.dart';
 import 'package:tom_sync_ui/tom_sync_ui.dart';
+
+/// The scope the package's tests construct the merge view in, as an
+/// application mounts it (the workspace guideline `i18n.md` § 7).
+const scope = 'tom_sync_ui';
 
 /// A row over plain strings: base, ours and theirs, any of which may be
 /// absent, and a side that may be unreachable.
@@ -77,13 +83,16 @@ Future<List<(String, Object?)>> pumpView(
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        body: TomMergeView(
-          rows: rows,
-          renderers: renderers(),
-          rememberSettled: rememberSettled,
-          needsSave: needsSave,
-          onConfirm: (row, resolution) async =>
-              confirmed.add((row.key, resolution.value)),
+        body: runInScopePath(
+          scope,
+          () => TomMergeView(
+            rows: rows,
+            renderers: renderers(),
+            rememberSettled: rememberSettled,
+            needsSave: needsSave,
+            onConfirm: (row, resolution) async =>
+                confirmed.add((row.key, resolution.value)),
+          ),
         ),
       ),
     ),
@@ -207,13 +216,16 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: Builder(
-              builder: (context) => registry.build(
-                context,
-                const TomMergeBodyRequest(
-                  row: TextRow('a', ours: 'o'),
-                  value: 'o',
-                  label: 'ours',
-                  readOnly: true,
+              builder: (context) => runInScopePath(
+                scope,
+                () => registry.build(
+                  context,
+                  const TomMergeBodyRequest(
+                    row: TextRow('a', ours: 'o'),
+                    value: 'o',
+                    label: 'ours',
+                    readOnly: true,
+                  ),
                 ),
               ),
             ),
@@ -246,6 +258,57 @@ void main() {
         isTrue,
       );
       expect(TomMergeRow.joinKey(['a', 'b']), 'a\u0000b');
+    });
+  });
+
+  group('MERGE-TEXTS: words and grades', () {
+    testWidgets('MERGE-TEXTS-1: mounted under a nested scope, the view names '
+        'no package in its ids', (tester) async {
+      PackageTexts.load(scope).install('app.sync');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: runInScopePath(
+              'app.sync',
+              () => TomMergeView(
+                rows: const [TextRow('a', ours: 'o', theirs: 't')],
+                renderers: renderers(),
+                onConfirm: (row, resolution) async {},
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Resolve conflicts (1)'), findsOneWidget);
+      expect(find.text('Use theirs'), findsOneWidget);
+      expect(find.text('Confirm'), findsOneWidget);
+      expect(find.text('Close'), findsOneWidget);
+    });
+
+    testWidgets('MERGE-GRADE-1: taking a side graded none is not offered; a '
+        'confirm graded disabled does not confirm', (tester) async {
+      await withAuthGrades(
+        {'$scope.merge.useSideButton': TomAuthState.none},
+        () async {
+          await pumpView(tester, [const TextRow('a', ours: 'o', theirs: 't')]);
+          expect(find.text('Use theirs'), findsNothing);
+          expect(find.text('Use ours'), findsNothing);
+        },
+      );
+      await withAuthGrades(
+        {'$scope.merge.confirmButton': TomAuthState.disabled},
+        () async {
+          final confirmed = await pumpView(tester, [
+            const TextRow('a', ours: 'o', theirs: 't'),
+          ]);
+          await tester.tap(
+            find.byKey(const Key('tom-merge-confirm')),
+            warnIfMissed: false,
+          );
+          await tester.pumpAndSettle();
+          expect(confirmed, isEmpty);
+        },
+      );
     });
   });
 }
