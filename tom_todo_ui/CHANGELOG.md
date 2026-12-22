@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+### Changed — on tom_todo_model 8
+
+The constraint is `tom_todo_model: ^8.0.0`. tom_todo_model 8.0.0 removed
+`TomTodoScope.project`: a todo's scope names its projects in
+`scope.projects` only (the `_ai` corpus was migrated with it, format
+version 16). The details editor and the todo file's header scope edit only `projects`.
+
 ## 0.4.0
 
 - The details editor's *Agent* section (webwork D8 §4, 05a_woneb20): a todo's

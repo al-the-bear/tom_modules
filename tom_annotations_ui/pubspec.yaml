@@ -30,7 +30,7 @@ dependencies:
   tom_calendar_model:
     path: ../tom_calendar_model
   # The shared todo model a todo annotation carries.
-  tom_todo_model: ^7.0.0
+  tom_todo_model: ^8.0.0
   # Texts and authorization: the components read their texts by id under
   # the scope they are constructed in.
   tom_flutter_ui:
