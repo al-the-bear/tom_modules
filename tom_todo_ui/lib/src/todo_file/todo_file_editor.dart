@@ -972,7 +972,7 @@ Future<void> _editScope(
     for (final r in (header['references'] as List? ?? const []))
       if (r is Map) TomTodoReference.fromMap(r),
   ];
-  final project = TextEditingController(text: scope.project ?? '');
+  final projects = TextEditingController(text: scope.projects.join(', '));
   final module = TextEditingController(text: scope.module ?? '');
   final area = TextEditingController(text: scope.area ?? '');
   final files = TextEditingController(text: scope.files.join('\n'));
@@ -997,8 +997,10 @@ Future<void> _editScope(
             shrinkWrap: true,
             children: [
               TextField(
-                controller: project,
-                decoration: const InputDecoration(labelText: 'Project'),
+                controller: projects,
+                decoration: const InputDecoration(
+                  labelText: 'Projects (comma-separated)',
+                ),
               ),
               TextField(
                 controller: module,
@@ -1045,8 +1047,10 @@ Future<void> _editScope(
     if (ok != true) return;
     String? or(String v) => v.trim().isEmpty ? null : v.trim();
     final nextScope = TomTodoScope(
-      project: or(project.text),
-      projects: scope.projects,
+      projects: [
+        for (final p in projects.text.split(','))
+          if (p.trim().isNotEmpty) p.trim(),
+      ],
       module: or(module.text),
       area: or(area.text),
       files: [
@@ -1072,7 +1076,7 @@ Future<void> _editScope(
       controller.session.edit(text, 'Edit the file\'s scope and references');
     }
   } finally {
-    for (final c in [project, module, area, files, references]) {
+    for (final c in [projects, module, area, files, references]) {
       c.dispose();
     }
   }

@@ -16,8 +16,7 @@ TomTodo everyField() => TomTodo(
   estimate: 'PT6H',
   tags: ['launch', 'q4'],
   scope: TomTodoScope(
-    project: 'tom_webwork_app',
-    projects: ['tom_webwork_ui'],
+    projects: ['tom_webwork_app', 'tom_webwork_ui'],
     module: 'shell',
     area: 'ui',
     files: ['lib/main.dart'],
@@ -1054,6 +1053,33 @@ void main() {
       final read = TomTodoFile.parse(written).entries.single.item!;
       expect(read, todo);
       expect(read.workflow!.derivedFrom, 'z');
+    });
+  });
+
+  group('scope.projects, the one project key (8.0.0)', () {
+    test('a scope reads and writes its projects as one list', () {
+      final scope = TomTodoScope.fromMap({
+        'projects': ['tom_core', 'tom_ext'],
+        'module': 'mcp_auth',
+      });
+      expect(scope.projects, ['tom_core', 'tom_ext']);
+      expect(scope.toMap(), {
+        'projects': ['tom_core', 'tom_ext'],
+        'module': 'mcp_auth',
+      });
+    });
+
+    test('the retired scope.project is an unknown field', () {
+      expect(
+        () => TomTodoScope.fromMap({'project': 'tom_core'}),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('Unknown todo scope field: "project"'),
+          ),
+        ),
+      );
     });
   });
 }

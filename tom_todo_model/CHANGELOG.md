@@ -1,5 +1,14 @@
 # Changelog
 
+## 8.0.0
+
+- **Breaking: `TomTodoScope.project` is removed.** A scope names its projects
+  in one list, `scope.projects` (the packages the todo touches); the single
+  `scope.project` is retired into it (the `_ai` format migration, format
+  version 16, folded every one). `TomTodoScope.fromMap` refuses a `project`
+  key as an unknown scope field, and `toMap` never writes it. Code that set
+  or read `project` names the project in `projects` instead.
+
 ## 7.9.0
 
 - **Unknown keys inside an item extension are kept** (webwork D1 §3.5).

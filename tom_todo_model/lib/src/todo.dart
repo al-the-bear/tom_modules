@@ -182,7 +182,6 @@ class TomTodoDecision {
 /// Where a todo applies (workspace schema `scope`).
 class TomTodoScope {
   TomTodoScope({
-    this.project,
     List<String> projects = const [],
     this.module,
     this.area,
@@ -191,7 +190,9 @@ class TomTodoScope {
   }) : projects = List.of(projects),
        files = List.of(files);
 
-  String? project;
+  /// The packages the todo touches: full project names, as the project listing
+  /// has them. A scope's only project key (`project`, one project name, is
+  /// retired into it: `_ai` format version 16).
   List<String> projects;
   String? module;
   String? area;
@@ -199,7 +200,6 @@ class TomTodoScope {
   String? path;
 
   bool get isEmpty =>
-      project == null &&
       projects.isEmpty &&
       module == null &&
       area == null &&
@@ -207,7 +207,6 @@ class TomTodoScope {
       path == null;
 
   TomTodoScope copy() => TomTodoScope(
-    project: project,
     projects: projects,
     module: module,
     area: area,
@@ -216,7 +215,6 @@ class TomTodoScope {
   );
 
   Map<String, Object?> toMap() => {
-    if (project != null) 'project': project,
     if (projects.isNotEmpty) 'projects': List.of(projects),
     if (module != null) 'module': module,
     if (area != null) 'area': area,
@@ -227,7 +225,6 @@ class TomTodoScope {
   static TomTodoScope fromMap(Map<dynamic, dynamic> map) {
     for (final key in map.keys) {
       if (!const {
-        'project',
         'projects',
         'module',
         'area',
@@ -238,7 +235,6 @@ class TomTodoScope {
       }
     }
     return TomTodoScope(
-      project: map['project']?.toString(),
       projects: [for (final p in (map['projects'] as List? ?? const [])) '$p'],
       module: map['module']?.toString(),
       area: map['area']?.toString(),

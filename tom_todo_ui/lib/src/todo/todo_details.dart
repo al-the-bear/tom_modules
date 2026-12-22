@@ -222,9 +222,6 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
   late final TextEditingController _blockedUntil = TextEditingController(
     text: _draft.blockedUntil.join('\n'),
   );
-  late final TextEditingController _scopeProject = TextEditingController(
-    text: _draft.workflow?.scope?.project ?? '',
-  );
   late final TextEditingController _scopeProjects = TextEditingController(
     text: (_draft.workflow?.scope?.projects ?? []).join(', '),
   );
@@ -275,7 +272,6 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
       _tag,
       _notes,
       _blockedUntil,
-      _scopeProject,
       _scopeProjects,
       _scopeModule,
       _scopeArea,
@@ -349,7 +345,6 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
   void _save() {
     if (widget.readOnly) return;
     final scope = TomTodoScope(
-      project: _text(_scopeProject),
       projects: [
         for (final p in _scopeProjects.text.split(','))
           if (p.trim().isNotEmpty) p.trim(),
@@ -869,7 +864,6 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
       tilePadding: EdgeInsets.zero,
       initiallyExpanded: !(_draft.workflow?.scope?.isEmpty ?? true),
       children: [
-        field('Project', _scopeProject),
         field('Projects (comma-separated)', _scopeProjects),
         field('Module', _scopeModule),
         field('Area', _scopeArea),
