@@ -123,10 +123,9 @@ void main() {
     });
 
     test('SYNC-STATUS-7: three rate limits read three ways', () {
-      // In UTC: the text formats it in the reader's zone, UTC while the
-      // resource context names none.
       // In UTC: the text formats a time in the reader's zone, which is UTC
-      // while the resource context names none.
+      // while the resource context names none (an application sets the
+      // device's zone at start, TomResourceContext.setTimeZone).
       final at = DateTime.utc(2026, 1, 1, 14, 20);
       expect(
         present(until: at, kind: TomRateLimitKind.throttle).label,
