@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
+
+import '../agentic_ui_scope.dart';
 
 /// Expands the placeholders of a prompt (§11.5): the host's composer — in the
 /// TomSpecs editor `SpecPromptComposer.compose`, which reads the files a
@@ -22,13 +25,15 @@ typedef PromptCompose = Future<String> Function(String source);
 /// `${{ … }}` form (§11.5). The preview catches *any* error and renders its
 /// message inline in the error colour rather than letting it escape and break
 /// the surrounding editor: a half-typed `${{` must never crash the panel the
-/// user is typing into. An empty [source] renders [emptyHint] instead.
-class PlaceholderPreview extends StatefulWidget {
-  const PlaceholderPreview({
+/// user is typing into. An empty [source] renders [emptyHint] instead, by
+/// default `tom_agentic_ui`'s text `preview.emptyText`, read under the scope
+/// the preview is constructed in.
+class PlaceholderPreview extends TomStatefulWidget {
+  PlaceholderPreview({
     super.key,
     required this.source,
     required this.compose,
-    this.emptyHint = 'Nothing to preview yet.',
+    this.emptyHint,
   });
 
   /// The raw, placeholder-bearing text to expand.
@@ -39,14 +44,19 @@ class PlaceholderPreview extends StatefulWidget {
   final PromptCompose compose;
 
   /// Shown when [source] is empty/whitespace, so the preview slot is never a
-  /// bare empty box.
-  final String emptyHint;
+  /// bare empty box; null (the default): the package's `preview.emptyText`.
+  final String? emptyHint;
+
+  /// The scope it was constructed in, or the package's own at the root.
+  @override
+  TomScope get constructionScope =>
+      tomAgenticUiScopeFor(super.constructionScope);
 
   @override
   State<PlaceholderPreview> createState() => _PlaceholderPreviewState();
 }
 
-class _PlaceholderPreviewState extends State<PlaceholderPreview> {
+class _PlaceholderPreviewState extends TomState<PlaceholderPreview> {
   /// The latest completed expansion: its text, or the error's message.
   String _body = '';
   bool _isError = false;
@@ -89,12 +99,13 @@ class _PlaceholderPreviewState extends State<PlaceholderPreview> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final theme = Theme.of(context);
     if (widget.source.trim().isEmpty) {
-      return Text(
-        widget.emptyHint,
+      return TomText(
         key: const Key('placeholder-preview-empty'),
+        tomId: 'preview.emptyText',
+        text: widget.emptyHint,
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),

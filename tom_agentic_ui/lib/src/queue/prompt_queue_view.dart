@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:tom_core_agentic/tom_core_agentic.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomAuthState, TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
+
+import '../agentic_ui_scope.dart';
 
 import 'prompt_queue_controller.dart';
 
@@ -11,12 +16,20 @@ import 'prompt_queue_controller.dart';
 /// the controller (which persists + notifies), so the column repaints as
 /// dispatch transitions each item's status.
 ///
-/// A host that lets the user only read the queue passes [readOnly]: sending,
-/// retrying, reordering and removing are disabled, and with a
-/// [readOnlyTooltip] they carry it instead of their own tooltip. The items
-/// stay shown and the list scrolls.
-class PromptQueueView extends StatelessWidget {
-  const PromptQueueView({
+/// Its words are `tom_agentic_ui`'s texts (section `queue`), read under the
+/// scope the view is constructed in; its grade is the element
+/// `queue.promptQueueView` there: `none` draws nothing, below `full` sending,
+/// retrying, reordering and removing are disabled with the not-permitted
+/// text, while the items stay shown and the list scrolls. Each control has
+/// an element of its own too (`queue.sendNextButton`,
+/// `queue.retryIconButton`, `queue.moveUpIconButton`,
+/// `queue.moveDownIconButton`, `queue.removeIconButton`).
+///
+/// A host that lets the user only read the queue for a reason of its own
+/// passes [readOnly], which disables the same controls; [readOnlyTooltip]
+/// replaces the not-permitted text on them.
+class PromptQueueView extends TomStatelessWidget {
+  PromptQueueView({
     super.key,
     required this.controller,
     this.readOnly = false,
@@ -30,20 +43,38 @@ class PromptQueueView extends StatelessWidget {
   /// sends one of its prompts runs.
   final bool readOnly;
 
-  /// The tooltip of the controls [readOnly] disables (Forge: its
-  /// not-permitted tooltip). Null: they keep their own.
+  /// The tooltip of the controls a grade below `full` or [readOnly]
+  /// disables. Null: the package's not-permitted text.
   final String? readOnlyTooltip;
 
-  /// The tooltip of a control that changes the queue: [own], or
-  /// [readOnlyTooltip] while [readOnly].
-  String _tip(String own) => readOnly ? readOnlyTooltip ?? own : own;
+  /// The scope the view reads its texts and grades under.
+  final TomScope _scope = tomAgenticUiScopeFor(TomScope.current);
+
+  late final TomTexts _texts = TomTexts(_scope);
+
+  /// The grade of [id], narrowed by the view's and by [readOnly].
+  TomAuthState _grade(String id) {
+    final grade = _texts
+        .grade(id)
+        .narrow(_texts.grade('queue.promptQueueView'));
+    return readOnly ? grade.narrow(TomAuthState.read) : grade;
+  }
+
+  /// The tooltip of a control graded [grade]: null when it may act, else the
+  /// not-permitted text.
+  String? _locked(TomAuthState grade) => grade.isInteractive
+      ? null
+      : readOnlyTooltip ?? _texts.text('common.notPermittedText.label');
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
+    if (!_texts.grade('queue.promptQueueView').isVisible) {
+      return const SizedBox.shrink();
+    }
     final theme = Theme.of(context);
     return AnimatedBuilder(
       animation: controller,
-      builder: (context, _) {
+      builder: (context, _) => _scope.runInScope(() {
         final items = controller.items;
         final hasPending = items.any(
           (p) => p.status == QueuedPromptStatus.pending,
@@ -59,31 +90,41 @@ class PromptQueueView extends StatelessWidget {
                   : ListView.builder(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       itemCount: items.length,
-                      itemBuilder: (context, i) => _item(theme, items[i], i),
+                      itemBuilder: (context, i) =>
+                          _scope.runInScope(() => _item(theme, items[i], i)),
                     ),
             ),
           ],
         );
-      },
+      }),
     );
   }
 
   Widget _header(ThemeData theme, int count, bool hasPending) {
+    final sendNext = _grade('queue.sendNextButton');
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       child: Row(
         children: [
           Expanded(
-            child: Text('Queue ($count)', style: theme.textTheme.titleSmall),
+            child: TomText(
+              tomId: 'queue.titleText',
+              params: {'count': count},
+              style: theme.textTheme.titleSmall,
+            ),
           ),
-          _locked(
-            TextButton.icon(
+          tomAgenticLockedTip(
+            _locked(sendNext),
+            TomTextButton(
               key: const Key('prompt-queue-send-next'),
-              onPressed: !readOnly && hasPending && !controller.isDispatching
+              tomId: 'queue.sendNextButton',
+              onPressed:
+                  sendNext.isInteractive &&
+                      hasPending &&
+                      !controller.isDispatching
                   ? controller.sendNext
                   : null,
               icon: const Icon(Icons.play_arrow, size: 18),
-              label: const Text('Send next'),
             ),
           ),
         ],
@@ -91,15 +132,9 @@ class PromptQueueView extends StatelessWidget {
     );
   }
 
-  /// [child] under [readOnlyTooltip] while [readOnly].
-  Widget _locked(Widget child) {
-    final tooltip = readOnly ? readOnlyTooltip : null;
-    return tooltip == null ? child : Tooltip(message: tooltip, child: child);
-  }
-
   Widget _empty(ThemeData theme) => Center(
-    child: Text(
-      'No queued prompts.\nAdd one from the composer.',
+    child: TomText(
+      tomId: 'queue.emptyText',
       textAlign: TextAlign.center,
       style: theme.textTheme.bodySmall?.copyWith(
         color: theme.colorScheme.onSurfaceVariant,
@@ -109,6 +144,10 @@ class PromptQueueView extends StatelessWidget {
 
   Widget _item(ThemeData theme, QueuedPrompt item, int index) {
     final isLast = index == controller.items.length - 1;
+    final retry = _grade('queue.retryIconButton');
+    final up = _grade('queue.moveUpIconButton');
+    final down = _grade('queue.moveDownIconButton');
+    final remove = _grade('queue.removeIconButton');
     return ListTile(
       dense: true,
       leading: _statusChip(theme, item.status),
@@ -132,35 +171,41 @@ class PromptQueueView extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (item.status == QueuedPromptStatus.error)
-            IconButton(
+            TomIconButton(
               key: Key('prompt-queue-retry-${item.id}'),
-              tooltip: _tip('Retry'),
+              tomId: 'queue.retryIconButton',
+              tooltip: _locked(retry),
               icon: const Icon(Icons.refresh, size: 18),
-              onPressed: readOnly || controller.isDispatching
+              onPressed: !retry.isInteractive || controller.isDispatching
                   ? null
                   : () => controller.retry(item.id),
             ),
-          IconButton(
+          TomIconButton(
             key: Key('prompt-queue-up-${item.id}'),
-            tooltip: _tip('Move up'),
+            tomId: 'queue.moveUpIconButton',
+            tooltip: _locked(up),
             icon: const Icon(Icons.arrow_upward, size: 18),
-            onPressed: readOnly || index == 0
+            onPressed: !up.isInteractive || index == 0
                 ? null
                 : () => controller.moveUp(index),
           ),
-          IconButton(
+          TomIconButton(
             key: Key('prompt-queue-down-${item.id}'),
-            tooltip: _tip('Move down'),
+            tomId: 'queue.moveDownIconButton',
+            tooltip: _locked(down),
             icon: const Icon(Icons.arrow_downward, size: 18),
-            onPressed: readOnly || isLast
+            onPressed: !down.isInteractive || isLast
                 ? null
                 : () => controller.moveDown(index),
           ),
-          IconButton(
+          TomIconButton(
             key: Key('prompt-queue-remove-${item.id}'),
-            tooltip: _tip('Remove'),
+            tomId: 'queue.removeIconButton',
+            tooltip: _locked(remove),
             icon: const Icon(Icons.close, size: 18),
-            onPressed: readOnly ? null : () => controller.removeById(item.id),
+            onPressed: remove.isInteractive
+                ? () => controller.removeById(item.id)
+                : null,
           ),
         ],
       ),
@@ -169,15 +214,35 @@ class PromptQueueView extends StatelessWidget {
 
   Widget _statusChip(ThemeData theme, QueuedPromptStatus status) {
     final scheme = theme.colorScheme;
-    final (color, icon) = switch (status) {
-      QueuedPromptStatus.staged => (scheme.outline, Icons.drafts_outlined),
-      QueuedPromptStatus.pending => (scheme.primary, Icons.schedule),
-      QueuedPromptStatus.sending => (scheme.tertiary, Icons.send),
-      QueuedPromptStatus.sent => (scheme.secondary, Icons.check_circle_outline),
-      QueuedPromptStatus.error => (scheme.error, Icons.error_outline),
+    final (color, icon, label) = switch (status) {
+      QueuedPromptStatus.staged => (
+        scheme.outline,
+        Icons.drafts_outlined,
+        _texts.text('queue.stagedTooltip.tooltip'),
+      ),
+      QueuedPromptStatus.pending => (
+        scheme.primary,
+        Icons.schedule,
+        _texts.text('queue.pendingTooltip.tooltip'),
+      ),
+      QueuedPromptStatus.sending => (
+        scheme.tertiary,
+        Icons.send,
+        _texts.text('queue.sendingTooltip.tooltip'),
+      ),
+      QueuedPromptStatus.sent => (
+        scheme.secondary,
+        Icons.check_circle_outline,
+        _texts.text('queue.sentTooltip.tooltip'),
+      ),
+      QueuedPromptStatus.error => (
+        scheme.error,
+        Icons.error_outline,
+        _texts.text('queue.errorTooltip.tooltip'),
+      ),
     };
     return Tooltip(
-      message: status.value,
+      message: label,
       child: Icon(icon, size: 18, color: color),
     );
   }

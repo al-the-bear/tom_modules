@@ -35,7 +35,7 @@ void main() {
         field: 'title',
         turnId: 't1',
       );
-      expect(f.summary, 'Set field title');
+      expect(f.summary(), 'Set field title');
     });
   });
 
@@ -73,22 +73,26 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('ChangeLogPanel lists entries and raises onSelect',
-        (tester) async {
+    testWidgets('ChangeLogPanel lists entries and raises onSelect', (
+      tester,
+    ) async {
       final log = ChangeLog()..record(_entry('c1', 't1', section: 'PD00/sec'));
       ChangeEntry? picked;
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: ChangeLogPanel(log: log, onSelect: (e) => picked = e),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChangeLogPanel(log: log, onSelect: (e) => picked = e),
+          ),
         ),
-      ));
+      );
       expect(find.text('PD00/sec'), findsOneWidget);
       await tester.tap(find.text('PD00/sec'));
       expect(picked?.id, 'c1');
     });
 
-    testWidgets('ChangeReviewPanel raises onPick for the chosen pane',
-        (tester) async {
+    testWidgets('ChangeReviewPanel raises onPick for the chosen pane', (
+      tester,
+    ) async {
       final entry = ChangeEntry(
         id: 'c1',
         sectionId: 'PD00/a',
@@ -98,15 +102,17 @@ void main() {
         afterThisEdit: 'EDIT',
       );
       ReviewPane? chosen;
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: ChangeReviewPanel(
-            entry: entry,
-            currentValue: 'LIVE',
-            onPick: (p) => chosen = p,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChangeReviewPanel(
+              entry: entry,
+              currentValue: 'LIVE',
+              onPick: (p) => chosen = p,
+            ),
           ),
         ),
-      ));
+      );
       expect(find.text('BASE'), findsOneWidget);
       expect(find.text('EDIT'), findsOneWidget);
       expect(find.text('LIVE'), findsOneWidget);

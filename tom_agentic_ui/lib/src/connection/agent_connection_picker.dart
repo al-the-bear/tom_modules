@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:tom_core_agentic/tom_core_agentic.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomAuthState, TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
+import '../agentic_ui_scope.dart';
 import 'agent_connection_controller.dart';
 
 /// The *port · workspace · status* server picker (§6, Q4).
@@ -8,59 +12,95 @@ import 'agent_connection_controller.dart';
 /// Lists every live VS Code bridge the [controller] discovered, highlights the
 /// bound one, and binds the tapped server (persisting the choice). A header row
 /// carries the rescan affordance and reflects scan/error/empty states.
-class AgentConnectionPicker extends StatelessWidget {
-  const AgentConnectionPicker({super.key, required this.controller});
+///
+/// Its words are `tom_agentic_ui`'s texts (section `connection`), read under
+/// the scope the picker is constructed in; its grade is the element
+/// `connection.agentConnectionPanel` there: `none` draws nothing, below
+/// `full` binding is disabled with the not-permitted text while the servers
+/// stay listed. The rescan (`connection.rescanIconButton`, tagged `external`)
+/// and the bind button (`connection.bindButton`) have elements of their own.
+class AgentConnectionPicker extends TomStatelessWidget {
+  AgentConnectionPicker({super.key, required this.controller});
 
   final AgentConnectionController controller;
 
+  /// The first and last port of the bridge range the scan probes.
+  static const int _firstPort = 19900;
+  static const int _lastPort = 19909;
+
+  /// The scope the picker reads its texts and grades under.
+  final TomScope _scope = tomAgenticUiScopeFor(TomScope.current);
+
+  late final TomTexts _texts = TomTexts(_scope);
+
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
+    final grade = _texts.grade('connection.agentConnectionPanel');
+    if (!grade.isVisible) return const SizedBox.shrink();
     final theme = Theme.of(context);
     return AnimatedBuilder(
       animation: controller,
-      builder: (context, _) {
+      builder: (context, _) => _scope.runInScope(() {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _header(theme),
             const Divider(height: 1),
-            Expanded(child: _body(theme)),
+            Expanded(child: _body(theme, grade)),
           ],
         );
-      },
+      }),
     );
   }
 
   Widget _header(ThemeData theme) {
     final bound = controller.bound;
     final boundChoice = controller.boundChoice;
-    final String subtitle;
+    final subtitleStyle = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final Widget subtitle;
     if (bound != null) {
-      subtitle = 'Bound to ${bound.workspace} · :${bound.port}';
+      subtitle = TomText(
+        tomId: 'connection.boundText',
+        params: {'workspace': bound.workspace, 'port': bound.port},
+        style: subtitleStyle,
+        overflow: TextOverflow.ellipsis,
+      );
     } else if (boundChoice != null) {
-      subtitle = 'Bound :${boundChoice.port} (offline)';
+      subtitle = TomText(
+        tomId: 'connection.boundOfflineText',
+        params: {'port': boundChoice.port},
+        style: subtitleStyle,
+        overflow: TextOverflow.ellipsis,
+      );
     } else {
-      subtitle = 'No server bound';
+      subtitle = TomText(
+        tomId: 'connection.unboundText',
+        style: subtitleStyle,
+        overflow: TextOverflow.ellipsis,
+      );
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       child: Row(
         children: [
-          Icon(Icons.cable, size: 18, color: theme.colorScheme.onSurfaceVariant),
+          Icon(
+            Icons.cable,
+            size: 18,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('VS Code bridge',
-                    style: theme.textTheme.labelLarge),
-                Text(
-                  subtitle,
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                  overflow: TextOverflow.ellipsis,
+                TomText(
+                  tomId: 'connection.titleText',
+                  style: theme.textTheme.labelLarge,
                 ),
+                subtitle,
               ],
             ),
           ),
@@ -74,8 +114,9 @@ class AgentConnectionPicker extends StatelessWidget {
               ),
             )
           else
-            IconButton(
-              tooltip: 'Rescan ports 19900–19909',
+            TomIconButton(
+              tomId: 'connection.rescanIconButton',
+              params: const {'first': _firstPort, 'last': _lastPort},
               icon: const Icon(Icons.refresh, size: 18),
               onPressed: controller.scan,
             ),
@@ -84,38 +125,63 @@ class AgentConnectionPicker extends StatelessWidget {
     );
   }
 
-  Widget _body(ThemeData theme) {
+  Widget _body(ThemeData theme, TomAuthState panel) {
+    final muted = theme.colorScheme.onSurfaceVariant;
     if (controller.error != null) {
+      final color = theme.colorScheme.error;
       return _centered(
-        theme,
         Icons.error_outline,
-        'Scan failed:\n${controller.error}',
-        theme.colorScheme.error,
+        TomText(
+          tomId: 'connection.scanFailedText',
+          params: {'error': '${controller.error}'},
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(color: color),
+        ),
+        color,
       );
     }
     if (controller.scanning && controller.servers.isEmpty) {
-      return _centered(theme, Icons.search, 'Scanning for VS Code servers…',
-          theme.colorScheme.onSurfaceVariant);
+      return _centered(
+        Icons.search,
+        TomText(
+          tomId: 'connection.scanningText',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(color: muted),
+        ),
+        muted,
+      );
     }
     if (controller.servers.isEmpty) {
       return _centered(
-        theme,
         Icons.search_off,
-        'No live VS Code server found on 19900–19909.\nOpen a window and rescan.',
-        theme.colorScheme.onSurfaceVariant,
+        TomText(
+          tomId: 'connection.noServerText',
+          params: const {'first': _firstPort, 'last': _lastPort},
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(color: muted),
+        ),
+        muted,
       );
     }
+    final bind = _texts.grade('connection.bindButton').narrow(panel);
+    final notPermitted = bind.isInteractive
+        ? null
+        : _texts.text('common.notPermittedText.label');
     return ListView.separated(
       itemCount: controller.servers.length,
       separatorBuilder: (_, _) => const Divider(height: 1),
-      itemBuilder: (context, i) => _ServerTile(
-        server: controller.servers[i],
-        onBind: () => controller.bind(controller.servers[i]),
+      itemBuilder: (context, i) => _scope.runInScope(
+        () => _ServerTile(
+          server: controller.servers[i],
+          bind: bind,
+          notPermitted: notPermitted,
+          onBind: () => controller.bind(controller.servers[i]),
+        ),
       ),
     );
   }
 
-  Widget _centered(ThemeData theme, IconData icon, String text, Color color) {
+  Widget _centered(IconData icon, Widget text, Color color) {
     // Scrollable so the empty/scanning/error states never overflow the short
     // bottom panel (§5) — the picker can be hosted in a region only a few dozen
     // pixels tall.
@@ -128,9 +194,7 @@ class AgentConnectionPicker extends StatelessWidget {
             children: [
               Icon(icon, size: 28, color: color),
               const SizedBox(height: 8),
-              Text(text,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(color: color)),
+              text,
             ],
           ),
         ),
@@ -140,16 +204,33 @@ class AgentConnectionPicker extends StatelessWidget {
 }
 
 /// One row in the picker: *port · workspace · status*, bound rows accented.
-class _ServerTile extends StatelessWidget {
-  const _ServerTile({required this.server, required this.onBind});
+class _ServerTile extends TomStatelessWidget {
+  _ServerTile({
+    required this.server,
+    required this.bind,
+    required this.notPermitted,
+    required this.onBind,
+  });
 
   final BridgeServer server;
+
+  /// The bind button's grade (narrowed by the picker's).
+  final TomAuthState bind;
+
+  /// The not-permitted text, while binding is not permitted.
+  final String? notPermitted;
+
   final VoidCallback onBind;
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final theme = Theme.of(context);
     final isBound = server.status == BridgeServerStatus.bound;
+    final subtitleStyle = TextStyle(
+      fontSize: 11,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final params = {'host': server.host, 'port': server.port};
     return ListTile(
       dense: true,
       selected: isBound,
@@ -160,20 +241,35 @@ class _ServerTile extends StatelessWidget {
             ? Colors.green.shade400
             : theme.colorScheme.onSurfaceVariant,
       ),
-      title: Text(server.workspace,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-          overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        '${server.host}:${server.port} · ${server.status.token}',
-        style: TextStyle(
-            fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+      title: Text(
+        server.workspace,
+        style: const TextStyle(fontWeight: FontWeight.w600),
+        overflow: TextOverflow.ellipsis,
       ),
+      subtitle: isBound
+          ? TomText(
+              tomId: 'connection.boundServerText',
+              params: params,
+              style: subtitleStyle,
+            )
+          : TomText(
+              tomId: 'connection.availableServerText',
+              params: params,
+              style: subtitleStyle,
+            ),
       trailing: isBound
-          ? Text('bound',
-              style: TextStyle(
-                  fontSize: 11, color: Colors.green.shade400))
-          : TextButton(onPressed: onBind, child: const Text('Bind')),
-      onTap: onBind,
+          ? TomText(
+              tomId: 'connection.boundMarkText',
+              style: TextStyle(fontSize: 11, color: Colors.green.shade400),
+            )
+          : tomAgenticLockedTip(
+              notPermitted,
+              TomTextButton(
+                tomId: 'connection.bindButton',
+                onPressed: bind.isInteractive ? onBind : null,
+              ),
+            ),
+      onTap: bind.isInteractive ? onBind : null,
     );
   }
 }

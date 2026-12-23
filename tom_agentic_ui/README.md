@@ -47,6 +47,33 @@ Column(
 );
 ```
 
+## Texts and authorization
+
+The package's words are `lib/resources/tom_agentic_ui_en.json` and its
+protectable elements `lib/resources/tom_agentic_ui_auth.json` (the workspace
+guidelines `i18n.md` and `ui_authorization.md`). An application mounts both
+under a scope whose last id is `tom_agentic_ui` (`buildkit :tom-resources`)
+and constructs the views and `AgentSendController` inside it:
+
+```dart
+final picker = TomScope.withScope(
+  'tom_agentic_ui',
+  () => AgentConnectionPicker(controller: connection),
+);
+```
+
+A view or controller constructed in any other scope reads them under the
+package's own scope at the root (`tomAgenticUiScope`). Each view and panel is
+an element of its own (`composer.chatComposerPanel`, `send.agentSendPanel`,
+`queue.promptQueueView`, `trail.promptTrailView`,
+`connection.agentConnectionPanel`, `changes.changeLogPanel`,
+`changes.changeReviewPanel`): graded `none` it draws nothing, below `full` the
+controls that change something (sending, queuing, reordering, removing,
+binding, picking a pane) are disabled with the not-permitted text while
+reading, scrolling, selecting and copying keep working. The controls are
+elements too, tagged `edit` (and `destructive` for removing a queued prompt,
+`external` for the port rescan).
+
 `example/` runs the picker and the composer over a fake connection: the scan
 finds one made-up server, and what the composer sends or queues is listed
 instead of reaching an agent.

@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomAuthState, TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
+import '../agentic_ui_scope.dart';
 import 'change_entry.dart';
 
 /// The three-pane **pick-a-pane** review (§9, M1) for a single [ChangeEntry].
@@ -14,7 +18,13 @@ import 'change_entry.dart';
 /// already landed. Choosing a pane raises [onPick]; applying that pick is an
 /// ordinary, fully-undoable edit that creates a new undo entry (the host wires
 /// that through the document controller).
-class ChangeReviewPanel extends StatelessWidget {
+///
+/// Its words are `tom_agentic_ui`'s texts (section `changes`), read under the
+/// scope the panel is constructed in; its grade is the element
+/// `changes.changeReviewPanel` there: `none` draws nothing, below `full` the
+/// panes stay readable and *Use this pane* (`changes.usePaneButton`) is
+/// disabled with the not-permitted text.
+class ChangeReviewPanel extends TomStatelessWidget {
   /// The entry under review.
   final ChangeEntry entry;
 
@@ -24,15 +34,27 @@ class ChangeReviewPanel extends StatelessWidget {
   /// Raised with the chosen pane when the user applies a pick.
   final ValueChanged<ReviewPane> onPick;
 
-  const ChangeReviewPanel({
+  ChangeReviewPanel({
     super.key,
     required this.entry,
     required this.onPick,
     this.currentValue,
   });
 
+  /// The scope the panel reads its texts and grades under.
+  final TomScope _scope = tomAgenticUiScopeFor(TomScope.current);
+
+  late final TomTexts _texts = TomTexts(_scope);
+
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) =>
+      _scope.runInScope(() => _build(context));
+
+  Widget _build(BuildContext context) {
+    final panel = _texts.grade('changes.changeReviewPanel');
+    if (!panel.isVisible) return const SizedBox.shrink();
+    final pick = _texts.grade('changes.usePaneButton').narrow(panel);
+    final labelStyle = Theme.of(context).textTheme.labelMedium;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -47,11 +69,27 @@ class ChangeReviewPanel extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _pane(context, 'Base (last save)', ReviewPane.base,
-                  entry.baseAtLastSave),
-              _pane(context, 'This edit', ReviewPane.thisEdit,
-                  entry.afterThisEdit),
-              _pane(context, 'Current', ReviewPane.current, currentValue),
+              _pane(
+                context,
+                TomText(tomId: 'changes.basePaneText', style: labelStyle),
+                ReviewPane.base,
+                entry.baseAtLastSave,
+                pick,
+              ),
+              _pane(
+                context,
+                TomText(tomId: 'changes.thisEditPaneText', style: labelStyle),
+                ReviewPane.thisEdit,
+                entry.afterThisEdit,
+                pick,
+              ),
+              _pane(
+                context,
+                TomText(tomId: 'changes.currentPaneText', style: labelStyle),
+                ReviewPane.current,
+                currentValue,
+                pick,
+              ),
             ],
           ),
         ),
@@ -61,9 +99,10 @@ class ChangeReviewPanel extends StatelessWidget {
 
   Widget _pane(
     BuildContext context,
-    String title,
+    Widget title,
     ReviewPane pane,
     String? value,
+    TomAuthState pick,
   ) {
     return Expanded(
       child: Padding(
@@ -71,7 +110,7 @@ class ChangeReviewPanel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(title, style: Theme.of(context).textTheme.labelMedium),
+            title,
             const SizedBox(height: 4),
             Expanded(
               child: Container(
@@ -80,14 +119,21 @@ class ChangeReviewPanel extends StatelessWidget {
                   border: Border.all(color: Theme.of(context).dividerColor),
                 ),
                 child: SingleChildScrollView(
-                  child: Text(value ?? '(empty)'),
+                  child: value == null
+                      ? TomText(tomId: 'changes.emptyValueText')
+                      : Text(value),
                 ),
               ),
             ),
             const SizedBox(height: 4),
-            OutlinedButton(
-              onPressed: () => onPick(pane),
-              child: const Text('Use this pane'),
+            tomAgenticLockedTip(
+              pick.isInteractive
+                  ? null
+                  : _texts.text('common.notPermittedText.label'),
+              TomOutlinedButton(
+                tomId: 'changes.usePaneButton',
+                onPressed: pick.isInteractive ? () => onPick(pane) : null,
+              ),
             ),
           ],
         ),

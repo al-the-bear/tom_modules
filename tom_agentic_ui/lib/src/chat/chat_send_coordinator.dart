@@ -20,9 +20,9 @@ class ChatSendCoordinator {
     PromptCompose? compose,
     void Function(String turnId)? onTurnBegin,
     void Function()? onTurnEnd,
-  })  : _compose = compose ?? _identity,
-        _onTurnBegin = onTurnBegin,
-        _onTurnEnd = onTurnEnd;
+  }) : _compose = compose ?? _identity,
+       _onTurnBegin = onTurnBegin,
+       _onTurnEnd = onTurnEnd;
 
   /// The transport that streams the answer (§7).
   final AgentSendController send;
@@ -81,9 +81,9 @@ class ChatSendCoordinator {
     } finally {
       _onTurnEnd?.call();
     }
-    final error = send.error;
+    final error = send.errorText;
     if (error != null) {
-      trail.failAnswer(pairId, '$error');
+      trail.failAnswer(pairId, error);
     } else {
       trail.completeAnswer(pairId, send.output);
     }

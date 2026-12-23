@@ -15,10 +15,17 @@
 /// - **Changes**: [ChangeLog] of [ChangeEntry]s, [ChangeLogPanel],
 ///   [ChangeReviewPanel] (the three-way review).
 ///
+/// Its words are `lib/resources/tom_agentic_ui_en.json` and its protectable
+/// elements `lib/resources/tom_agentic_ui_auth.json`, read under the scope a
+/// view or controller is constructed in: an application mounts them under a
+/// scope whose last id is `tom_agentic_ui` and constructs the views there;
+/// one constructed in any other scope reads them under [tomAgenticUiScope].
+///
 /// Tom Forge's `tom_forge_agentic` re-exports this package and adds the
 /// Forge module, the chat view and the queue and trail editors.
 library;
 
+export 'src/agentic_ui_scope.dart' show tomAgenticUiScope, tomAgenticUiScopeFor;
 export 'src/changes/change_entry.dart';
 export 'src/changes/change_log.dart';
 export 'src/changes/change_log_panel.dart';
