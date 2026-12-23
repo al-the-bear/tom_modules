@@ -46,6 +46,11 @@ its appointments where it likes; it gets the rules that make them a calendar.
 - **Times in words.** `calendarDescribeTimes` gives an appointment's times in
   UTC, in the wall clock it was created in, and — when a device frame is given
   — in the reader's; `calendarDescribeRecurrence` says a rule as a sentence.
+  The words, and the iCalendar import's warnings, are the package's texts
+  (`lib/resources/tom_calendar_model_en.json`, read with Tom Core's
+  `TomTexts`): an application mounts the file under `tom_calendar_model` at
+  its root, a caller may pass its own `TomTexts`, and without texts installed
+  each sentence shows its id with its values.
 - **iCalendar.** `ICalendarCodec` encodes `VEVENT`s (`ICalendarEvent`) and
   `VTODO`s (`ICalendarTask` over `CalendarTask`) and decodes them back. The
   producer names itself with a `PRODID` and an extension prefix: an anchor, the
@@ -78,7 +83,7 @@ browser build.
 ## Features
 
 | Type | What it does |
-| ---- | ------------ |
+| --- | --- |
 | `CalendarAppointment` | One appointment: times, recurrence, exceptions, its map form and its occurrences. |
 | `CalendarRecurrenceRule`, `CalendarRecurrenceFreq`, `CalendarByDay` | The recurrence subset: parse, format, expand. |
 | `CalendarOccurrenceEdit`, `CalendarAppointmentEditing`, `CalendarRecurrenceEditing` | The editing transforms. |
@@ -90,9 +95,26 @@ browser build.
 ## Example
 
 ```dart
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:tom_calendar_model/tom_calendar_model.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomTextResourceProvider;
 
 void main() {
+  // The sentences are the package's texts (lib/resources/
+  // tom_calendar_model_en.json); an application installs its assembled file
+  // at start, here the package's own.
+  TomTextResourceProvider.setAppResourceProvider(
+    TomTextResourceProvider.from(
+      jsonDecode(
+            File('lib/resources/tom_calendar_model_en.json').readAsStringSync(),
+          )
+          as Map<String, dynamic>,
+    ),
+  );
+
   final standup = CalendarAppointment(
     id: 'standup',
     title: 'Standup',
@@ -156,7 +178,7 @@ The compiled form of this section is
 ## Dependencies
 
 | Dependency | Kind | For |
-| ---------- | ---- | --- |
+| --- | --- | --- |
 | `uuid` | runtime | `UID`s the codec mints, and stable ids for detached overrides |
 | `test`, `lints` | dev | the suite |
 

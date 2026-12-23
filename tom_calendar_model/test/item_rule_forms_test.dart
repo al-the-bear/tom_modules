@@ -6,12 +6,15 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_resource_testing/tom_resource_testing.dart';
 import 'package:tom_calendar_model/tom_calendar_model.dart';
 
 List<DateTime> _expand(String rrule, DateTime start, DateTime to) =>
     CalendarRecurrenceRule.tryParse(rrule, start: start)!.expandUpTo(start, to);
 
 void main() {
+  // The package's words, mounted under its name as an application mounts them.
+  setUp(() => PackageTexts.load('tom_calendar_model').install());
   group('ITEMRULE-1 every form round-trips byte for byte', () {
     for (final rrule in [
       'FREQ=MONTHLY;BYMONTHDAY=-1',
