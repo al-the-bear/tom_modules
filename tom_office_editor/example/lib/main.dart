@@ -12,17 +12,35 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_office_editor/io.dart';
 import 'package:tom_office_editor/tom_office_editor.dart';
 import 'package:tom_ui_support/tom_ui_support.dart';
 
-void main() => runApp(const OfficeEditorExampleApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await installExampleTexts();
+  runApp(const OfficeEditorExampleApp());
+}
+
+/// Installs the texts `buildkit :tom-resources` assembled for the example
+/// (`tom_office_editor`'s, mounted under its name, where the editor reads
+/// them when it is constructed outside any scope).
+Future<void> installExampleTexts() async {
+  final json = await rootBundle.loadString(
+    'assets/resources/tom_office_editor_example_en.json',
+  );
+  TomTextResourceProvider.setAppResourceProvider(
+    TomTextResourceProvider.from(jsonDecode(json) as Map<String, dynamic>),
+  );
+}
 
 /// The samples the app offers.
 const kExampleSamples = ['letter.docx', 'sheet.xlsx', 'deck.pptx'];

@@ -24,6 +24,7 @@ import 'package:tom_file_session/tom_file_session.dart'
 import 'package:tom_office_editor/tom_office_editor.dart'
     show TomOfficeSaveOutcome;
 import 'package:tom_office_zetaoffice/web.dart';
+import 'package:tom_office_zetaoffice_example/example_texts.dart';
 import 'package:tom_office_zetaoffice_example/web_main.dart';
 
 /// What the page said last (for a failure's message).
@@ -31,6 +32,7 @@ final _said = <String>[];
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(installExampleTexts);
   kZetaOfficeDebug = true;
 
   Future<void> waitFor(

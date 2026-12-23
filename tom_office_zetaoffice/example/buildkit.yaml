@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=../../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
+# The example of tom_office_zetaoffice.
+#
+# `tom-resources` assembles the example's text resources
+# (assets/resources/tom_office_zetaoffice_example_en.json) and authorization
+# file from the package's, mounted under the scope the example constructs
+# its view and controller in (`tom_office_zetaoffice`, at the root).
+project_id: OFCZETAOEX
+tom-resources:
+  languages: [en]
+  mounts:
+    - scope: tom_office_zetaoffice
+      package: tom_office_zetaoffice

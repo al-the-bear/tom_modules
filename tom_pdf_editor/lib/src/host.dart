@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:tom_file_session/tom_file_session.dart';
 
 import 'engine/engine.dart';
+import 'pdf_texts.dart';
 
 /// What every PDF view asks of the application: the editor over a
 /// [TomPdfEngine] ([TomPdfEditorHost]) and the views of the engine packages
@@ -37,13 +38,19 @@ abstract interface class TomPdfViewHost {
 /// Whether the engine can be started, and the tab's message about it: what
 /// an engine package's locator answers (e.g. the native library found, of
 /// the release the engine was built for). The editor never starts an engine
-/// whose status is not usable; it shows [message] instead.
+/// whose status is not usable; it shows [userMessage] instead.
 abstract interface class TomPdfEngineStatus {
   /// Whether the engine can be started.
   bool get isUsable;
 
-  /// What the status is, for the trail and, when not usable, for the tab.
+  /// What the status is, in English, for the trail (the developer message;
+  /// never shown to the user).
   String get message;
+
+  /// What the status is, for the tab when it is not usable: a text reference
+  /// the editor resolves where it shows it (an engine package's own text,
+  /// [TomPdfText.library]).
+  TomPdfText get userMessage;
 }
 
 /// What the editor ([TomPdfEditor] over a [TomPdfEngine]) asks of the

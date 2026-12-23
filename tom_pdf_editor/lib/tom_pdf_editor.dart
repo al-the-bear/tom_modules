@@ -5,15 +5,17 @@
 /// [TomPdfEditorController], the hosts ([TomPdfViewHost],
 /// [TomPdfEditorHost]) and the engine's status ([TomPdfEngineStatus]), the
 /// view's cache and layout, the notice bar and toolbar row every PDF view
-/// shares, the debug trail, and the engine's interface ([TomPdfEngine]) with
-/// its value types. No `dart:io`, no `dart:ffi`, no webview: an engine
-/// package supplies the engine or a view of its own.
+/// shares, the debug trail, the engine's interface ([TomPdfEngine]) with
+/// its value types, and where the words and grades are read
+/// ([tomPdfEditorScopeFor], [TomPdfText]). No `dart:io`, no `dart:ffi`, no
+/// webview: an engine package supplies the engine or a view of its own.
 library;
 
 export 'src/controller.dart';
 export 'src/editor.dart';
 export 'src/engine/engine.dart';
 export 'src/host.dart';
+export 'src/pdf_texts.dart';
 export 'src/pdf_editor_trail.dart'
     show kPdfEditorDebug, pdfErrorSummary, pdfEditorTrail, pdfEditorReport;
 export 'src/view/bars.dart' show PdfNoticeBar, PdfToolbarRow;

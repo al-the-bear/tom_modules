@@ -38,7 +38,19 @@ Future<void> _pump(
 }
 
 String _text(WidgetTester tester, String key) =>
-    tester.widget<Text>(find.byKey(ValueKey(key))).data!;
+    _below<Text>(tester, find.byKey(ValueKey(key))).data!;
+
+/// The widget of type [T] at [of] or below it (a Flutter widget below the Tom
+/// component that carries the key).
+T _below<T extends Widget>(WidgetTester tester, Finder of) => tester.widget<T>(
+  find
+      .descendant(
+        of: of,
+        matching: find.byWidgetPredicate((w) => w is T),
+        matchRoot: true,
+      )
+      .first,
+);
 
 void main() {
   testWidgets('TTI-UI-CONFIRM-1: the confirmation names the publisher, the '
@@ -122,11 +134,10 @@ void main() {
       'LibreOffice 27.2.0.1 is ready.',
     );
     expect(
-      tester
-          .widget<SelectableText>(
-            find.byKey(const ValueKey('tool-install-why')),
-          )
-          .data,
+      _below<SelectableText>(
+        tester,
+        find.byKey(const ValueKey('tool-install-why')),
+      ).data,
       'LibreOffice 27.2.0.1 is newer than the tested 26.8.3.1: it is used, '
       'but it has not been tested with this app.',
     );

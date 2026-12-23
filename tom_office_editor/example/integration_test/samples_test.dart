@@ -51,6 +51,7 @@ void main() {
   testWidgets('OE-APP-1: DOCX, XLSX and PPTX open, edit, save and reopen', (
     tester,
   ) async {
+    await installExampleTexts();
     await tester.pumpWidget(const OfficeEditorExampleApp());
     final page = tester.state<OfficeEditorExamplePageState>(
       find.byType(OfficeEditorExamplePage),

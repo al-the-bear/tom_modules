@@ -16,3 +16,9 @@ export 'src/files.dart';
 export 'src/serving.dart';
 export 'src/trail.dart' show kZetaOfficeDebug;
 export 'src/view.dart';
+export 'src/zetaoffice_scope.dart'
+    show
+        tomOfficeZetaOfficeScope,
+        tomOfficeZetaOfficeScopeFor,
+        TomOfficeZetaOfficeTexts,
+        TomOfficeZetaOfficeGrades;

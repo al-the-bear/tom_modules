@@ -1,6 +1,38 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+- **Texts and grades.** Every word the editor, its controller and the note
+  dialog show is an entry of `lib/resources/tom_pdf_editor_en.json`, read by
+  an id relative to the package under the scope they are constructed in
+  (`tomPdfEditorScopeFor`: the package's own scope, `tom_pdf_editor` at the
+  root or below a host's scope, else the package's scope at the root;
+  `TomPdfEditorTexts.inPackageScope` / `atRoot` construct them there). The
+  protectable elements are declared in `lib/resources/tom_pdf_editor_auth.json`:
+  the editor itself (`editor.pdfEditor`, `edit`) and each control of its bars,
+  its find bar, page list, password panel and dialogs. `none` leaves an
+  element out (the editor draws nothing); below `full` a control is greyed
+  out under the not-permitted text, and the editor's own grade below `full`
+  makes the document read-only (`TomPdfReadOnlyReason.notPermitted`,
+  `TomPdfEditorController.permitted`) while paging, zooming, finding,
+  selecting and copying go on.
+- `TomPdfEditor` is a `TomStatefulWidget`: its constructor is no longer
+  `const`.
+- `TomPdfEditorController.texts`: the notices, history labels and failures in
+  the words of the scope it was constructed in; `failure` resolves
+  `failureText`, a `TomPdfText`, when it is read. An engine's open failure is
+  worded from its `PdfOpenError`; the engine's own message goes to the trail.
+- `TomPdfEngineStatus.userMessage`: the tab's message as a text reference
+  (`TomPdfText`; an engine package's own text with `TomPdfText.library`);
+  `message` is the developer message for the trail.
+- `readOnlyTooltip` is the package's not-permitted text when the host asks
+  for a read-only document without a tooltip of its own, or the user may not
+  change it.
+- `TomPdfText` (an id with parameters, another package's text, or a literal
+  runtime text), `TomPdfGrades.grade`, `tomPdfLockedTip`.
+- Tests: `i18n_coverage_test.dart`, `auth_coverage_test.dart`,
+  `texts_and_grades_test.dart`; `flutter_test_config.dart` installs the
+  package's texts.
 
 - **Storage hook.** `TomPdfEditorController(host, storage:)` takes the
   file of an application's file system the document is read from and saved

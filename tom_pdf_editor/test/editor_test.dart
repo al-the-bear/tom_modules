@@ -59,6 +59,16 @@ FakePdfDocument _textDoc({
   annotations: annotations,
 );
 
+/// The [IconButton] the Tom component keyed [key] draws.
+IconButton _iconButton(WidgetTester tester, String key) =>
+    tester.widget<IconButton>(
+      find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byWidgetPredicate((w) => w is IconButton),
+        matchRoot: true,
+      ),
+    );
+
 extension on PdfRect {
   PdfRect union(PdfRect o) => PdfRect(
     left < o.left ? left : o.left,
@@ -829,9 +839,7 @@ void main() {
       await rig.settle(tester);
       final c = rig.controller;
       expect(c.canAnnotate, isFalse);
-      final ink = tester.widget<IconButton>(
-        find.byKey(const ValueKey('pdf-tool-ink')),
-      );
+      final ink = _iconButton(tester, 'pdf-tool-ink');
       expect(ink.onPressed, isNull);
       await key(tester, LogicalKeyboardKey.keyI);
       expect(c.tool, PdfAnnotationTool.select);
@@ -971,7 +979,7 @@ void main() {
         'pdf-undo',
         'pdf-redo',
       ]) {
-        final b = tester.widget<IconButton>(find.byKey(ValueKey(key)));
+        final b = _iconButton(tester, key);
         expect(b.onPressed, isNull, reason: key);
         expect(b.tooltip, 'Not yours', reason: key);
       }
@@ -996,12 +1004,7 @@ void main() {
       await tester.tapAt(centre(rig, tester, field(rig, 'agree').rect));
       await rig.settle(tester);
       expect(field(rig, 'agree').checked, isTrue);
-      expect(
-        tester
-            .widget<IconButton>(find.byKey(const ValueKey('pdf-tool-ink')))
-            .onPressed,
-        isNotNull,
-      );
+      expect(_iconButton(tester, 'pdf-tool-ink').onPressed, isNotNull);
       await tester.runAsync(c.save);
       await rig.settle(tester);
       expect(utf8.decode(rig.files.read(_path)!), isNot('%PDF-original'));

@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
+# The example of tom_pdf_pdfjs.
+#
+# `tom-resources` assembles the example's text resources
+# (assets/resources/tom_pdf_pdfjs_example_en.json) and authorization file
+# from the packages it shows, each mounted under its name: the pdf.js view
+# (`tom_pdf_pdfjs`) and the editor whose bars it shows (`tom_pdf_editor`).
+project_id: PDFPDFJSEX
+tom-resources:
+  languages: [en]
+  mounts:
+    - scope: tom_pdf_pdfjs
+      package: tom_pdf_pdfjs
+    - scope: tom_pdf_editor
+      package: tom_pdf_editor

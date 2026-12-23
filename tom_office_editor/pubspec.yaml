@@ -5,7 +5,7 @@ description: >-
   controller and host interface; LibreOffice detection and the helper
   launcher (io.dart); a fake helper for tests (testing.dart). The ZetaOffice
   route is the package tom_office_zetaoffice. License: BSD-3-Clause.
-version: 0.8.0
+version: 0.9.0
 publish_to: none
 repository: https://github.com/al-the-bear/tom_modules
 
@@ -31,14 +31,27 @@ dependencies:
   # LibreOffice's descriptor and detection (tom_tool_installer).
   tom_tool_installer:
     path: ../../basics/tom_tool_installer
+  # The detector's reasons in the user's words (libreOfficeReasonText), one
+  # set of texts with the install help.
+  tom_tool_installer_ui:
+    path: ../tom_tool_installer_ui
   # Notices and readable colours.
   tom_ui_support:
     path: ../tom_ui_support
+  # Texts and authorization of the editor's components, read by id under the
+  # scope they are constructed in.
+  tom_flutter_ui:
+    path: ../../core/tom_flutter_ui
+  tom_core_kernel_base:
+    path: ../../core/tom_core_kernel_base
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # The package's own texts installed in tests, and the coverage checks.
+  tom_resource_testing:
+    path: ../../core/tom_resource_testing
 
 flutter:
   uses-material-design: true

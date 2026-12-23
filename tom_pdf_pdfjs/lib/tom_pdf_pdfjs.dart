@@ -17,4 +17,5 @@ export 'src/channel.dart';
 export 'src/content.dart';
 export 'src/controller.dart';
 export 'src/licenses.dart';
+export 'src/pdfjs_texts.dart';
 export 'src/view.dart';

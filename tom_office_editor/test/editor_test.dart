@@ -863,16 +863,16 @@ void main() {
       await tester.tap(findButton);
       await tester.pump();
       expect(find.byKey(const ValueKey('office-find-bar')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('ribbon-tab-Review')));
+      await tester.tap(find.byKey(const ValueKey('ribbon-tab-review')));
       await tester.pump();
       final wordCount = find.byKey(const ValueKey('ribbon-wordCount'));
       await tester.ensureVisible(wordCount);
       await tester.pump();
-      expect(tester.widget<IconButton>(wordCount).onPressed, isNull);
+      expect(innerWidget<IconButton>(tester, wordCount).onPressed, isNull);
 
       c.setReadOnly(false);
       await settle(tester);
-      expect(tester.widget<IconButton>(wordCount).onPressed, isNotNull);
+      expect(innerWidget<IconButton>(tester, wordCount).onPressed, isNotNull);
       await closeEditor(tester, c);
     });
 

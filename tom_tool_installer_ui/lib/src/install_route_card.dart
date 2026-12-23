@@ -2,15 +2,28 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_tool_installer/tom_tool_installer.dart';
+
+import 'install_texts.dart';
+import 'tool_installer_ui_scope.dart';
 
 /// One install route as the install help offers it: its label and the
 /// version it delivers, what it installs where, its download and commands,
 /// how it gets its rights, its steps, a missing package manager, and its
 /// button (*Install with …*, or *Open the download page* for a by-hand
 /// route).
-class TomInstallRouteCard extends StatelessWidget {
-  const TomInstallRouteCard({
+///
+/// Its words are the install help's (`installHelp.route.*`); it grades its
+/// buttons itself: `installHelp.installButton` and
+/// `installHelp.downloadPageButton` (tagged `external`) are left out at
+/// `none` and shown inactive under the not-permitted text below `full`. The
+/// route's label, version, paths, commands and steps are the descriptor's
+/// data, shown as they are.
+class TomInstallRouteCard extends TomStatelessWidget {
+  TomInstallRouteCard({
     super.key,
     required this.route,
     required this.installable,
@@ -32,11 +45,46 @@ class TomInstallRouteCard extends StatelessWidget {
   final VoidCallback? onOpenDownloadPage;
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) =>
+      tomToolInstallerUiScopeFor(TomScope.current).runInScope(() {
+        final texts = TomTexts(TomScope.current);
+        return _card(context, texts);
+      });
+
+  Widget _card(BuildContext context, TomTexts texts) {
     final theme = Theme.of(context);
     final mono = theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace');
     final manager = route.packageManager;
     final download = route.download;
+    final notPermitted = texts.text('common.notPermittedText.label');
+    final Widget? button;
+    if (route.runnable) {
+      final grade = texts.grade('installHelp.installButton');
+      button = !grade.isVisible
+          ? null
+          : tomToolInstallerLockedTip(
+              grade.isInteractive ? null : notPermitted,
+              TomFilledButton(
+                key: ValueKey('tool-install-run-${route.id}'),
+                tomId: 'installHelp.installButton',
+                params: {'route': route.label},
+                tonal: true,
+                onPressed: available && grade.isInteractive ? onInstall : null,
+              ),
+            );
+    } else {
+      final grade = texts.grade('installHelp.downloadPageButton');
+      button = !grade.isVisible
+          ? null
+          : tomToolInstallerLockedTip(
+              grade.isInteractive ? null : notPermitted,
+              TomOutlinedButton(
+                key: const ValueKey('tool-install-download'),
+                tomId: 'installHelp.downloadPageButton',
+                onPressed: grade.isInteractive ? onOpenDownloadPage : null,
+              ),
+            );
+    }
     return Card(
       key: ValueKey('tool-install-route-${route.id}'),
       child: Padding(
@@ -58,16 +106,18 @@ class TomInstallRouteCard extends StatelessWidget {
             ),
             if (route.installs != null) ...[
               const SizedBox(height: 4),
-              Text(
-                'Installs ${route.installs}.',
+              TomText(
+                tomId: 'installHelp.route.installsText',
+                params: {'installs': route.installs},
                 style: theme.textTheme.bodySmall,
               ),
             ],
             if (download != null) ...[
               const SizedBox(height: 4),
               SelectableText(download.url(), style: mono),
-              Text(
-                'Checked against its SHA-256: ${download.hashUrl()}',
+              TomText(
+                tomId: 'installHelp.route.hashText',
+                params: {'hashUrl': download.hashUrl()},
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -77,8 +127,8 @@ class TomInstallRouteCard extends StatelessWidget {
             ],
             if (route.runnable) ...[
               const SizedBox(height: 4),
-              Text(
-                route.elevation.description,
+              tomInstallElevationText(
+                route.elevation,
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -87,28 +137,17 @@ class TomInstallRouteCard extends StatelessWidget {
               Text('${i + 1}. $step'),
             if (!available && manager != null) ...[
               const SizedBox(height: 4),
-              Text(
-                'Needs ${manager.name}, which was not found on this '
-                'computer${manager.homepage == null ? '' : ' (${manager.homepage})'}.',
+              TomText(
                 key: ValueKey('tool-install-unavailable-${route.id}'),
+                tomId: 'installHelp.route.unavailableText',
+                params: {'manager': manager.name, 'homepage': manager.homepage},
                 style: TextStyle(color: theme.colorScheme.error),
               ),
             ],
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: route.runnable
-                  ? FilledButton.tonal(
-                      key: ValueKey('tool-install-run-${route.id}'),
-                      onPressed: available ? onInstall : null,
-                      child: Text('Install with ${route.label}'),
-                    )
-                  : OutlinedButton(
-                      key: const ValueKey('tool-install-download'),
-                      onPressed: onOpenDownloadPage,
-                      child: const Text('Open the download page'),
-                    ),
-            ),
+            if (button != null) ...[
+              const SizedBox(height: 8),
+              Align(alignment: Alignment.centerRight, child: button),
+            ],
           ],
         ),
       ),

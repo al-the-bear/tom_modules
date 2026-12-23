@@ -6,12 +6,16 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomAuthState, TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_office_protocol/tom_office_protocol.dart';
 import 'package:tom_ui_support/tom_ui_support.dart';
 import 'package:tom_tool_installer/tom_tool_installer.dart';
 
 import '../callbacks.dart';
 import '../controller.dart';
+import '../office_editor_texts.dart';
 import '../office_editor_trail.dart';
 import '../ribbon/ribbon.dart';
 import '../ribbon/ribbon_model.dart';
@@ -20,14 +24,22 @@ import 'document_view.dart';
 import 'panels.dart';
 
 /// The office editor: one document served by its helper, with the panels
-/// around it (`part-office-editor`). The ribbon and LibreOffice's dialogs
-/// are added by later parts; until then a dialog LibreOffice opens is closed
-/// with a notice.
-class TomOfficeEditor extends StatefulWidget {
+/// around it (`part-office-editor`): the ribbon, LibreOffice's dialogs, the
+/// bars, the find bar and the status line.
+///
+/// Its words are `tom_office_editor`'s texts (`lib/resources/`), read under
+/// the scope the editor is constructed in (the package's own at the root
+/// when that is no scope the package is mounted under); its grade is the
+/// element `editor.officeEditor` there: `none` draws nothing, below `full`
+/// the document is held read-only ([TomOfficeEditorController.
+/// setAuthorizationReadOnly]) and every control that would change it is
+/// inactive and says the user may not change it, while viewing, selecting,
+/// copying and saving a copy keep working.
+class TomOfficeEditor extends TomStatefulWidget {
   /// The editor of [controller]'s document. The detection callbacks add
   /// their buttons to the view of a missing, old or quarantined
-  /// LibreOffice.
-  const TomOfficeEditor({
+  /// LibreOffice; the view grades them itself.
+  TomOfficeEditor({
     super.key,
     required this.controller,
     this.onCheckAgain,
@@ -56,11 +68,18 @@ class TomOfficeEditor extends StatefulWidget {
   final bool showRibbon;
 
   @override
+  TomScope get constructionScope =>
+      tomOfficeEditorScopeFor(super.constructionScope);
+
+  @override
   State<TomOfficeEditor> createState() => TomOfficeEditorWidgetState();
 }
 
 /// The editor widget's state.
-class TomOfficeEditorWidgetState extends State<TomOfficeEditor> {
+class TomOfficeEditorWidgetState extends TomState<TomOfficeEditor> {
+  /// The editor's words and grades, under its construction scope.
+  late final TomTexts texts = TomTexts(widget.constructionScope);
+
   final _viewKey = GlobalKey<TomOfficeDocumentViewState>();
   StreamSubscription<TomOfficeNotice>? _notices;
   int? _zoom = 100;
@@ -132,23 +151,25 @@ class TomOfficeEditorWidgetState extends State<TomOfficeEditor> {
   Future<void> _keepMine() async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Keep your version?'),
-        content: Text(
-          'The version of ${_c.host.name} on disk is replaced by yours; '
-          'the changes made to it outside this editor are lost.',
+      builder: (context) => widget.constructionScope.runInScope(
+        () => TomAlertDialog(
+          tomId: 'conflict.keepMineDialog',
+          content: TomText(
+            tomId: 'conflict.keepMineText',
+            params: {'name': _c.host.name},
+          ),
+          actions: [
+            TomTextButton(
+              tomId: 'common.cancelButton',
+              onPressed: () => Navigator.pop(context, false),
+            ),
+            TomFilledButton(
+              key: const ValueKey('office-keep-mine-confirm'),
+              tomId: 'conflict.replaceButton',
+              onPressed: () => Navigator.pop(context, true),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const ValueKey('office-keep-mine-confirm'),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Replace'),
-          ),
-        ],
       ),
     );
     if (ok == true) await _c.keepMine();
@@ -159,29 +180,30 @@ class TomOfficeEditorWidgetState extends State<TomOfficeEditor> {
     if (_c.isPasswordProtected) {
       final choice = await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Save a copy?'),
-          content: Text(
-            '${_c.host.name} is password-protected. The copy is written '
-            'beside it with the same password. Without the password, anyone '
-            'who has the copy can open it.',
+        builder: (context) => widget.constructionScope.runInScope(
+          () => TomAlertDialog(
+            tomId: 'copy.saveCopyDialog',
+            content: TomText(
+              tomId: 'copy.passwordText',
+              params: {'name': _c.host.name},
+            ),
+            actions: [
+              TomTextButton(
+                tomId: 'common.cancelButton',
+                onPressed: () => Navigator.pop(context),
+              ),
+              TomTextButton(
+                key: const ValueKey('office-copy-unencrypted'),
+                tomId: 'copy.withoutPasswordButton',
+                onPressed: () => Navigator.pop(context, false),
+              ),
+              TomFilledButton(
+                key: const ValueKey('office-copy-confirm'),
+                tomId: 'copy.withPasswordButton',
+                onPressed: () => Navigator.pop(context, true),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              key: const ValueKey('office-copy-unencrypted'),
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Save without password'),
-            ),
-            FilledButton(
-              key: const ValueKey('office-copy-confirm'),
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Save with password'),
-            ),
-          ],
         ),
       );
       if (choice == null) return;
@@ -240,8 +262,27 @@ class TomOfficeEditorWidgetState extends State<TomOfficeEditor> {
 
   // ------------------------------------------------------------- build
 
+  /// Holds the document read-only while the editor's grade is below `full`
+  /// (after the frame: a build changes nothing).
+  void _followGrade(TomAuthState grade) {
+    final readOnly = !grade.isInteractive;
+    if (_c.authorizationReadOnly == readOnly) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _c.setAuthorizationReadOnly(readOnly);
+    });
+  }
+
+  /// [grade] narrowed by the editor's own when the element changes the
+  /// document.
+  TomAuthState _editGrade(TomAuthState grade) =>
+      grade.narrow(texts.grade('editor.officeEditor'));
+
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
+    final grade = texts.grade('editor.officeEditor');
+    _followGrade(grade);
+    if (!grade.isVisible) return const SizedBox.shrink();
+    final notPermitted = texts.text('common.notPermittedText.label');
     switch (_c.state) {
       case TomOfficeEditorState.idle:
       case TomOfficeEditorState.opening:
@@ -267,28 +308,68 @@ class TomOfficeEditorWidgetState extends State<TomOfficeEditor> {
         return TomOfficeMessageView(
           key: const ValueKey('office-stopped'),
           message: recovery == null
-              ? 'LibreOffice stopped while showing this document.'
-              : 'LibreOffice stopped while showing this document. The '
-                    'unsaved changes as of ${_time(recovery.written)} were '
-                    'kept.',
+              ? texts.text('stopped.stoppedText.label')
+              : texts.text(
+                  'stopped.stoppedKeptText.label',
+                  params: {'time': recovery.written},
+                ),
           detail: _c.stopDescription,
           actions: [
             if (recovery != null)
-              FilledButton(
-                key: const ValueKey('office-stopped-restore'),
-                onPressed: () => unawaited(_c.restoreRecovery()),
-                child: const Text('Restore unsaved changes'),
+              ?tomOfficeGradedButton(
+                _editGrade(texts.grade('stopped.restoreButton')),
+                notPermitted,
+                () => unawaited(_c.restoreRecovery()),
+                (onPressed) => TomFilledButton(
+                  key: const ValueKey('office-stopped-restore'),
+                  tomId: 'stopped.restoreButton',
+                  onPressed: onPressed,
+                ),
               ),
+            ?(recovery == null
+                ? tomOfficeGradedButton(
+                    texts.grade('stopped.reopenButton'),
+                    notPermitted,
+                    () => unawaited(_reopenDiscarding()),
+                    (onPressed) => TomFilledButton(
+                      key: const ValueKey('office-stopped-reopen'),
+                      tomId: 'stopped.reopenButton',
+                      onPressed: onPressed,
+                    ),
+                  )
+                : tomOfficeGradedButton(
+                    texts.grade('stopped.reopenWithoutButton'),
+                    notPermitted,
+                    () => unawaited(_reopenDiscarding()),
+                    (onPressed) => TomFilledButton(
+                      key: const ValueKey('office-stopped-reopen'),
+                      tomId: 'stopped.reopenWithoutButton',
+                      onPressed: onPressed,
+                    ),
+                  )),
           ],
-          actionLabel: recovery == null ? 'Reopen' : 'Reopen without them',
-          onAction: () => unawaited(_reopenDiscarding()),
         );
       case TomOfficeEditorState.failed:
         return TomOfficeMessageView(
           key: const ValueKey('office-failed'),
-          message: _c.error ?? '${_c.host.name} could not be opened.',
-          actionLabel: 'Try again',
-          onAction: () => unawaited(_c.reopen()),
+          message:
+              _c.error ??
+              texts.text(
+                'failed.failedText.label',
+                params: {'name': _c.host.name},
+              ),
+          actions: [
+            ?tomOfficeGradedButton(
+              texts.grade('failed.tryAgainButton'),
+              notPermitted,
+              () => unawaited(_c.reopen()),
+              (onPressed) => TomFilledButton(
+                key: const ValueKey('office-failed-try-again'),
+                tomId: 'failed.tryAgainButton',
+                onPressed: onPressed,
+              ),
+            ),
+          ],
         );
       case TomOfficeEditorState.closed:
         return const SizedBox.shrink();
@@ -303,10 +384,6 @@ class TomOfficeEditorWidgetState extends State<TomOfficeEditor> {
     await _c.discardRecovery();
     await _c.reopen();
   }
-
-  static String _time(DateTime t) =>
-      '${t.hour.toString().padLeft(2, '0')}:'
-      '${t.minute.toString().padLeft(2, '0')}';
 
   Widget _document(BuildContext context) {
     final conflict = _c.conflict;
@@ -363,6 +440,7 @@ class TomOfficeEditorWidgetState extends State<TomOfficeEditor> {
     bool sheet,
     bool slides,
   ) {
+    final notPermitted = texts.text('common.notPermittedText.label');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -372,10 +450,15 @@ class TomOfficeEditorWidgetState extends State<TomOfficeEditor> {
             key: const ValueKey('office-untested-version'),
             message: notice,
             actions: [
-              TextButton(
-                key: const ValueKey('office-untested-version-dismiss'),
-                onPressed: _c.dismissUntestedNotice,
-                child: const Text('OK'),
+              ?tomOfficeGradedButton(
+                texts.grade('untested.dismissButton'),
+                notPermitted,
+                _c.dismissUntestedNotice,
+                (onPressed) => TomTextButton(
+                  key: const ValueKey('office-untested-version-dismiss'),
+                  tomId: 'untested.dismissButton',
+                  onPressed: onPressed,
+                ),
               ),
             ],
           ),
@@ -383,32 +466,51 @@ class TomOfficeEditorWidgetState extends State<TomOfficeEditor> {
           TomOfficeBar(
             key: const ValueKey('office-recovery'),
             warning: true,
-            message:
-                'Unsaved changes to ${_c.host.name} as of '
-                '${_time(recovery.written)} were kept when the editor last '
-                'stopped.',
+            message: texts.text(
+              'recovery.keptText.label',
+              params: {'name': _c.host.name, 'time': recovery.written},
+            ),
             actions: [
-              TextButton(
-                key: const ValueKey('office-recovery-restore'),
-                onPressed: () => unawaited(_c.restoreRecovery()),
-                child: const Text('Restore'),
+              ?tomOfficeGradedButton(
+                _editGrade(texts.grade('recovery.restoreButton')),
+                notPermitted,
+                () => unawaited(_c.restoreRecovery()),
+                (onPressed) => TomTextButton(
+                  key: const ValueKey('office-recovery-restore'),
+                  tomId: 'recovery.restoreButton',
+                  onPressed: onPressed,
+                ),
               ),
-              TextButton(
-                key: const ValueKey('office-recovery-discard'),
-                onPressed: () => unawaited(_c.discardRecovery()),
-                child: const Text('Discard'),
+              ?tomOfficeGradedButton(
+                _editGrade(texts.grade('recovery.discardButton')),
+                notPermitted,
+                () => unawaited(_c.discardRecovery()),
+                (onPressed) => TomTextButton(
+                  key: const ValueKey('office-recovery-discard'),
+                  tomId: 'recovery.discardButton',
+                  onPressed: onPressed,
+                ),
               ),
             ],
           ),
         if (readOnly != null)
           TomOfficeBar(
             key: const ValueKey('office-read-only'),
-            message: officeReadOnlyMessage(readOnly, lockedBy: _c.lockedBy),
+            message: officeReadOnlyMessage(
+              readOnly,
+              lockedBy: _c.lockedBy,
+              texts: texts,
+            ),
             actions: [
-              TextButton(
-                key: const ValueKey('office-save-copy'),
-                onPressed: () => unawaited(_saveAsCopy()),
-                child: const Text('Save as copy'),
+              ?tomOfficeGradedButton(
+                texts.grade('common.saveAsCopyButton'),
+                notPermitted,
+                () => unawaited(_saveAsCopy()),
+                (onPressed) => TomTextButton(
+                  key: const ValueKey('office-save-copy'),
+                  tomId: 'common.saveAsCopyButton',
+                  onPressed: onPressed,
+                ),
               ),
             ],
           ),
@@ -418,33 +520,46 @@ class TomOfficeEditorWidgetState extends State<TomOfficeEditor> {
             key: const ValueKey('office-conflict'),
             warning: true,
             message: conflict.deleted
-                ? 'The file was deleted since it was opened.'
-                : 'The file changed on disk since it was opened.',
+                ? texts.text('conflict.deletedText.label')
+                : texts.text('conflict.changedText.label'),
             actions: [
-              TextButton(
-                key: const ValueKey('office-keep-mine'),
-                onPressed: () => unawaited(_keepMine()),
-                child: const Text('Keep mine'),
+              ?tomOfficeGradedButton(
+                _editGrade(texts.grade('conflict.keepMineButton')),
+                notPermitted,
+                () => unawaited(_keepMine()),
+                (onPressed) => TomTextButton(
+                  key: const ValueKey('office-keep-mine'),
+                  tomId: 'conflict.keepMineButton',
+                  onPressed: onPressed,
+                ),
               ),
-              TextButton(
-                key: const ValueKey('office-take-theirs'),
-                onPressed: () => unawaited(_c.takeTheirs()),
-                child: const Text('Take theirs'),
+              ?tomOfficeGradedButton(
+                _editGrade(texts.grade('conflict.takeTheirsButton')),
+                notPermitted,
+                () => unawaited(_c.takeTheirs()),
+                (onPressed) => TomTextButton(
+                  key: const ValueKey('office-take-theirs'),
+                  tomId: 'conflict.takeTheirsButton',
+                  onPressed: onPressed,
+                ),
               ),
-              TextButton(
-                key: const ValueKey('office-conflict-copy'),
-                onPressed: () => unawaited(_c.saveAsCopy()),
-                child: const Text('Save as copy'),
+              ?tomOfficeGradedButton(
+                texts.grade('common.saveAsCopyButton'),
+                notPermitted,
+                () => unawaited(_c.saveAsCopy()),
+                (onPressed) => TomTextButton(
+                  key: const ValueKey('office-conflict-copy'),
+                  tomId: 'common.saveAsCopyButton',
+                  onPressed: onPressed,
+                ),
               ),
             ],
           )
         else if (_c.fileDeleted)
-          const TomOfficeBar(
-            key: ValueKey('office-deleted'),
+          TomOfficeBar(
+            key: const ValueKey('office-deleted'),
             warning: true,
-            message:
-                'The file was deleted. Saving writes it again at the same '
-                'path.',
+            message: texts.text('conflict.fileDeletedText.label'),
           ),
         if (sheet)
           _FormulaLine(address: _c.cellAddress, formula: _c.cellFormula),
@@ -472,8 +587,8 @@ class TomOfficeEditorWidgetState extends State<TomOfficeEditor> {
 /// without replacing, so it works where LibreOffice's Find & Replace is
 /// closed (a guarded read-only document). Enter finds the next match,
 /// Shift+Enter the previous one, Escape closes it.
-class _FindBar extends StatefulWidget {
-  const _FindBar({required this.controller});
+class _FindBar extends TomStatefulWidget {
+  _FindBar({required this.controller});
 
   final TomOfficeEditorController controller;
 
@@ -481,7 +596,9 @@ class _FindBar extends StatefulWidget {
   State<_FindBar> createState() => _FindBarState();
 }
 
-class _FindBarState extends State<_FindBar> {
+class _FindBarState extends TomState<_FindBar> {
+  late final TomTexts texts = TomTexts(widget.constructionScope);
+
   final _text = TextEditingController();
   final _focus = FocusNode();
 
@@ -502,8 +619,9 @@ class _FindBarState extends State<_FindBar> {
       widget.controller.findText(_text.text, backward: backward);
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final c = widget.controller;
+    final notPermitted = texts.text('common.notPermittedText.label');
     return Material(
       key: const ValueKey('office-find-bar'),
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
@@ -522,14 +640,12 @@ class _FindBarState extends State<_FindBar> {
                   const SingleActivator(LogicalKeyboardKey.escape):
                       c.closeFindBar,
                 },
-                child: TextField(
+                child: TomTextField(
                   key: const ValueKey('office-find-field'),
+                  tomId: 'find.querySearchField',
                   controller: _text,
                   focusNode: _focus,
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    hintText: 'Find',
-                  ),
+                  decoration: const InputDecoration(isDense: true),
                   onSubmitted: (_) {
                     _find();
                     _focus.requestFocus();
@@ -538,31 +654,49 @@ class _FindBarState extends State<_FindBar> {
               ),
             ),
             if (c.findNotFound)
-              const Padding(
-                key: ValueKey('office-find-not-found'),
-                padding: EdgeInsets.symmetric(horizontal: 8),
-                child: Text('Not found'),
+              Padding(
+                key: const ValueKey('office-find-not-found'),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: TomText(tomId: 'find.notFoundText'),
               ),
-            IconButton(
-              key: const ValueKey('office-find-previous'),
-              tooltip: 'Previous match',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => _find(backward: true),
-              icon: const Icon(Icons.keyboard_arrow_up, size: 20),
+            ?_iconButton(
+              texts.grade('find.previousIconButton'),
+              notPermitted,
+              () => _find(backward: true),
+              (tooltip, onPressed) => TomIconButton(
+                key: const ValueKey('office-find-previous'),
+                tomId: 'find.previousIconButton',
+                tooltip: tooltip,
+                visualDensity: VisualDensity.compact,
+                onPressed: onPressed,
+                icon: const Icon(Icons.keyboard_arrow_up, size: 20),
+              ),
             ),
-            IconButton(
-              key: const ValueKey('office-find-next'),
-              tooltip: 'Next match',
-              visualDensity: VisualDensity.compact,
-              onPressed: _find,
-              icon: const Icon(Icons.keyboard_arrow_down, size: 20),
+            ?_iconButton(
+              texts.grade('find.nextIconButton'),
+              notPermitted,
+              _find,
+              (tooltip, onPressed) => TomIconButton(
+                key: const ValueKey('office-find-next'),
+                tomId: 'find.nextIconButton',
+                tooltip: tooltip,
+                visualDensity: VisualDensity.compact,
+                onPressed: onPressed,
+                icon: const Icon(Icons.keyboard_arrow_down, size: 20),
+              ),
             ),
-            IconButton(
-              key: const ValueKey('office-find-close'),
-              tooltip: 'Close',
-              visualDensity: VisualDensity.compact,
-              onPressed: c.closeFindBar,
-              icon: const Icon(Icons.close, size: 20),
+            ?_iconButton(
+              texts.grade('find.closeIconButton'),
+              notPermitted,
+              c.closeFindBar,
+              (tooltip, onPressed) => TomIconButton(
+                key: const ValueKey('office-find-close'),
+                tomId: 'find.closeIconButton',
+                tooltip: tooltip,
+                visualDensity: VisualDensity.compact,
+                onPressed: onPressed,
+                icon: const Icon(Icons.close, size: 20),
+              ),
             ),
           ],
         ),
@@ -571,18 +705,32 @@ class _FindBarState extends State<_FindBar> {
   }
 }
 
-class _Loading extends StatelessWidget {
-  const _Loading({required this.name, required this.progress});
+/// An icon button made with [action] when [grade] lets the user see it,
+/// `null` when it is `none`; below `full` inactive, its tooltip
+/// [notPermitted].
+Widget? _iconButton(
+  TomAuthState grade,
+  String notPermitted,
+  VoidCallback? action,
+  Widget Function(String? tooltip, VoidCallback? onPressed) button,
+) {
+  if (!grade.isVisible) return null;
+  final allowed = grade.isInteractive;
+  return button(allowed ? null : notPermitted, allowed ? action : null);
+}
+
+class _Loading extends TomStatelessWidget {
+  _Loading({required this.name, required this.progress});
 
   final String name;
   final int? progress;
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget buildContent(BuildContext context) => Center(
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Opening $name…'),
+        TomText(tomId: 'loading.openingText', params: {'name': name}),
         const SizedBox(height: 12),
         SizedBox(
           width: 200,
@@ -713,8 +861,8 @@ class _SlideStrip extends StatelessWidget {
   }
 }
 
-class _StatusLine extends StatelessWidget {
-  const _StatusLine({
+class _StatusLine extends TomStatefulWidget {
+  _StatusLine({
     required this.controller,
     required this.zoom,
     required this.onZoom,
@@ -725,9 +873,19 @@ class _StatusLine extends StatelessWidget {
   final ValueChanged<int?> onZoom;
 
   @override
-  Widget build(BuildContext context) {
-    final c = controller;
+  State<_StatusLine> createState() => _StatusLineState();
+}
+
+class _StatusLineState extends TomState<_StatusLine> {
+  late final TomTexts texts = TomTexts(widget.constructionScope);
+
+  @override
+  Widget buildContent(BuildContext context) {
+    final c = widget.controller;
+    final zoom = widget.zoom;
     final progress = c.progress;
+    final modeGrade = texts.grade('status.dialogModeSelect');
+    final zoomGrade = texts.grade('status.zoomSelect');
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
@@ -738,7 +896,10 @@ class _StatusLine extends StatelessWidget {
           children: [
             const SizedBox(width: 8),
             if (c.state == TomOfficeEditorState.saving)
-              const Text('Saving…', key: ValueKey('office-saving')),
+              TomText(
+                key: const ValueKey('office-saving'),
+                tomId: 'status.savingText',
+              ),
             if (progress != null)
               SizedBox(
                 width: 120,
@@ -748,54 +909,71 @@ class _StatusLine extends StatelessWidget {
                 ),
               ),
             const Spacer(),
-            PopupMenuButton<TomOfficeDialogMode>(
-              key: const ValueKey('office-dialog-mode'),
-              tooltip: 'Dialogs',
-              initialValue: c.dialogMode,
-              onSelected: c.setDialogMode,
-              itemBuilder: (context) => [
-                CheckedPopupMenuItem(
-                  key: const ValueKey('office-dialog-mode-window'),
-                  value: TomOfficeDialogMode.window,
-                  checked: c.dialogMode == TomOfficeDialogMode.window,
-                  child: const Text('Dialogs: LibreOffice windows'),
-                ),
-                CheckedPopupMenuItem(
-                  key: const ValueKey('office-dialog-mode-json'),
-                  value: TomOfficeDialogMode.json,
-                  checked: c.dialogMode == TomOfficeDialogMode.json,
-                  // LibreOffice's desktop build has no JSON dialogs: the
-                  // helper refuses, and the tab stays with windows.
-                  enabled: c.jsonDialogsAvailable != false,
-                  child: const Text('Dialogs: Forge forms'),
-                ),
-              ],
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  c.dialogMode == TomOfficeDialogMode.window
-                      ? 'Dialogs: windows'
-                      : 'Dialogs: forms',
-                ),
-              ),
-            ),
-            PopupMenuButton<int?>(
-              key: const ValueKey('office-zoom'),
-              tooltip: 'Zoom',
-              initialValue: zoom,
-              onSelected: onZoom,
-              itemBuilder: (context) => [
-                for (final z in kOfficeZoomSteps)
-                  PopupMenuItem(value: z, child: Text('$z %')),
-                const PopupMenuItem(value: null, child: Text('Fit width')),
-              ],
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  zoom == null ? 'Fit width (${c.zoom} %)' : '$zoom %',
+            if (modeGrade.isVisible)
+              TomPopupMenuButton<TomOfficeDialogMode>(
+                key: const ValueKey('office-dialog-mode'),
+                tomId: 'status.dialogModeSelect',
+                enabled: modeGrade.isInteractive,
+                initialValue: c.dialogMode,
+                onSelected: c.setDialogMode,
+                itemBuilder: (context) => [
+                  CheckedPopupMenuItem(
+                    key: const ValueKey('office-dialog-mode-window'),
+                    value: TomOfficeDialogMode.window,
+                    checked: c.dialogMode == TomOfficeDialogMode.window,
+                    child: TomText(tomId: 'status.windowsOption'),
+                  ),
+                  CheckedPopupMenuItem(
+                    key: const ValueKey('office-dialog-mode-json'),
+                    value: TomOfficeDialogMode.json,
+                    checked: c.dialogMode == TomOfficeDialogMode.json,
+                    // LibreOffice's desktop build has no JSON dialogs: the
+                    // helper refuses, and the tab stays with windows.
+                    enabled: c.jsonDialogsAvailable != false,
+                    child: TomText(tomId: 'status.formsOption'),
+                  ),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: c.dialogMode == TomOfficeDialogMode.window
+                      ? TomText(tomId: 'status.windowsText')
+                      : TomText(tomId: 'status.formsText'),
                 ),
               ),
-            ),
+            if (zoomGrade.isVisible)
+              TomPopupMenuButton<int?>(
+                key: const ValueKey('office-zoom'),
+                tomId: 'status.zoomSelect',
+                enabled: zoomGrade.isInteractive,
+                initialValue: zoom,
+                onSelected: widget.onZoom,
+                itemBuilder: (context) => [
+                  for (final z in kOfficeZoomSteps)
+                    PopupMenuItem(
+                      value: z,
+                      child: TomText(
+                        tomId: 'status.zoomOption',
+                        params: {'zoom': z},
+                      ),
+                    ),
+                  PopupMenuItem(
+                    value: null,
+                    child: TomText(tomId: 'status.fitWidthOption'),
+                  ),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: zoom == null
+                      ? TomText(
+                          tomId: 'status.fitWidthText',
+                          params: {'zoom': c.zoom},
+                        )
+                      : TomText(
+                          tomId: 'status.zoomText',
+                          params: {'zoom': zoom},
+                        ),
+                ),
+              ),
           ],
         ),
       ),

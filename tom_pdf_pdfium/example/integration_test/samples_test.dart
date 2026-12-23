@@ -23,6 +23,7 @@ final _samples =
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(installExampleTexts);
 
   Future<void> waitFor(
     WidgetTester tester,

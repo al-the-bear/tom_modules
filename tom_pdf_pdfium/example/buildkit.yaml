@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
+# The example of tom_pdf_pdfium.
+#
+# `tom-resources` assembles the example's text resources
+# (assets/resources/tom_pdf_pdfium_example_en.json) and authorization file
+# from the packages it shows, each mounted under its name: the editor
+# (`tom_pdf_editor`) and the engine's status message (`tom_pdf_pdfium`).
+project_id: PDFPDFIUEX
+tom-resources:
+  languages: [en]
+  mounts:
+    - scope: tom_pdf_editor
+      package: tom_pdf_editor
+    - scope: tom_pdf_pdfium
+      package: tom_pdf_pdfium

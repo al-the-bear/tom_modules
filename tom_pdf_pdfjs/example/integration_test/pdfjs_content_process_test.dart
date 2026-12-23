@@ -35,6 +35,7 @@ Set<int> _webContent() {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(installExampleTexts);
 
   Future<void> waitFor(
     WidgetTester tester,

@@ -9,7 +9,12 @@
 /// hook. The PDFium editor has its own example (`tom_pdf_pdfium/example`).
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomTextResourceProvider;
 import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_file_system/tom_file_system.dart' show TomMemoryFileSystem;
 import 'package:tom_pdf_editor/testing.dart' show buildSamplePdf;
@@ -65,7 +70,20 @@ Future<TomPdfJsController> openMemorySample({int pages = 3}) async {
   return TomPdfJsController(MemoryPdfHost(storage), storage: storage);
 }
 
+/// Installs the texts `buildkit :tom-resources` assembled for the example
+/// (`tom_pdf_pdfjs`'s and `tom_pdf_editor`'s, each mounted under its name).
+Future<void> installExampleTexts() async {
+  final json = await rootBundle.loadString(
+    'assets/resources/tom_pdf_pdfjs_example_en.json',
+  );
+  TomTextResourceProvider.setAppResourceProvider(
+    TomTextResourceProvider.from(jsonDecode(json) as Map<String, dynamic>),
+  );
+}
+
 Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await installExampleTexts();
   // `?trail` in the page's address: the editor's debug trail in the
   // browser's console.
   if (Uri.base.queryParameters.containsKey('trail')) kPdfEditorDebug = true;

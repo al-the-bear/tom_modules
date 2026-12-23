@@ -1,0 +1,26 @@
+{
+  "tom_office_zetaoffice": {
+    "download": {
+      "loadButton": {
+        "tags": ["external"]
+      },
+      "downloadButton": {
+        "tags": ["external"]
+      }
+    },
+    "file": {
+      "downloadInsteadButton": {
+        "tags": ["export"]
+      },
+      "downloadButton": {
+        "tags": ["export"]
+      }
+    },
+    "processGone": {
+      "reopenButton": {}
+    },
+    "failed": {
+      "tryAgainButton": {}
+    }
+  }
+}
