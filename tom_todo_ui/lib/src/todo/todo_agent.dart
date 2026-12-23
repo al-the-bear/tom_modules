@@ -6,9 +6,10 @@
 /// roles and the aspects' choices are is the host's to say
 /// ([TomTodoAgentOffers]); with no offers both are typed.
 ///
-/// The section is a widget library's element: it is constructed under the
-/// package's own scope ([tomTodoUiScope]), where every application mounts
-/// this package's texts, whichever host opened the editor.
+/// The section and the badges read their texts and grades under the scope
+/// the details editor or the row was constructed in; a host that constructs
+/// those outside any scope gets the package's own ([tomTodoUiScope]), where
+/// every application mounts this package's texts.
 library;
 
 import 'dart:async';
@@ -30,6 +31,15 @@ final TomScope tomTodoUiScope = TomScopeBase(
   scopeId: 'tom_todo_ui',
   parentScope: TomScope.defaultScope,
 );
+
+/// The scope a part of the package reads its texts and grades under: [scope],
+/// the one it was constructed in, when that is a scope the package is mounted
+/// under (its id `tom_todo_ui`, at the root or below a host's scope), else
+/// [tomTodoUiScope]. A host that constructs it outside any scope, and another
+/// package's widget that embeds a part (the board's card showing the badges,
+/// built in the board's scope), get the package's own at the root.
+TomScope tomTodoUiScopeFor(TomScope scope) =>
+    scope.id == 'tom_todo_ui' ? scope : tomTodoUiScope;
 
 /// The roles and the guideline aspects a host can offer for a todo: the
 /// folder names under `_ai/roles/`, and each aspect of `_ai/aspect_guidelines/`

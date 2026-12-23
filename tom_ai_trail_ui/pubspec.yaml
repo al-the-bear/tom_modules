@@ -4,7 +4,7 @@ description: >-
   answers rendered as Markdown, tool calls with their results and a per-run
   summary, as a panel, a status-line chip or a phone sheet. License:
   BSD-3-Clause.
-version: 0.2.0
+version: 0.2.1
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:

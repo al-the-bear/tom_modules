@@ -610,7 +610,11 @@ class _Entry extends TomStatelessWidget {
         onToggle: () => controller.toggleExpanded(key),
       ),
       final LlmTrailTextEntry e => SelectionArea(
-        child: TomMarkdownBody(markdown: e.text, compact: true),
+        // tom_file_editors' renderer, made in its package's scope, where the hosts
+        // mount its words.
+        child: TomFileEditorTexts.atRoot(
+          () => TomMarkdownBody(markdown: e.text, compact: true),
+        ),
       ),
       final LlmTrailToolEntry e => _ToolCard(
         entry: e,

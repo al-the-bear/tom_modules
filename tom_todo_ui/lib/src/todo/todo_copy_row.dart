@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
 import 'todo_agent.dart';
@@ -18,8 +19,12 @@ import 'todo_row.dart';
 ///
 /// An emptied title is not a delete: the todo stays as it was, deletion being
 /// an explicit act its host offers.
-class TomTodoCopyRow extends StatefulWidget {
-  const TomTodoCopyRow({
+///
+/// The row and the details editor read their words and grades under the
+/// scope it is constructed in (the package's own, [tomTodoUiScope], when that
+/// is none).
+class TomTodoCopyRow extends TomStatefulWidget {
+  TomTodoCopyRow({
     super.key,
     required this.item,
     required this.onChanged,
@@ -47,11 +52,15 @@ class TomTodoCopyRow extends StatefulWidget {
   /// typed).
   final Future<TomTodoAgentOffers?> Function()? agentOffers;
 
+  /// The scope it was constructed in, or the package's own at the root.
+  @override
+  TomScope get constructionScope => tomTodoUiScopeFor(super.constructionScope);
+
   @override
   State<TomTodoCopyRow> createState() => _TomTodoCopyRowState();
 }
 
-class _TomTodoCopyRowState extends State<TomTodoCopyRow> {
+class _TomTodoCopyRowState extends TomState<TomTodoCopyRow> {
   late final TextEditingController _title = TextEditingController(
     text: widget.item.headline,
   );
@@ -82,7 +91,7 @@ class _TomTodoCopyRowState extends State<TomTodoCopyRow> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final item = widget.item;
     return TomTodoRow(
       item: item,
@@ -109,6 +118,7 @@ class _TomTodoCopyRowState extends State<TomTodoCopyRow> {
               final edited = await showTomTodoDetails(
                 context,
                 todo: item,
+                scope: widget.constructionScope,
                 candidates: widget.candidates?.call() ?? const [],
                 author: widget.author,
                 agentOffers: widget.agentOffers?.call(),

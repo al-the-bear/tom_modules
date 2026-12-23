@@ -11,8 +11,14 @@ import 'package:tom_basics/utilities.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
 import 'package:tom_file_system/tom_file_system.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
+
+import '../todo/todo_agent.dart';
+import '../todo/todo_badges.dart';
 
 /// Where the aggregate view reads its todo files from, as one host has them.
 abstract interface class TomTodoAggregateSource {
@@ -84,15 +90,16 @@ Stream<List<TomAggregateTodo>> tomScanTodoFiles(
       files++;
       try {
         final content = await tree.read(tree.uriOf(entry.path));
-        final file =
-            TomTodoFile.parse(tomDecodeTextBytes(content.bytes).text);
+        final file = TomTodoFile.parse(tomDecodeTextBytes(content.bytes).text);
         for (final todo in file.items) {
-          found.add(TomAggregateTodo(
-            todo: todo,
-            path: entry.path,
-            name: name,
-            quest: file.quest ?? name?.quest,
-          ));
+          found.add(
+            TomAggregateTodo(
+              todo: todo,
+              path: entry.path,
+              name: name,
+              quest: file.quest ?? name?.quest,
+            ),
+          );
         }
       } on Object {
         // A file that is not a todo file contributes nothing.
@@ -103,16 +110,27 @@ Stream<List<TomAggregateTodo>> tomScanTodoFiles(
 }
 
 /// The aggregate view over [root].
-class TomTodoAggregateView extends StatefulWidget {
-  const TomTodoAggregateView({super.key, required this.source});
+///
+/// Its words and grades are read under the scope it is constructed in (the
+/// package's own, [tomTodoUiScope], when that is none): the `aggregate.*`
+/// elements; a filter graded `none` is left out.
+class TomTodoAggregateView extends TomStatefulWidget {
+  TomTodoAggregateView({super.key, required this.source});
 
   final TomTodoAggregateSource source;
+
+  /// The scope it was constructed in, or the package's own at the root.
+  @override
+  TomScope get constructionScope => tomTodoUiScopeFor(super.constructionScope);
 
   @override
   State<TomTodoAggregateView> createState() => _AggregateState();
 }
 
-class _AggregateState extends State<TomTodoAggregateView> {
+class _AggregateState extends TomState<TomTodoAggregateView> {
+  /// The status, priority and file-kind words.
+  late final TomTexts texts = TomTexts(widget.constructionScope);
+
   final List<TomAggregateTodo> _todos = [];
   StreamSubscription<List<TomAggregateTodo>>? _scan;
   bool _scanning = false;
@@ -145,17 +163,18 @@ class _AggregateState extends State<TomTodoAggregateView> {
       _todos.clear();
       _scanning = true;
     });
-    _scan = tomScanTodoFiles(
-      widget.source.tree,
-      includeSiblings: widget.source.includeSiblings,
-    ).listen(
-      (batch) {
-        if (mounted) setState(() => _todos.addAll(batch));
-      },
-      onDone: () {
-        if (mounted) setState(() => _scanning = false);
-      },
-    );
+    _scan =
+        tomScanTodoFiles(
+          widget.source.tree,
+          includeSiblings: widget.source.includeSiblings,
+        ).listen(
+          (batch) {
+            if (mounted) setState(() => _todos.addAll(batch));
+          },
+          onDone: () {
+            if (mounted) setState(() => _scanning = false);
+          },
+        );
   }
 
   bool _matches(TomAggregateTodo row) {
@@ -180,14 +199,21 @@ class _AggregateState extends State<TomTodoAggregateView> {
     return true;
   }
 
+  String _familyText(TomTodoFileFamily family) => switch (family) {
+    TomTodoFileFamily.quest => texts.text('aggregate.questFilesText.label'),
+    TomTodoFileFamily.session => texts.text('aggregate.sessionFilesText.label'),
+    TomTodoFileFamily.issues => texts.text('aggregate.issueFilesText.label'),
+    TomTodoFileFamily.other => texts.text('aggregate.otherFilesText.label'),
+  };
+
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
+    final scope = widget.constructionScope;
     final rows = _todos.where(_matches).toList();
     final quests = {
       for (final t in _todos)
         if (t.quest != null) t.quest!,
-    }.toList()
-      ..sort();
+    }.toList()..sort();
     final theme = Theme.of(context);
     return Column(
       key: const Key('tom-todo-aggregate'),
@@ -200,58 +226,109 @@ class _AggregateState extends State<TomTodoAggregateView> {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _drop<TomTodoStatus>('Any status', _status,
-                  TomTodoStatus.values, (s) => s.wire,
-                  (v) => setState(() => _status = v)),
-              _drop<TomTodoPriority>('Any priority', _priority,
-                  TomTodoPriority.values, (s) => s.wire,
-                  (v) => setState(() => _priority = v)),
-              _drop<String>('Any quest', _quest, quests, (q) => q,
-                  (v) => setState(() => _quest = v)),
-              _drop<TomTodoFileFamily>('Any file', _family,
-                  TomTodoFileFamily.values, (f) => switch (f) {
-                        TomTodoFileFamily.quest => 'Quest todo files',
-                        TomTodoFileFamily.session => 'Session todo files',
-                        TomTodoFileFamily.issues => 'Issue files',
-                        TomTodoFileFamily.other => 'Other todo files',
-                      }, (v) => setState(() => _family = v)),
+              TomDropdownButton<TomTodoStatus?>(
+                tomId: 'aggregate.statusSelect',
+                value: _status,
+                items: [
+                  DropdownMenuItem(
+                    value: null,
+                    child: TomText(tomId: 'common.anyStatusOption'),
+                  ),
+                  for (final v in TomTodoStatus.values)
+                    DropdownMenuItem(
+                      value: v,
+                      child: Text(tomTodoStatusText(texts, v)),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _status = v),
+              ),
+              TomDropdownButton<TomTodoPriority?>(
+                tomId: 'aggregate.prioritySelect',
+                value: _priority,
+                items: [
+                  DropdownMenuItem(
+                    value: null,
+                    child: TomText(tomId: 'aggregate.anyPriorityOption'),
+                  ),
+                  for (final v in TomTodoPriority.values)
+                    DropdownMenuItem(
+                      value: v,
+                      child: Text(tomTodoPriorityText(texts, v)),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _priority = v),
+              ),
+              TomDropdownButton<String?>(
+                tomId: 'aggregate.questSelect',
+                value: _quest,
+                items: [
+                  DropdownMenuItem(
+                    value: null,
+                    child: TomText(tomId: 'aggregate.anyQuestOption'),
+                  ),
+                  // A quest's name is data.
+                  for (final q in quests)
+                    DropdownMenuItem(value: q, child: Text(q)),
+                ],
+                onChanged: (v) => setState(() => _quest = v),
+              ),
+              TomDropdownButton<TomTodoFileFamily?>(
+                tomId: 'aggregate.fileSelect',
+                value: _family,
+                items: [
+                  DropdownMenuItem(
+                    value: null,
+                    child: TomText(tomId: 'aggregate.anyFileOption'),
+                  ),
+                  for (final f in TomTodoFileFamily.values)
+                    DropdownMenuItem(value: f, child: Text(_familyText(f))),
+                ],
+                onChanged: (v) => setState(() => _family = v),
+              ),
               SizedBox(
                 width: 140,
-                child: TextField(
+                child: TomTextField(
                   key: const Key('tom-todo-aggregate-tag'),
+                  tomId: 'aggregate.tagSearchField',
                   controller: _tag,
-                  decoration:
-                      const InputDecoration(isDense: true, hintText: 'Tag'),
+                  decoration: const InputDecoration(isDense: true),
                   onChanged: (_) => setState(() {}),
                 ),
               ),
-              FilterChip(
-                label: const Text('Blocked'),
+              TomFilterChip(
+                tomId: 'aggregate.blockedChip',
                 selected: _blocked,
                 onSelected: (v) => setState(() => _blocked = v),
               ),
-              FilterChip(
-                label: const Text('Decision needed'),
+              TomFilterChip(
+                tomId: 'aggregate.decisionNeededChip',
                 selected: _decision,
                 onSelected: (v) => setState(() => _decision = v),
               ),
-              FilterChip(
-                label: const Text('Hide done'),
+              TomFilterChip(
+                tomId: 'common.hideDoneChip',
                 selected: _hideDone,
                 onSelected: (v) => setState(() => _hideDone = v),
               ),
-              IconButton(
-                tooltip: 'Scan again',
+              TomIconButton(
+                tomId: 'aggregate.rescanIconButton',
                 onPressed: _rescan,
                 icon: const Icon(Icons.refresh, size: 18),
               ),
-              Text(
-                _scanning
-                    ? 'Scanning… ${rows.length} of ${_todos.length}'
-                    : '${rows.length} of ${_todos.length} todos',
-                key: const Key('tom-todo-aggregate-count'),
-                style: theme.textTheme.labelSmall,
-              ),
+              if (_scanning)
+                TomText(
+                  key: const Key('tom-todo-aggregate-count'),
+                  tomId: 'aggregate.scanningText',
+                  params: {'shown': rows.length, 'total': _todos.length},
+                  style: theme.textTheme.labelSmall,
+                )
+              else
+                TomText(
+                  key: const Key('tom-todo-aggregate-count'),
+                  tomId: 'aggregate.countText',
+                  params: {'shown': rows.length, 'total': _todos.length},
+                  style: theme.textTheme.labelSmall,
+                ),
             ],
           ),
         ),
@@ -259,20 +336,25 @@ class _AggregateState extends State<TomTodoAggregateView> {
         Expanded(
           child: ListView.builder(
             itemCount: rows.length,
-            itemBuilder: (context, i) {
+            itemBuilder: (context, i) => scope.runInScope(() {
               final row = rows[i];
               final t = row.todo;
+              // The title, the id, the path and the tags are data.
               return ListTile(
                 key: Key('tom-todo-aggregate-row-${t.id}'),
                 dense: true,
                 leading: TomTodoStatusIcon(status: t.status),
-                title: Text(t.headline.isEmpty ? (t.description ?? '') : t.headline,
-                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                title: Text(
+                  t.headline.isEmpty ? (t.description ?? '') : t.headline,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 subtitle: Text(
                   [
                     t.id,
                     row.path,
-                    if (t.priority != null) t.priority!.wire,
+                    if (t.priority != null)
+                      tomTodoPriorityText(texts, t.priority),
                     if (t.tags.isNotEmpty) t.tags.join(', '),
                   ].join(' · '),
                   maxLines: 1,
@@ -280,41 +362,29 @@ class _AggregateState extends State<TomTodoAggregateView> {
                 ),
                 onTap: () => widget.source.openTodo(row.path, t.id),
               );
-            },
+            }),
           ),
         ),
       ],
     );
   }
-
-  Widget _drop<T>(
-    String any,
-    T? value,
-    List<T> values,
-    String Function(T) label,
-    ValueChanged<T?> onChanged,
-  ) =>
-      DropdownButton<T?>(
-        value: value,
-        hint: Text(any),
-        items: [
-          DropdownMenuItem<T?>(value: null, child: Text(any)),
-          for (final v in values)
-            DropdownMenuItem<T?>(value: v, child: Text(label(v))),
-        ],
-        onChanged: onChanged,
-      );
 }
 
-/// A status as an icon, for lists where the row's checkbox does not fit.
+/// A status as an icon, for lists where the row's checkbox does not fit;
+/// its tooltip is the status's word, read under the scope it is constructed
+/// in (the package's own, [tomTodoUiScope], when that is none).
 class TomTodoStatusIcon extends StatelessWidget {
-  const TomTodoStatusIcon({super.key, required this.status});
+  TomTodoStatusIcon({super.key, required this.status})
+    : _scope = tomTodoUiScopeFor(TomScope.current);
 
   final TomTodoStatus status;
+
+  final TomScope _scope;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final texts = TomTexts(_scope);
     final (icon, color) = switch (status) {
       TomTodoStatus.notStarted => (Icons.radio_button_unchecked, null),
       TomTodoStatus.inProgress => (Icons.timelapse, scheme.primary),
@@ -331,7 +401,7 @@ class TomTodoStatusIcon extends StatelessWidget {
       TomTodoStatus.none => (Icons.remove_circle_outline, scheme.outline),
     };
     return Tooltip(
-      message: status.wire,
+      message: tomTodoStatusText(texts, status),
       child: Icon(icon, size: 18, color: color),
     );
   }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- The trail's Markdown (`tom_file_editors`' `TomMarkdownBody`) is made in `tom_file_editors`' scope at the root (`TomFileEditorTexts.atRoot`), where the hosts mount its words.
+
 ## 0.2.0
 
 - Texts and authorization through Tom Core's text resources (`tom_ai_trail_ui_en.json`, `tom_ai_trail_ui_auth.json`): the view, its tabs, header, entries, panel, chip, sheet, session menu and dialogs, and the session picker read their words by id under the scope they are constructed in, and their controls are graded by the elements the authorization file declares. The view, the panel and the chip are constructed under the package's scope; `TomAiTrailView`, `TomAiTrailPanel`, `TomAiTrailChip` and `TomAiSessionPicker` are no longer `const`.

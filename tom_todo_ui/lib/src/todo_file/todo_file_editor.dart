@@ -12,11 +12,15 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
 import 'package:tom_file_editors/tom_file_editors.dart';
 import 'package:tom_ui_support/tom_ui_support.dart';
 import '../todo/todo_agent.dart';
+import '../todo/todo_badges.dart';
 import '../todo/todo_details.dart';
 import '../todo/todo_row.dart';
 import 'todo_aggregate.dart';
@@ -116,8 +120,13 @@ abstract interface class TomTodoFileTransfer {
 }
 
 /// A todo file's editor.
-class TomTodoFileEditor extends StatefulWidget {
-  const TomTodoFileEditor({
+///
+/// Its words and grades are read under the scope it is constructed in (the
+/// package's own, [tomTodoUiScope], when that is none): the `todoFile.*`
+/// elements, the rows' and the details editor's. A control graded `none` is
+/// left out, one below `full` takes no input.
+class TomTodoFileEditor extends TomStatefulWidget {
+  TomTodoFileEditor({
     super.key,
     required this.host,
     this.readOnly = false,
@@ -143,11 +152,18 @@ class TomTodoFileEditor extends StatefulWidget {
   /// greyed out with this tooltip; without it they are left out.
   final String? readOnlyTooltip;
 
+  /// The scope it was constructed in, or the package's own at the root.
+  @override
+  TomScope get constructionScope => tomTodoUiScopeFor(super.constructionScope);
+
   @override
   State<TomTodoFileEditor> createState() => _TodoFileEditorState();
 }
 
-class _TodoFileEditorState extends State<TomTodoFileEditor> {
+class _TodoFileEditorState extends TomState<TomTodoFileEditor> {
+  /// The texts outside widgets: history labels, notices, tooltips.
+  late final TomTexts texts = TomTexts(widget.constructionScope);
+
   TomTodoFileController? _controller;
   TomTodoFileView _view = TomTodoFileView.list;
   String? _selected;
@@ -185,13 +201,17 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
         _controller!.session.beforeSave = null;
       }
       _controller?.dispose();
-      _controller = TomTodoFileController(
-        session: session,
-        absolutePath: widget.host.filePath,
-        validator: widget.host.validator,
-        relocator: widget.host.relocator,
-        clock: widget.host.clock,
-        author: widget.host.author,
+      // Under the editor's scope: the controller words its history labels
+      // there.
+      _controller = widget.constructionScope.runInScope(
+        () => TomTodoFileController(
+          session: session,
+          absolutePath: widget.host.filePath,
+          validator: widget.host.validator,
+          relocator: widget.host.relocator,
+          clock: widget.host.clock,
+          author: widget.host.author,
+        ),
       );
       session.beforeSave = _beforeSave;
     }
@@ -228,6 +248,24 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
 
   Widget _locked(Widget child) => _lockedIf(_lockedTooltip, child);
 
+  /// A dialog whose widgets are constructed under the editor's scope.
+  Future<T?> _dialog<T>(BuildContext context, WidgetBuilder builder) =>
+      showDialog<T>(
+        context: context,
+        builder: (context) =>
+            widget.constructionScope.runInScope(() => builder(context)),
+      );
+
+  /// What a finding says: a duplicate id in the package's words, any other
+  /// as the validator or the schema worded it.
+  String _issueText(TomTodoFileIssue issue) => switch (issue.duplicateOf) {
+    final first? => texts.text(
+      'todoFile.duplicateIdMessage.text',
+      params: {'id': issue.duplicateId, 'number': first + 1},
+    ),
+    null => issue.message,
+  };
+
   void _clearFilters() {
     _status = null;
     _hideDone = false;
@@ -252,38 +290,58 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
   Future<bool> _beforeSave() async {
     final validation = await _controller?.validateNow();
     if (validation == null || validation.valid || !mounted) return true;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final ok = await _dialog<bool>(
+      context,
+      (context) => TomAlertDialog(
         key: const Key('tom-todo-file-invalid'),
-        title: const Text('This file does not validate'),
+        tomId: 'todoFile.invalidDialog',
         content: SizedBox(
           width: 480,
           child: ListView(
             shrinkWrap: true,
             children: [
-              Text(
-                validation.schemaPath == null
-                    ? 'The todo model\'s rules refuse it:'
-                    : 'The schema ${validation.schemaPath} refuses it:',
-              ),
+              if (validation.schemaPath case final schema?)
+                TomText(
+                  tomId: 'todoFile.schemaRefusesText',
+                  params: {'schema': schema},
+                )
+              else
+                TomText(tomId: 'todoFile.modelRefusesText'),
               const SizedBox(height: 8),
               for (final issue in validation.issues.take(20))
-                Text('• $issue', style: Theme.of(context).textTheme.bodySmall),
+                if (issue.index case final index?)
+                  TomText(
+                    tomId: 'todoFile.todoIssueText',
+                    params: {
+                      'number': index + 1,
+                      'path': issue.path,
+                      'issue': _issueText(issue),
+                    },
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                else
+                  TomText(
+                    tomId: 'todoFile.issueText',
+                    params: {'issue': _issueText(issue)},
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
               if (validation.issues.length > 20)
-                Text('… and ${validation.issues.length - 20} more.'),
+                TomText(
+                  tomId: 'todoFile.moreIssuesText',
+                  params: {'count': validation.issues.length - 20},
+                ),
             ],
           ),
         ),
         actions: [
-          TextButton(
+          TomTextButton(
+            tomId: 'common.cancelButton',
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
           ),
-          FilledButton(
+          TomFilledButton(
             key: const Key('tom-todo-file-save-anyway'),
+            tomId: 'todoFile.saveAnywayButton',
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Save anyway'),
           ),
         ],
       ),
@@ -292,11 +350,12 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final controller = _controller!;
+    final scope = widget.constructionScope;
     return ListenableBuilder(
       listenable: controller,
-      builder: (context, _) {
+      builder: (context, _) => scope.runInScope(() {
         final file = controller.file;
         // A file the model cannot read opens in its source, below the
         // reason, so it can be repaired here.
@@ -306,11 +365,10 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
             children: [
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: Text(
-                  'This is not a todo file the editor can read: '
-                  '${controller.parseError ?? 'unknown reason'}. '
-                  'Its source is shown below.',
+                child: TomText(
                   key: const Key('tom-todo-file-unreadable'),
+                  tomId: 'todoFile.unreadableText',
+                  params: {'reason': controller.parseError},
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
@@ -355,7 +413,7 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
             ),
           ],
         );
-      },
+      }),
     );
   }
 
@@ -369,31 +427,32 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
         runSpacing: 4,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          SegmentedButton<TomTodoFileView>(
+          TomSegmentedButton<TomTodoFileView>(
             key: const Key('tom-todo-file-view'),
+            tomId: 'todoFile.viewSelect',
             showSelectedIcon: false,
             segments: [
-              const ButtonSegment(
+              ButtonSegment(
                 value: TomTodoFileView.list,
-                icon: Icon(Icons.checklist, size: 16),
-                label: Text('List'),
+                icon: const Icon(Icons.checklist, size: 16),
+                label: TomText(tomId: 'todoFile.listOption'),
               ),
               if (widget.host.board != null)
-                const ButtonSegment(
+                ButtonSegment(
                   value: TomTodoFileView.board,
-                  icon: Icon(Icons.view_kanban_outlined, size: 16),
-                  label: Text('Board'),
+                  icon: const Icon(Icons.view_kanban_outlined, size: 16),
+                  label: TomText(tomId: 'todoFile.boardOption'),
                 ),
               if (widget.host.aggregate != null)
-                const ButtonSegment(
+                ButtonSegment(
                   value: TomTodoFileView.aggregate,
-                  icon: Icon(Icons.folder_copy_outlined, size: 16),
-                  label: Text('All files'),
+                  icon: const Icon(Icons.folder_copy_outlined, size: 16),
+                  label: TomText(tomId: 'todoFile.allFilesOption'),
                 ),
-              const ButtonSegment(
+              ButtonSegment(
                 value: TomTodoFileView.source,
-                icon: Icon(Icons.code, size: 16),
-                label: Text('Source'),
+                icon: const Icon(Icons.code, size: 16),
+                label: TomText(tomId: 'todoFile.sourceOption'),
               ),
             ],
             selected: {_view},
@@ -401,20 +460,28 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
           ),
           if (_view == TomTodoFileView.list || _view == TomTodoFileView.board)
             _locked(
-              FilledButton.tonalIcon(
+              TomFilledButton(
                 key: const Key('tom-todo-file-add'),
+                tomId: 'todoFile.addTodoButton',
+                tonal: true,
                 onPressed: controller.editable
                     ? () => unawaited(_addTodo(context, controller))
                     : null,
                 icon: const Icon(Icons.add, size: 16),
-                label: const Text('Add todo'),
               ),
             ),
           if (validation != null && _view != TomTodoFileView.source)
             Tooltip(
-              message: validation.schemaPath == null
-                  ? (validation.note ?? 'Checked against the todo model')
-                  : 'Checked against ${validation.schemaPath}',
+              // The note, when there is one, is the schema cache's.
+              message: switch (validation.schemaPath) {
+                final schema? => texts.text(
+                  'todoFile.checkedAgainstSchemaMessage.text',
+                  params: {'schema': schema},
+                ),
+                null =>
+                  validation.note ??
+                      texts.text('todoFile.checkedAgainstModelMessage.text'),
+              },
               child: Chip(
                 key: const Key('tom-todo-file-validity'),
                 visualDensity: VisualDensity.compact,
@@ -425,12 +492,14 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
                   size: 16,
                   color: validation.valid ? scheme.primary : scheme.error,
                 ),
-                label: Text(
-                  validation.valid
-                      ? 'Valid'
-                      : '${validation.issues.length} '
-                            '${validation.issues.length == 1 ? 'problem' : 'problems'}',
-                ),
+                label: validation.valid
+                    ? TomText(tomId: 'todoFile.validText')
+                    : Text(
+                        texts.count(
+                          'todoFile.problemsMessage',
+                          validation.issues.length,
+                        ),
+                      ),
               ),
             ),
           if (controller.session.readOnlyReason != null)
@@ -476,35 +545,42 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
         children: [
           SizedBox(
             width: 220,
-            child: TextField(
+            child: TomTextField(
               key: const Key('tom-todo-file-search'),
+              tomId: 'todoFile.filterSearchField',
               controller: _query,
               decoration: const InputDecoration(
                 isDense: true,
                 prefixIcon: Icon(Icons.search, size: 18),
-                hintText: 'Filter by id, title, tag',
               ),
               onChanged: (_) => setState(() {}),
             ),
           ),
-          DropdownButton<TomTodoStatus?>(
+          TomDropdownButton<TomTodoStatus?>(
             key: const Key('tom-todo-file-status-filter'),
+            tomId: 'todoFile.statusFilterSelect',
             value: _status,
-            hint: const Text('Any status'),
             items: [
-              const DropdownMenuItem(value: null, child: Text('Any status')),
+              DropdownMenuItem(
+                value: null,
+                child: TomText(tomId: 'common.anyStatusOption'),
+              ),
               for (final s in TomTodoStatus.values)
-                DropdownMenuItem(value: s, child: Text(s.wire)),
+                DropdownMenuItem(
+                  value: s,
+                  child: Text(tomTodoStatusText(texts, s)),
+                ),
             ],
             onChanged: (v) => setState(() => _status = v),
           ),
-          FilterChip(
-            label: const Text('Hide done'),
+          TomFilterChip(
+            tomId: 'common.hideDoneChip',
             selected: _hideDone,
             onSelected: (v) => setState(() => _hideDone = v),
           ),
-          Text(
-            '${entries.length} of ${file.entries.length}',
+          TomText(
+            tomId: 'todoFile.shownCountText',
+            params: {'shown': entries.length, 'total': file.entries.length},
             style: Theme.of(context).textTheme.labelSmall,
           ),
           if (widget.host.transfer case final transfer?)
@@ -544,7 +620,7 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
           filters,
           Expanded(
             child: droppable(
-              const Center(child: Text('No todos in this file yet.')),
+              Center(child: TomText(tomId: 'todoFile.noTodosText')),
             ),
           ),
         ],
@@ -567,12 +643,14 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
                 if (!reorderable) return;
                 controller.move(entries[from].index, entries[to].index);
               },
-              itemBuilder: (context, i) => _row(
-                context,
-                controller,
-                file,
-                entries[i],
-                handles ? i : null,
+              itemBuilder: (context, i) => widget.constructionScope.runInScope(
+                () => _row(
+                  context,
+                  controller,
+                  file,
+                  entries[i],
+                  handles ? i : null,
+                ),
               ),
             ),
           ),
@@ -597,8 +675,16 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
       body = ListTile(
         dense: true,
         leading: Icon(Icons.error_outline, color: scheme.error),
-        title: Text(entry.id.isEmpty ? 'Todo ${entry.index + 1}' : entry.id),
-        subtitle: Text('Shown, not edited: ${entry.error}'),
+        title: entry.id.isEmpty
+            ? TomText(
+                tomId: 'todoFile.unnamedTodoText',
+                params: {'number': entry.index + 1},
+              )
+            : Text(entry.id),
+        subtitle: TomText(
+          tomId: 'todoFile.notEditedText',
+          params: {'error': entry.error},
+        ),
       );
     } else {
       final title = _titles.putIfAbsent(
@@ -678,7 +764,10 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
             ids: _idsFor(file, entry.id),
             label: _idsFor(file, entry.id).length == 1
                 ? todo.headline
-                : '${_idsFor(file, entry.id).length} todos',
+                : texts.count(
+                    'checklist.dragMessage',
+                    _idsFor(file, entry.id).length,
+                  ),
             movedOut: () => _movedOut(controller, _idsFor(file, entry.id)),
           ),
           _ => null,
@@ -711,7 +800,7 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
               padding: const EdgeInsets.fromLTRB(48, 0, 8, 4),
               child: Text(
                 '${issue.path.isEmpty ? '' : '${issue.path.substring(1)}: '}'
-                '${issue.message}',
+                '${_issueText(issue)}',
                 key: Key('tom-todo-file-issue-${entry.index}'),
                 style: TextStyle(color: scheme.error, fontSize: 12),
               ),
@@ -748,7 +837,9 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
     if (!mounted) return;
     controller.removeMany(
       ids.toSet(),
-      ids.length == 1 ? 'Cut `${ids.single}`' : 'Cut ${ids.length} todos',
+      ids.length == 1
+          ? texts.text('history.cutIdMessage.text', params: {'id': ids.single})
+          : texts.count('history.cutTodosMessage', ids.length),
     );
     setState(() => _selection.removeAll(ids));
   }
@@ -759,7 +850,7 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
     final idSet = ids.toSet();
     controller.removeMany(
       idSet,
-      idSet.length == 1 ? 'Move todo out' : 'Move ${idSet.length} todos out',
+      texts.count('history.moveTodosOutMessage', idSet.length),
     );
     setState(() => _selection.removeAll(idSet));
   }
@@ -793,6 +884,7 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
     final readOnly = !controller.editable;
     final edited = await showTomTodoDetails(
       context,
+      scope: widget.constructionScope,
       readOnly: readOnly,
       agentOffers: widget.agentOffers?.call(),
       todo: entry.item!.copy(),
@@ -810,7 +902,11 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
     if (edited == null || readOnly || !mounted) return;
     final current = controller.file?.entryFor(entry.id);
     if (current == null) return;
-    controller.write(current.index, edited, 'Edit `${entry.id}`');
+    controller.write(
+      current.index,
+      edited,
+      texts.text('history.editIdMessage.text', params: {'id': entry.id}),
+    );
   }
 
   Future<void> _relocate(
@@ -821,29 +917,51 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
   ) async {
     if (!controller.editable) return;
     final sibling = tomTodoSiblingName(controller.fileName, kind);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        key: Key('tom-todo-file-confirm-${kind.name}'),
-        title: Text('${kind.verb} `${entry.id}`?'),
-        content: Text(
-          '${kind == TomTodoRelocationKind.archive ? 'The todo moves to' : 'The todo moves to'} '
-          '$sibling, stamped "${kind.stamp}: ${TomItem.encodeDate(controller.today)}". '
-          '${controller.session.dirty ? 'Your other unsaved changes to this file are saved first. ' : ''}'
-          'This writes the files now; Undo moves it back.',
+    final params = {
+      'id': entry.id,
+      'sibling': sibling,
+      'stamp': kind.stamp,
+      'date': TomItem.encodeDate(controller.today),
+      'dirty': controller.session.dirty ? true : null,
+    };
+    final ok = await _dialog<bool>(
+      context,
+      (context) => switch (kind) {
+        TomTodoRelocationKind.archive => TomAlertDialog(
+          key: Key('tom-todo-file-confirm-${kind.name}'),
+          tomId: 'todoFile.archiveDialog',
+          params: {'id': entry.id},
+          content: TomText(tomId: 'todoFile.relocateText', params: params),
+          actions: [
+            TomTextButton(
+              tomId: 'common.cancelButton',
+              onPressed: () => Navigator.pop(context, false),
+            ),
+            TomFilledButton(
+              key: const Key('tom-todo-file-relocate'),
+              tomId: 'todoFile.archiveButton',
+              onPressed: () => Navigator.pop(context, true),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('tom-todo-file-relocate'),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(kind.verb),
-          ),
-        ],
-      ),
+        TomTodoRelocationKind.delete => TomAlertDialog(
+          key: Key('tom-todo-file-confirm-${kind.name}'),
+          tomId: 'todoFile.deleteDialog',
+          params: {'id': entry.id},
+          content: TomText(tomId: 'todoFile.relocateText', params: params),
+          actions: [
+            TomTextButton(
+              tomId: 'common.cancelButton',
+              onPressed: () => Navigator.pop(context, false),
+            ),
+            TomFilledButton(
+              key: const Key('tom-todo-file-relocate'),
+              tomId: 'todoFile.deleteButton',
+              onPressed: () => Navigator.pop(context, true),
+            ),
+          ],
+        ),
+      },
     );
     if (ok != true || !context.mounted) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -857,9 +975,29 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
       tomShowNotice(
         messenger,
         kind: 'todo-relocation',
-        message:
-            '${kind == TomTodoRelocationKind.archive ? 'Archived' : 'Deleted'} '
-            '`${entry.id}` to $sibling.',
+        message: switch (kind) {
+          TomTodoRelocationKind.archive => texts.text(
+            'todoFile.archivedMessage.text',
+            params: {'id': entry.id, 'sibling': sibling},
+          ),
+          TomTodoRelocationKind.delete => texts.text(
+            'todoFile.deletedMessage.text',
+            params: {'id': entry.id, 'sibling': sibling},
+          ),
+        },
+      );
+    } on TomTodoRelocationRefused catch (e) {
+      // A refusal the package words itself, or the model's own reason.
+      tomShowNotice(
+        messenger,
+        kind: 'todo-relocation',
+        message: switch (e.unwritableFile) {
+          final file? => texts.text(
+            'todoFile.unwritableMessage.text',
+            params: {'file': file},
+          ),
+          null => e.message,
+        },
       );
     } on Object catch (e) {
       tomShowNotice(messenger, kind: 'todo-relocation', message: '$e');
@@ -873,10 +1011,9 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
     if (!controller.editable) return;
     final ids = await controller.folderIds();
     if (!context.mounted) return;
-    final todo = await showDialog<TomItem>(
-      context: context,
-      builder: (context) =>
-          _AddTodoDialog(controller: controller, folderIds: ids),
+    final todo = await _dialog<TomItem>(
+      context,
+      (context) => _AddTodoDialog(controller: controller, folderIds: ids),
     );
     if (todo == null || !mounted) return;
     controller.add(todo);
@@ -889,8 +1026,8 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
 }
 
 /// the file-level keys, shown and edited above the list.
-class _HeaderPanel extends StatelessWidget {
-  const _HeaderPanel({required this.controller, this.lockedTooltip});
+class _HeaderPanel extends TomStatelessWidget {
+  _HeaderPanel({required this.controller, this.lockedTooltip});
 
   final TomTodoFileController controller;
 
@@ -898,23 +1035,27 @@ class _HeaderPanel extends StatelessWidget {
   final String? lockedTooltip;
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final header = controller.file!.header;
     final editable = controller.editable;
+    final scope = TomScope.current;
     String text(String key) => header[key]?.toString() ?? '';
-    Widget field(String key, String label, {double width = 160}) => SizedBox(
-      width: width,
-      child: _CommitField(
-        key: Key('tom-todo-file-header-$key'),
-        label: label,
-        value: text(key),
-        readOnly: !editable,
-        onCommit: (v) =>
-            controller.setFileKey(key, v.trim().isEmpty ? null : v.trim()),
-      ),
-    );
-    final scope = header['scope'];
+    Widget field(String key, _FieldBuilder build, {double width = 160}) =>
+        SizedBox(
+          width: width,
+          child: _CommitField(
+            key: Key('tom-todo-file-header-$key'),
+            value: text(key),
+            readOnly: !editable,
+            onCommit: (v) =>
+                controller.setFileKey(key, v.trim().isEmpty ? null : v.trim()),
+            field: build,
+          ),
+        );
+    const dense = InputDecoration(isDense: true);
+    final fileScope = header['scope'];
     final references = header['references'];
+    final referenceCount = references is List ? references.length : 0;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
       child: Wrap(
@@ -922,25 +1063,65 @@ class _HeaderPanel extends StatelessWidget {
         runSpacing: 4,
         crossAxisAlignment: WrapCrossAlignment.end,
         children: [
-          field('quest', 'Quest'),
-          field('author', 'Author'),
-          field('created', 'Created', width: 110),
-          field('updated', 'Updated', width: 110),
+          field(
+            'quest',
+            (controller, focus, submit) => TomTextField(
+              tomId: 'todoFile.header.questField',
+              controller: controller,
+              focusNode: focus,
+              readOnly: !editable,
+              decoration: dense,
+              onSubmitted: submit,
+            ),
+          ),
+          field(
+            'author',
+            (controller, focus, submit) => TomTextField(
+              tomId: 'todoFile.header.authorField',
+              controller: controller,
+              focusNode: focus,
+              readOnly: !editable,
+              decoration: dense,
+              onSubmitted: submit,
+            ),
+          ),
+          field(
+            'created',
+            (controller, focus, submit) => TomTextField(
+              tomId: 'todoFile.header.createdField',
+              controller: controller,
+              focusNode: focus,
+              readOnly: !editable,
+              decoration: dense,
+              onSubmitted: submit,
+            ),
+            width: 110,
+          ),
+          field(
+            'updated',
+            (controller, focus, submit) => TomTextField(
+              tomId: 'todoFile.header.updatedField',
+              controller: controller,
+              focusNode: focus,
+              readOnly: !editable,
+              decoration: dense,
+              onSubmitted: submit,
+            ),
+            width: 110,
+          ),
           _lockedIf(
             lockedTooltip,
-            TextButton.icon(
+            TomTextButton(
               key: const Key('tom-todo-file-header-more'),
+              tomId: 'todoFile.header.scopeButton',
+              params: {
+                'scope': fileScope is Map && fileScope.isNotEmpty ? true : null,
+                'references': referenceCount > 0 ? referenceCount : null,
+              },
               onPressed: editable
-                  ? () => unawaited(_editScope(context, controller))
+                  ? () => unawaited(_editScope(context, controller, scope))
                   : null,
               icon: const Icon(Icons.tune, size: 16),
-              label: Text(
-                [
-                  if (scope is Map && scope.isNotEmpty) 'Scope',
-                  if (references is List && references.isNotEmpty)
-                    '${references.length} references',
-                ].join(', ').ifEmpty('Scope and references…'),
-              ),
             ),
           ),
         ],
@@ -949,33 +1130,32 @@ class _HeaderPanel extends StatelessWidget {
   }
 }
 
-extension on String {
-  String ifEmpty(String other) => isEmpty ? other : this;
-}
-
 /// [child] under [tooltip], or bare when there is none.
 Widget _lockedIf(String? tooltip, Widget child) =>
     tooltip == null ? child : Tooltip(message: tooltip, child: child);
 
-/// The file's scope and references in one dialog.
+/// The file's scope and references in one dialog, its widgets and history
+/// label under [scope].
 Future<void> _editScope(
   BuildContext context,
   TomTodoFileController controller,
+  TomScope scope,
 ) async {
   if (!controller.editable) return;
+  final texts = TomTexts(scope);
   final header = controller.file!.header;
   final scopeMap = header['scope'];
-  final scope = scopeMap is Map
+  final todoScope = scopeMap is Map
       ? TomTodoScope.fromMap(scopeMap)
       : TomTodoScope();
   final refs = [
     for (final r in (header['references'] as List? ?? const []))
       if (r is Map) TomTodoReference.fromMap(r),
   ];
-  final projects = TextEditingController(text: scope.projects.join(', '));
-  final module = TextEditingController(text: scope.module ?? '');
-  final area = TextEditingController(text: scope.area ?? '');
-  final files = TextEditingController(text: scope.files.join('\n'));
+  final projects = TextEditingController(text: todoScope.projects.join(', '));
+  final module = TextEditingController(text: todoScope.module ?? '');
+  final area = TextEditingController(text: todoScope.area ?? '');
+  final files = TextEditingController(text: todoScope.files.join('\n'));
   final references = TextEditingController(
     text: [
       for (final r in refs)
@@ -988,60 +1168,55 @@ Future<void> _editScope(
   try {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        key: const Key('tom-todo-file-scope-dialog'),
-        title: const Text('Scope and references'),
-        content: SizedBox(
-          width: 520,
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              TextField(
-                controller: projects,
-                decoration: const InputDecoration(
-                  labelText: 'Projects (comma-separated)',
+      builder: (context) => scope.runInScope(
+        () => TomAlertDialog(
+          key: const Key('tom-todo-file-scope-dialog'),
+          tomId: 'todoFile.scopeDialog',
+          content: SizedBox(
+            width: 520,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                TomTextField(
+                  tomId: 'todoFile.scope.projectsField',
+                  controller: projects,
                 ),
-              ),
-              TextField(
-                controller: module,
-                decoration: const InputDecoration(labelText: 'Module'),
-              ),
-              TextField(
-                controller: area,
-                decoration: const InputDecoration(labelText: 'Area'),
-              ),
-              TextField(
-                controller: files,
-                maxLines: 4,
-                minLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Files, one per line',
+                TomTextField(
+                  tomId: 'todoFile.scope.moduleField',
+                  controller: module,
                 ),
-              ),
-              TextField(
-                key: const Key('tom-todo-file-references'),
-                controller: references,
-                maxLines: 6,
-                minLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'References, one per line',
-                  helperText: 'A path or URL, then " — " and a description',
+                TomTextField(
+                  tomId: 'todoFile.scope.areaField',
+                  controller: area,
                 ),
-              ),
-            ],
+                TomTextField(
+                  tomId: 'todoFile.scope.filesField',
+                  controller: files,
+                  maxLines: 4,
+                  minLines: 2,
+                ),
+                TomTextField(
+                  key: const Key('tom-todo-file-references'),
+                  tomId: 'todoFile.scope.referencesField',
+                  controller: references,
+                  maxLines: 6,
+                  minLines: 2,
+                ),
+              ],
+            ),
           ),
+          actions: [
+            TomTextButton(
+              tomId: 'common.cancelButton',
+              onPressed: () => Navigator.pop(context, false),
+            ),
+            TomFilledButton(
+              key: const Key('tom-todo-file-scope-apply'),
+              tomId: 'todoFile.applyButton',
+              onPressed: () => Navigator.pop(context, true),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('tom-todo-file-scope-apply'),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Apply'),
-          ),
-        ],
       ),
     );
     if (ok != true) return;
@@ -1057,7 +1232,7 @@ Future<void> _editScope(
         for (final f in files.text.split('\n'))
           if (f.trim().isNotEmpty) f.trim(),
       ],
-      path: scope.path,
+      path: todoScope.path,
     );
     final nextRefs = [
       for (final line in references.text.split('\n'))
@@ -1073,7 +1248,10 @@ Future<void> _editScope(
       nextRefs.isEmpty ? null : [for (final r in nextRefs) r.toMap()],
     );
     if (text != controller.session.text) {
-      controller.session.edit(text, 'Edit the file\'s scope and references');
+      controller.session.edit(
+        text,
+        texts.text('history.editScopeMessage.text'),
+      );
     }
   } finally {
     for (final c in [projects, module, area, files, references]) {
@@ -1096,7 +1274,8 @@ TomTodoReference _reference(String line) {
   );
 }
 
-/// The file-level problems — those no single todo carries.
+/// The file-level problems — those no single todo carries. Their words are
+/// the validator's and the schema's.
 class _FileIssues extends StatelessWidget {
   const _FileIssues({required this.controller});
 
@@ -1128,18 +1307,26 @@ class _FileIssues extends StatelessWidget {
   }
 }
 
+/// Builds a commit field's text field over its [controller] and [focus];
+/// [submit] commits.
+typedef _FieldBuilder =
+    Widget Function(
+      TextEditingController controller,
+      FocusNode focus,
+      ValueChanged<String> submit,
+    );
+
 /// A text field that reports its value when the user commits it — Enter or
 /// leaving the field — and shows the stored value otherwise.
-class _CommitField extends StatefulWidget {
-  const _CommitField({
+class _CommitField extends TomStatefulWidget {
+  _CommitField({
     super.key,
-    required this.label,
     required this.value,
     required this.readOnly,
     required this.onCommit,
+    required this.field,
   });
 
-  final String label;
   final String value;
 
   /// Read-only rather than disabled, so the value can still be selected and
@@ -1147,11 +1334,14 @@ class _CommitField extends StatefulWidget {
   final bool readOnly;
   final ValueChanged<String> onCommit;
 
+  /// The text field, built under the field's scope.
+  final _FieldBuilder field;
+
   @override
   State<_CommitField> createState() => _CommitFieldState();
 }
 
-class _CommitFieldState extends State<_CommitField> {
+class _CommitFieldState extends TomState<_CommitField> {
   late final TextEditingController _text = TextEditingController(
     text: widget.value,
   );
@@ -1186,19 +1376,14 @@ class _CommitFieldState extends State<_CommitField> {
   }
 
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: _text,
-    focusNode: _focus,
-    readOnly: widget.readOnly,
-    decoration: InputDecoration(isDense: true, labelText: widget.label),
-    onSubmitted: (_) => _commit(),
-  );
+  Widget buildContent(BuildContext context) =>
+      widget.field(_text, _focus, (_) => _commit());
 }
 
 /// a new todo — its id by the date-code convention, with the
 /// stem-reuse warning, its title and description.
-class _AddTodoDialog extends StatefulWidget {
-  const _AddTodoDialog({required this.controller, required this.folderIds});
+class _AddTodoDialog extends TomStatefulWidget {
+  _AddTodoDialog({required this.controller, required this.folderIds});
 
   final TomTodoFileController controller;
   final Set<String> folderIds;
@@ -1207,7 +1392,7 @@ class _AddTodoDialog extends StatefulWidget {
   State<_AddTodoDialog> createState() => _AddTodoDialogState();
 }
 
-class _AddTodoDialogState extends State<_AddTodoDialog> {
+class _AddTodoDialogState extends TomState<_AddTodoDialog> {
   late final TextEditingController _base = TextEditingController(
     text: widget.controller.suggestedBase(widget.folderIds),
   );
@@ -1229,10 +1414,11 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final id = _id;
     final scheme = Theme.of(context).colorScheme;
     final duplicate = id != null && widget.folderIds.contains(id);
+    // The model's warning, in its words.
     final warning = id == null
         ? null
         : tomTodoStemReuseWarning(id, tomTodoStemReuse(id, widget.folderIds));
@@ -1241,48 +1427,54 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
         !duplicate &&
         _title.text.trim().isNotEmpty &&
         _description.text.trim().isNotEmpty;
-    return AlertDialog(
+    final idStyle = Theme.of(context).textTheme.bodyMedium;
+    return TomAlertDialog(
       key: const Key('tom-todo-file-add-dialog'),
-      title: const Text('Add todo'),
+      tomId: 'todoFile.addDialog',
       content: SizedBox(
         width: 520,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
+            TomTextField(
               key: const Key('tom-todo-file-add-base'),
+              tomId: 'todoFile.add.baseField',
               controller: _base,
-              decoration: const InputDecoration(
-                labelText: 'Base id',
-                helperText: 'Letters and digits; the date code is added',
-              ),
               onChanged: (_) => setState(() {}),
             ),
-            TextField(
+            TomTextField(
               key: const Key('tom-todo-file-add-title'),
+              tomId: 'todoFile.add.titleField',
               controller: _title,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Title'),
               onChanged: (_) => setState(() {}),
             ),
-            TextField(
+            TomTextField(
               key: const Key('tom-todo-file-add-description'),
+              tomId: 'todoFile.add.descriptionField',
               controller: _description,
               minLines: 2,
               maxLines: 6,
-              decoration: const InputDecoration(labelText: 'Description'),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 12),
-            Text(
-              id == null ? 'The base id is not valid.' : 'Id: $id',
-              key: const Key('tom-todo-file-add-id'),
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
+            if (id == null)
+              TomText(
+                key: const Key('tom-todo-file-add-id'),
+                tomId: 'todoFile.add.invalidBaseText',
+                style: idStyle,
+              )
+            else
+              TomText(
+                key: const Key('tom-todo-file-add-id'),
+                tomId: 'todoFile.add.idText',
+                params: {'id': id},
+                style: idStyle,
+              ),
             if (duplicate)
-              Text(
-                'This id is already used in this folder.',
+              TomText(
+                tomId: 'todoFile.add.duplicateText',
                 style: TextStyle(color: scheme.error),
               ),
             if (warning != null)
@@ -1295,12 +1487,13 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        TomTextButton(
+          tomId: 'common.cancelButton',
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
+        TomFilledButton(
           key: const Key('tom-todo-file-add-confirm'),
+          tomId: 'todoFile.add.addButton',
           onPressed: !ready
               ? null
               : () => Navigator.pop(
@@ -1311,7 +1504,6 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
                     description: _description.text.trim(),
                   ),
                 ),
-          child: const Text('Add'),
         ),
       ],
     );
@@ -1320,12 +1512,12 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
 
 /// A todo file's YAML source: the file's text, edited through its session as
 /// the todos are, so the list and the source share the file's one history.
+///
+/// Its history label is read under the scope it is constructed in (the
+/// package's own, [tomTodoUiScope], when that is none).
 class TomTodoFileSource extends StatelessWidget {
-  const TomTodoFileSource({
-    super.key,
-    required this.host,
-    this.readOnly = false,
-  });
+  TomTodoFileSource({super.key, required this.host, this.readOnly = false})
+    : _scope = tomTodoUiScopeFor(TomScope.current);
 
   final TomFileEditorHost host;
 
@@ -1333,24 +1525,38 @@ class TomTodoFileSource extends StatelessWidget {
   /// and searched but takes no edit, and its undo keys do nothing.
   final bool readOnly;
 
+  final TomScope _scope;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: TomFileSessionListenable(host.session),
     builder: (context, _) {
       final session = host.session;
       final locked = readOnly || session.readOnlyReason != null;
-      return TomTextSource(
-        key: const Key('tom-todo-file-source'),
-        highlighter: tomYamlSourceHighlighter(Theme.of(context).colorScheme),
-        text: session.text,
-        readOnly: locked,
-        onChanged: (text) {
-          if (locked) return;
-          session.edit(text, 'Edit ${host.name}', group: 'typing');
-        },
-        onUndo: locked ? null : () => unawaited(host.undo(context)),
-        onRedo: locked ? null : () => unawaited(host.redo(context)),
-        onSelectionMoved: session.endGesture,
+      final texts = TomTexts(_scope);
+      // tom_file_editors' source view, made in its package's scope, where the
+      // hosts mount its words.
+      return TomFileEditorTexts.atRoot(
+        () => TomTextSource(
+          key: const Key('tom-todo-file-source'),
+          highlighter: tomYamlSourceHighlighter(Theme.of(context).colorScheme),
+          text: session.text,
+          readOnly: locked,
+          onChanged: (text) {
+            if (locked) return;
+            session.edit(
+              text,
+              texts.text(
+                'history.editSourceMessage.text',
+                params: {'name': host.name},
+              ),
+              group: 'typing',
+            );
+          },
+          onUndo: locked ? null : () => unawaited(host.undo(context)),
+          onRedo: locked ? null : () => unawaited(host.redo(context)),
+          onSelectionMoved: session.endGesture,
+        ),
       );
     },
   );

@@ -377,6 +377,7 @@ class _TomTodoChecklistState extends TomState<TomTodoChecklist> {
     final edited = await showTomTodoDetails(
       context,
       todo: item,
+      scope: widget.constructionScope,
       candidates: widget.candidates?.call() ?? const [],
       author: widget.author,
       agentOffers: widget.agentOffers?.call(),

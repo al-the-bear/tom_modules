@@ -249,7 +249,12 @@ void main() {
           ),
           findsOneWidget,
         );
-        final save = tester.widget<FilledButton>(_key('tom-todo-details-save'));
+        final save = tester.widget<FilledButton>(
+          find.descendant(
+            of: _key('tom-todo-details-save'),
+            matching: find.byType(FilledButton),
+          ),
+        );
         expect(save.onPressed, isNull);
         await tester.tap(_key('tom-todo-details-cancel'));
         await tester.pumpAndSettle();

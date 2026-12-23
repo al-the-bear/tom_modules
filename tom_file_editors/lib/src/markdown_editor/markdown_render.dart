@@ -12,6 +12,9 @@
 /// a file's scrolling, selectable page; [TomMarkdownBody] is the body alone,
 /// in the document style or, with `compact`, in the denser style of a model's
 /// answer in the AI trail or a todo's notes.
+///
+/// The few words the renderer adds (an image it cannot draw) are
+/// `tom_file_editors`' texts, read under the scope it is constructed in.
 library;
 
 import 'dart:typed_data';
@@ -19,6 +22,8 @@ import 'dart:typed_data';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:markdown/markdown.dart' as md;
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart' show TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_text_highlight/tom_text_highlight.dart';
 
 import 'package:tom_ui_support/tom_ui_support.dart';
@@ -30,8 +35,8 @@ typedef TomMarkdownImageLoader = Future<Uint8List?> Function(String src);
 
 /// A Markdown file's rendered page: [TomMarkdownBody] in the document style,
 /// scrolling and selectable.
-class TomMarkdownRendered extends StatelessWidget {
-  const TomMarkdownRendered({
+class TomMarkdownRendered extends TomStatelessWidget {
+  TomMarkdownRendered({
     super.key,
     required this.markdown,
     this.images,
@@ -56,19 +61,19 @@ class TomMarkdownRendered extends StatelessWidget {
   final List<GlobalKey>? headingKeys;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-        key: const Key('tom-markdown-rendered'),
-        controller: controller,
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-        child: SelectionArea(
-          child: TomMarkdownBody(
-            markdown: markdown,
-            images: images,
-            onLink: onLink,
-            headingKeys: headingKeys,
-          ),
-        ),
-      );
+  Widget buildContent(BuildContext context) => SingleChildScrollView(
+    key: const Key('tom-markdown-rendered'),
+    controller: controller,
+    padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+    child: SelectionArea(
+      child: TomMarkdownBody(
+        markdown: markdown,
+        images: images,
+        onLink: onLink,
+        headingKeys: headingKeys,
+      ),
+    ),
+  );
 }
 
 /// [markdown] rendered as a column of widgets, without a scroll view and
@@ -78,8 +83,8 @@ class TomMarkdownRendered extends StatelessWidget {
 /// a rule under the first two levels, wide gaps. `compact` draws a short text
 /// inside another surface — a model's answer, a todo's notes: body text at
 /// the surface's size, headings without rules, narrow gaps.
-class TomMarkdownBody extends StatefulWidget {
-  const TomMarkdownBody({
+class TomMarkdownBody extends TomStatefulWidget {
+  TomMarkdownBody({
     super.key,
     required this.markdown,
     this.images,
@@ -107,8 +112,12 @@ class TomMarkdownBody extends StatefulWidget {
   State<TomMarkdownBody> createState() => _BodyState();
 }
 
-class _BodyState extends State<TomMarkdownBody> {
+class _BodyState extends TomState<TomMarkdownBody> {
   final List<TapGestureRecognizer> _recognizers = [];
+
+  /// The renderer's own words, read under the scope the body was
+  /// constructed in.
+  late final TomTexts _texts = TomTexts(widget.constructionScope);
 
   @override
   void dispose() {
@@ -124,7 +133,7 @@ class _BodyState extends State<TomMarkdownBody> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     _clearRecognizers();
     final lines = widget.markdown
         .split('\n')
@@ -139,6 +148,7 @@ class _BodyState extends State<TomMarkdownBody> {
     keys?.clear();
     final painter = _Painter(
       context: context,
+      texts: _texts,
       images: widget.images,
       onLink: widget.onLink,
       recognizers: _recognizers,
@@ -163,15 +173,17 @@ class _BodyState extends State<TomMarkdownBody> {
 class _Painter {
   _Painter({
     required this.context,
+    required this.texts,
     required this.images,
     required this.onLink,
     required this.recognizers,
     required this.headingKeys,
     this.compact = false,
-  })  : theme = Theme.of(context),
-        scheme = Theme.of(context).colorScheme;
+  }) : theme = Theme.of(context),
+       scheme = Theme.of(context).colorScheme;
 
   final BuildContext context;
+  final TomTexts texts;
   final TomMarkdownImageLoader? images;
   final ValueChanged<String>? onLink;
   final List<TapGestureRecognizer> recognizers;
@@ -194,55 +206,62 @@ class _Painter {
 
   TextStyle get _body => compact
       ? theme.textTheme.bodyMedium!.copyWith(color: scheme.onSurface)
-      : theme.textTheme.bodyLarge!
-          .copyWith(color: scheme.onSurface, height: 1.45);
+      : theme.textTheme.bodyLarge!.copyWith(
+          color: scheme.onSurface,
+          height: 1.45,
+        );
 
   TextStyle get _mono => _body.copyWith(
-      fontFamily: 'monospace',
-      fontSize: (_body.fontSize ?? 14) * 0.9,
-      height: 1.35);
+    fontFamily: 'monospace',
+    fontSize: (_body.fontSize ?? 14) * 0.9,
+    height: 1.35,
+  );
 
   Widget muted(String text, {Key? key, bool monospace = false}) => Container(
-        key: key,
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Text(
-          text,
-          style: (monospace ? _mono : theme.textTheme.bodySmall!)
-              .copyWith(color: scheme.onSurfaceVariant),
-        ),
-      );
+    key: key,
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(
+      color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
+      borderRadius: BorderRadius.circular(4),
+    ),
+    child: Text(
+      text,
+      style: (monospace ? _mono : theme.textTheme.bodySmall!).copyWith(
+        color: scheme.onSurfaceVariant,
+      ),
+    ),
+  );
 
   bool _isComment(String text) => text.trimLeft().startsWith('<!--');
 
   static final RegExp _detailsOpen = RegExp(
-      r'^<details(?:\s[^>]*)?>\s*<summary>(.*?)</summary>\s*$',
-      dotAll: true);
+    r'^<details(?:\s[^>]*)?>\s*<summary>(.*?)</summary>\s*$',
+    dotAll: true,
+  );
 
   /// `<details><summary>…</summary>` as the label it is — the AI trail writes
   /// one above every tool result — rather than as the tags. The content stays
   /// shown: this view is read-only, and a fold would hide what is being read.
   Widget _summary(String label) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          key: _key('details'),
-          children: [
-            Icon(Icons.arrow_drop_down, size: 18, color: scheme.onSurfaceVariant),
-            const SizedBox(width: 2),
-            Expanded(
-              child: Text(
-                label.trim(),
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant),
-              ),
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      key: _key('details'),
+      children: [
+        Icon(Icons.arrow_drop_down, size: 18, color: scheme.onSurfaceVariant),
+        const SizedBox(width: 2),
+        Expanded(
+          child: Text(
+            label.trim(),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurfaceVariant,
             ),
-          ],
+          ),
         ),
-      );
+      ],
+    ),
+  );
 
   List<Widget> block(md.Node node, int depth) {
     if (node is md.Text) {
@@ -265,28 +284,30 @@ class _Painter {
         final level = int.parse(node.tag.substring(1));
         final key = GlobalKey();
         headingKeys?.add(key);
-        final style = (compact
-                ? switch (level) {
-                    1 => theme.textTheme.titleLarge,
-                    2 => theme.textTheme.titleMedium,
-                    _ => theme.textTheme.titleSmall,
-                  }
-                : switch (level) {
-                    1 => theme.textTheme.headlineMedium,
-                    2 => theme.textTheme.headlineSmall,
-                    3 => theme.textTheme.titleLarge,
-                    4 => theme.textTheme.titleMedium,
-                    _ => theme.textTheme.titleSmall,
-                  })!
-            .copyWith(color: scheme.onSurface, fontWeight: FontWeight.w600);
+        final style =
+            (compact
+                    ? switch (level) {
+                        1 => theme.textTheme.titleLarge,
+                        2 => theme.textTheme.titleMedium,
+                        _ => theme.textTheme.titleSmall,
+                      }
+                    : switch (level) {
+                        1 => theme.textTheme.headlineMedium,
+                        2 => theme.textTheme.headlineSmall,
+                        3 => theme.textTheme.titleLarge,
+                        4 => theme.textTheme.titleMedium,
+                        _ => theme.textTheme.titleSmall,
+                      })!
+                .copyWith(color: scheme.onSurface, fontWeight: FontWeight.w600);
         return [
           Padding(
             key: key,
             padding: compact
                 ? const EdgeInsets.only(top: 6, bottom: 2)
                 : EdgeInsets.only(top: level <= 2 ? 18 : 12, bottom: 6),
-            child: Text.rich(TextSpan(
-                style: style, children: _inlines(node.children, style))),
+            child: Text.rich(
+              TextSpan(style: style, children: _inlines(node.children, style)),
+            ),
           ),
           if (!compact && level <= 2)
             Divider(height: 1, color: scheme.outlineVariant),
@@ -303,7 +324,8 @@ class _Painter {
             padding: const EdgeInsets.only(left: 12),
             decoration: BoxDecoration(
               border: Border(
-                  left: BorderSide(color: scheme.outlineVariant, width: 4)),
+                left: BorderSide(color: scheme.outlineVariant, width: 4),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -366,39 +388,47 @@ class _Painter {
 
       for (final c in children) {
         if (c is md.Element &&
-            const {'p', 'ul', 'ol', 'pre', 'blockquote', 'table'}
-                .contains(c.tag)) {
+            const {
+              'p',
+              'ul',
+              'ol',
+              'pre',
+              'blockquote',
+              'table',
+            }.contains(c.tag)) {
           flush();
-          blocks.addAll(c.tag == 'p'
-              ? [_paragraph(c.children)]
-              : block(c, depth + 1));
+          blocks.addAll(
+            c.tag == 'p' ? [_paragraph(c.children)] : block(c, depth + 1),
+          );
         } else {
           inline.add(c);
         }
       }
       flush();
-      items.add(Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 28,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Align(alignment: Alignment.topRight, child: marker),
+      items.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 28,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Align(alignment: Alignment.topRight, child: marker),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: blocks,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: blocks,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ));
+      );
     }
     return Padding(
       padding: EdgeInsets.only(left: depth == 0 ? 0 : 4),
@@ -413,10 +443,14 @@ class _Painter {
     final codeNode = (pre.children ?? const <md.Node>[])
         .whereType<md.Element>()
         .firstOrNull;
-    final source = (codeNode?.textContent ?? pre.textContent)
-        .replaceFirst(RegExp(r'\n$'), '');
-    final language =
-        codeNode?.attributes['class']?.replaceFirst('language-', '');
+    final source = (codeNode?.textContent ?? pre.textContent).replaceFirst(
+      RegExp(r'\n$'),
+      '',
+    );
+    final language = codeNode?.attributes['class']?.replaceFirst(
+      'language-',
+      '',
+    );
     return Container(
       key: _key('code'),
       width: double.infinity,
@@ -485,20 +519,21 @@ class _Painter {
 
   Widget _table(md.Element table) {
     final rows = <md.Element>[];
-    for (final section in (table.children ?? const <md.Node>[])
-        .whereType<md.Element>()) {
-      rows.addAll((section.children ?? const <md.Node>[])
-          .whereType<md.Element>());
+    for (final section
+        in (table.children ?? const <md.Node>[]).whereType<md.Element>()) {
+      rows.addAll(
+        (section.children ?? const <md.Node>[]).whereType<md.Element>(),
+      );
     }
     if (rows.isEmpty) return const SizedBox.shrink();
     final columns = rows
         .map((r) => (r.children ?? const []).whereType<md.Element>().length)
         .fold(0, (a, b) => a > b ? a : b);
     TextAlign alignOf(md.Element cell) => switch (cell.attributes['align']) {
-          'center' => TextAlign.center,
-          'right' => TextAlign.right,
-          _ => TextAlign.left,
-        };
+      'center' => TextAlign.center,
+      'right' => TextAlign.right,
+      _ => TextAlign.left,
+    };
     return SingleChildScrollView(
       key: _key('table'),
       scrollDirection: Axis.horizontal,
@@ -508,32 +543,39 @@ class _Painter {
         children: [
           for (final row in rows)
             TableRow(
-              decoration: (row.children ?? const [])
-                      .whereType<md.Element>()
-                      .any((c) => c.tag == 'th')
+              decoration:
+                  (row.children ?? const []).whereType<md.Element>().any(
+                    (c) => c.tag == 'th',
+                  )
                   ? BoxDecoration(color: scheme.surfaceContainerHighest)
                   : null,
               children: [
                 for (var i = 0; i < columns; i++)
-                  Builder(builder: (context) {
-                    final cells =
-                        (row.children ?? const []).whereType<md.Element>().toList();
-                    if (i >= cells.length) return const SizedBox.shrink();
-                    final cell = cells[i];
-                    final style = cell.tag == 'th'
-                        ? _body.copyWith(fontWeight: FontWeight.w600)
-                        : _body;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      child: Text.rich(
-                        TextSpan(
+                  Builder(
+                    builder: (context) {
+                      final cells = (row.children ?? const [])
+                          .whereType<md.Element>()
+                          .toList();
+                      if (i >= cells.length) return const SizedBox.shrink();
+                      final cell = cells[i];
+                      final style = cell.tag == 'th'
+                          ? _body.copyWith(fontWeight: FontWeight.w600)
+                          : _body;
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        child: Text.rich(
+                          TextSpan(
                             style: style,
-                            children: _inlines(cell.children, style)),
-                        textAlign: alignOf(cell),
-                      ),
-                    );
-                  }),
+                            children: _inlines(cell.children, style),
+                          ),
+                          textAlign: alignOf(cell),
+                        ),
+                      );
+                    },
+                  ),
               ],
             ),
         ],
@@ -544,7 +586,8 @@ class _Painter {
   Widget _image(md.Element img) {
     final src = img.attributes['src'] ?? '';
     final alt = img.attributes['alt'] ?? src;
-    Widget fallback() => muted('[image: $alt]');
+    Widget fallback() =>
+        muted(texts.text('markdown.imageText.label', params: {'alt': alt}));
     final uri = Uri.tryParse(src);
     if (uri == null || src.isEmpty) return fallback();
     if (uri.hasScheme && uri.scheme != 'file') {
@@ -679,24 +722,21 @@ class _LoadedImage extends StatefulWidget {
 
 class _LoadedImageState extends State<_LoadedImage> {
   late final Future<Uint8List?> _bytes = widget.load().then(
-        (bytes) => bytes,
-        onError: (Object _) => null,
-      );
+    (bytes) => bytes,
+    onError: (Object _) => null,
+  );
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
-        future: _bytes,
-        builder: (context, snapshot) {
-          final bytes = snapshot.data;
-          if (bytes == null) {
-            return snapshot.connectionState == ConnectionState.done
-                ? widget.fallback()
-                : const SizedBox(height: 24);
-          }
-          return Image.memory(
-            bytes,
-            errorBuilder: (_, _, _) => widget.fallback(),
-          );
-        },
-      );
+    future: _bytes,
+    builder: (context, snapshot) {
+      final bytes = snapshot.data;
+      if (bytes == null) {
+        return snapshot.connectionState == ConnectionState.done
+            ? widget.fallback()
+            : const SizedBox(height: 24);
+      }
+      return Image.memory(bytes, errorBuilder: (_, _, _) => widget.fallback());
+    },
+  );
 }

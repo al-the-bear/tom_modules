@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.6.0
+
+- A part constructed outside a `tom_todo_ui` scope (at the root, or inside another package's widget such as the board's card) reads its words under the package's own scope at the root (`tomTodoUiScopeFor`). The row's title and the details' tag field draw their hint without a label (`row.titleHintText`, `details.tagHintText`; graded as `row.titleField`, `details.tagField`), so they keep their line. The todo-file editor's source view and the details' Markdown answer are `tom_file_editors`' (`TomFileEditorTexts.atRoot`).
+
+### Texts and grades of the whole package
+
+- The row, its menu and badges, the details editor, the todo-file editor
+  with its dialogs, the aggregate view and the controller's history labels
+  read their words from `lib/resources/tom_todo_ui_en.json` under the scope
+  they are constructed in (sections `row`, `badges`, `status`, `priority`,
+  `details`, `todoFile`, `aggregate`, `history`, `common`), through
+  `tom_flutter_ui` components with a `tomId` and a `TomTexts` captured at
+  construction. The status and priority words of the badges, the filters and
+  the details editor are texts.
+- Their interactive elements are declared in
+  `lib/resources/tom_todo_ui_auth.json` and graded: `none` leaves an element
+  out (a menu entry is not listed), below `full` it takes no input (a menu
+  entry and the row's checkbox are greyed out with the new
+  `common.notPermittedText`). Changing elements are tagged `edit`, deleting
+  a todo also `destructive`, copying `export`.
+- A part constructed outside any scope reads under the package's own scope,
+  `tom_todo_ui` (`tomTodoUiScopeFor`); the details editor's *Agent* section
+  and the agent badges follow the scope of the editor and the row.
+- `showTomTodoDetails` takes `scope`, the scope its words and grades are read
+  under (default the current one).
+- `TomTodoRow`, `TomTodoRowMenu`, `TomTodoBadges`, `TomTodoCopyRow`,
+  `TomTodoFileEditor`, `TomTodoFileSource`, `TomTodoAggregateView` and
+  `TomTodoStatusIcon` capture their scope when constructed: their
+  constructors are no longer `const`. The keys of the row's checkbox and of
+  the editors' buttons are on the Tom components, which build the Flutter
+  `Checkbox` and buttons below them.
+- `TomTodoFileIssue` names a duplicate id (`duplicateId`, `duplicateOf`), and
+  `TomTodoRelocationRefused` an unwritable sibling (`unwritableFile`), so the
+  editor words them itself.
+- The coverage tests check the whole package.
+
 ## 0.5.0
 
 ### Changed — on tom_todo_model 8

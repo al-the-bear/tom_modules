@@ -6,19 +6,58 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
 import 'package:tom_ui_support/tom_ui_support.dart';
 
 import 'todo_agent.dart';
 
+/// The word a status is shown as, read under the scope current now.
+String tomTodoStatusText(TomTexts texts, TomTodoStatus status) =>
+    switch (status) {
+      TomTodoStatus.notStarted => texts.text('status.notStartedText.label'),
+      TomTodoStatus.inProgress => texts.text('status.inProgressText.label'),
+      TomTodoStatus.blocked => texts.text('status.blockedText.label'),
+      TomTodoStatus.decisionNeeded => texts.text(
+        'status.decisionNeededText.label',
+      ),
+      TomTodoStatus.failed => texts.text('status.failedText.label'),
+      TomTodoStatus.waitingForRepeat => texts.text(
+        'status.waitingForRepeatText.label',
+      ),
+      TomTodoStatus.group => texts.text('status.groupText.label'),
+      TomTodoStatus.none => texts.text('status.noneText.label'),
+      TomTodoStatus.completed => texts.text('status.completedText.label'),
+      TomTodoStatus.cancelled => texts.text('status.cancelledText.label'),
+    };
+
+/// The word a priority is shown as; null is no priority.
+String tomTodoPriorityText(TomTexts texts, TomTodoPriority? priority) =>
+    switch (priority) {
+      null => texts.text('priority.noneText.label'),
+      TomTodoPriority.low => texts.text('priority.lowText.label'),
+      TomTodoPriority.medium => texts.text('priority.mediumText.label'),
+      TomTodoPriority.high => texts.text('priority.highText.label'),
+      TomTodoPriority.critical => texts.text('priority.criticalText.label'),
+    };
+
 /// The facet badges of one todo item — whose it is, priority, due, estimate,
 /// tags, what it waits on and what waits on it. Renders nothing when the item
 /// has none of them.
+///
+/// Its words are read under the scope it is constructed in (the package's
+/// own, [tomTodoUiScope], when that is none): the status and priority words,
+/// the tooltips.
 class TomTodoBadges extends StatelessWidget {
-  const TomTodoBadges({super.key, required this.item});
+  TomTodoBadges({super.key, required this.item})
+    : _scope = tomTodoUiScopeFor(TomScope.current);
 
   final TomItem item;
+
+  final TomScope _scope;
 
   /// Whether [status] wears a badge: every status the checkbox cannot
   /// express. `not-started` and `completed` are already visible as the
@@ -48,32 +87,50 @@ class TomTodoBadges extends StatelessWidget {
     TomTodoPriority.critical => Colors.red,
   };
 
+  static bool _hasNotes(TomItem item) =>
+      (item.description ?? '').trim().isNotEmpty ||
+      (item.notes ?? '').trim().isNotEmpty;
+
   /// Whether [item] wears any badge — what a row asks before giving the
   /// badges a line of their own.
-  static bool hasAny(TomItem item) => _badgesOf(item).isNotEmpty;
+  static bool hasAny(TomItem item) =>
+      (item.workflow?.userAction ?? false) ||
+      _badgesStatus(item.status) ||
+      item.priority != null ||
+      item.due != null ||
+      item.estimate != null ||
+      item.tags.isNotEmpty ||
+      item.hasBlocker ||
+      item.hasOpenDecision ||
+      _hasNotes(item) ||
+      item.blocking.isNotEmpty ||
+      item.dependencies.isNotEmpty ||
+      TomTodoAgentBadges.hasAny(item);
 
   @override
-  Widget build(BuildContext context) {
-    final badges = _badgesOf(item);
-    if (badges.isEmpty) return const SizedBox.shrink();
-    return Wrap(spacing: 4, runSpacing: 2, children: badges);
-  }
+  Widget build(BuildContext context) => _scope.runInScope(() {
+    if (!hasAny(item)) return const SizedBox.shrink();
+    return Wrap(spacing: 4, runSpacing: 2, children: _badges(TomTexts()));
+  });
 
-  static List<Widget> _badgesOf(TomItem item) => <Widget>[
+  List<Widget> _badges(TomTexts texts) => <Widget>[
     // The user's to do: an agent only prepares and reports, and a queue
     // walk passes it by (`user_action`). The VS Code extension marks it 👤;
     // the same mark here, so a todo reads the same in every host.
     if (item.workflow?.userAction ?? false)
-      Tooltip(
+      TomTooltip(
         key: Key('tom-todo-user-action-${item.id}'),
-        message: 'Yours to do',
+        tomId: 'badges.userActionTooltip',
         child: const TomTodoBadgeChip(text: '👤', color: Colors.purple),
       ),
     if (_badgesStatus(item.status))
-      TomTodoBadgeChip(text: item.status.wire, color: Colors.purple),
+      TomTodoBadgeChip(
+        text: tomTodoStatusText(texts, item.status),
+        color: Colors.purple,
+      ),
     if (item.priority != null)
       TomTodoBadgeChip(
-        text: item.priority!.wire,
+        text: tomTodoPriorityText(texts, item.priority),
         color: _priorityColor(item.priority!),
       ),
     if (item.due != null)
@@ -99,9 +156,12 @@ class TomTodoBadges extends StatelessWidget {
         key: Key('tom-todo-has-blockers-${item.id}'),
         message: [
           if (item.blockedBy.isNotEmpty)
-            'Blocked by ${item.blockedBy.length} '
-                '${item.blockedBy.length == 1 ? 'todo' : 'todos'}',
-          for (final condition in item.blockedUntil) 'Until $condition',
+            texts.count('badges.blockedByMessage', item.blockedBy.length),
+          for (final condition in item.blockedUntil)
+            texts.text(
+              'badges.blockedUntilMessage.text',
+              params: {'condition': condition},
+            ),
         ].join('\n'),
         child: TomTodoBadgeChip(
           text: '${item.blockedBy.length + item.blockedUntil.length}',
@@ -123,13 +183,12 @@ class TomTodoBadges extends StatelessWidget {
           icon: Icons.help_outline,
         ),
       ),
-    if ((item.description ?? '').trim().isNotEmpty ||
-        (item.notes ?? '').trim().isNotEmpty)
-      Tooltip(
+    if (_hasNotes(item))
+      TomTooltip(
         key: Key('tom-todo-has-description-${item.id}'),
-        message: 'Has a description or notes',
-        child: const TomTodoBadgeChip(
-          text: 'notes',
+        tomId: 'badges.descriptionTooltip',
+        child: TomTodoBadgeChip(
+          text: texts.text('badges.notesText.label'),
           color: Colors.brown,
           icon: Icons.notes,
         ),
@@ -141,8 +200,7 @@ class TomTodoBadges extends StatelessWidget {
       Tooltip(
         key: Key('tom-todo-blocks-${item.id}'),
         message: [
-          'Blocks ${item.blocking.length} '
-              '${item.blocking.length == 1 ? 'todo' : 'todos'}:',
+          texts.count('badges.blocksMessage', item.blocking.length),
           ...item.blocking,
         ].join('\n'),
         child: TomTodoBadgeChip(
@@ -153,19 +211,18 @@ class TomTodoBadges extends StatelessWidget {
     if (item.dependencies.isNotEmpty)
       Tooltip(
         key: Key('tom-todo-has-dependencies-${item.id}'),
-        message:
-            'Depends on ${item.dependencies.length} '
-            '${item.dependencies.length == 1 ? 'todo' : 'todos'}',
+        message: texts.count(
+          'badges.dependsOnMessage',
+          item.dependencies.length,
+        ),
         child: TomTodoBadgeChip(
           text: '${item.dependencies.length}',
           color: Colors.deepOrange,
           icon: Icons.link,
         ),
       ),
-    // The role and the guidelines, under the package's own scope: a row
-    // is built outside the scope of whoever shows it.
-    if (TomTodoAgentBadges.hasAny(item))
-      tomTodoUiScope.runInScope(() => TomTodoAgentBadges(item: item)),
+    // The role and the guidelines, under the same scope.
+    if (TomTodoAgentBadges.hasAny(item)) TomTodoAgentBadges(item: item),
   ];
 }
 

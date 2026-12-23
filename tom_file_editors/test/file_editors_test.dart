@@ -144,6 +144,15 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+/// The [T] the component keyed [key] draws (a Tom component carries the key
+/// itself, the Flutter widget is below it).
+T _inner<T extends Widget>(WidgetTester tester, String key) => tester.widget<T>(
+  find.descendant(
+    of: find.byKey(Key(key)),
+    matching: find.byWidgetPredicate((w) => w is T),
+  ),
+);
+
 TextField _field(WidgetTester tester) =>
     tester.widget<TextField>(find.byKey(const Key('tom-text-source')));
 
@@ -195,10 +204,7 @@ void main() {
         'notes/crlf.txt',
         (host) => TomTextFileEditor(host: host),
       );
-      expect(
-        tester.widget<Text>(find.byKey(const Key('tom-text-format'))).data,
-        'UTF-8 · CRLF',
-      );
+      expect(_inner<Text>(tester, 'tom-text-format').data, 'UTF-8 · CRLF');
       expect(find.byKey(const Key('tom-text-gutter')), findsOneWidget);
       await tester.enterText(
         find.byKey(const Key('tom-text-source')),
@@ -451,25 +457,11 @@ void main() {
         'screen', (tester) async {
       await _open(tester, 'app.env', (host) => TomEnvFileEditor(host: host));
       expect(find.byKey(const Key('tom-env-editor')), findsOneWidget);
-      expect(
-        tester
-            .widget<Switch>(find.byKey(const Key('tom-env-show-values')))
-            .value,
-        isFalse,
-      );
+      expect(_inner<Switch>(tester, 'tom-env-show-values').value, isFalse);
       expect(find.text('Database'), findsOneWidget);
+      expect(_inner<Checkbox>(tester, 'tom-env-active-DB_HOST').value, isTrue);
       expect(
-        tester
-            .widget<Checkbox>(find.byKey(const Key('tom-env-active-DB_HOST')))
-            .value,
-        isTrue,
-      );
-      expect(
-        tester
-            .widget<Checkbox>(
-              find.byKey(const Key('tom-env-active-OLD_PASSWORD')),
-            )
-            .value,
+        _inner<Checkbox>(tester, 'tom-env-active-OLD_PASSWORD').value,
         isFalse,
       );
       expect(
@@ -579,7 +571,7 @@ void main() {
         'never its text', (tester) async {
       await _open(tester, 'bad.env', (host) => TomEnvFileEditor(host: host));
       expect(
-        tester.widget<Text>(find.byKey(const Key('tom-env-unreadable'))).data,
+        _inner<Text>(tester, 'tom-env-unreadable').data,
         'Not readable as an entry: line 2.',
       );
       expect(_screenText(tester).join('\n'), isNot(contains('secretword')));
@@ -640,21 +632,12 @@ void main() {
 
       // Comment out, delete, add: greyed out under the tooltip.
       expect(
-        tester
-            .widget<Checkbox>(find.byKey(const Key('tom-env-active-DB_HOST')))
-            .onChanged,
+        _inner<Checkbox>(tester, 'tom-env-active-DB_HOST').onChanged,
         isNull,
       );
+      expect(_inner<IconButton>(tester, 'tom-env-delete-DB_HOST').tooltip, tip);
       expect(
-        tester
-            .widget<IconButton>(find.byKey(const Key('tom-env-delete-DB_HOST')))
-            .tooltip,
-        tip,
-      );
-      expect(
-        tester
-            .widget<ButtonStyleButton>(find.byKey(const Key('tom-env-add')))
-            .onPressed,
+        _inner<ButtonStyleButton>(tester, 'tom-env-add').onPressed,
         isNull,
       );
       expect(
@@ -720,9 +703,7 @@ void main() {
         isFalse,
       );
       expect(
-        tester
-            .widget<IconButton>(find.byKey(const Key('tom-env-delete-DB_HOST')))
-            .tooltip,
+        _inner<IconButton>(tester, 'tom-env-delete-DB_HOST').tooltip,
         'Delete',
       );
       await tester.tap(find.byKey(const Key('tom-env-delete-DB_HOST')));
@@ -779,7 +760,7 @@ void main() {
     testWidgets('FILE-ED-M8: two of every keyed block render, each with its '
         'own key, and <details><summary> reads as its label', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
+        MaterialApp(
           home: Scaffold(
             body: TomMarkdownRendered(
               markdown:
@@ -827,12 +808,12 @@ void main() {
         return rich.textSpan!.style!.fontSize!;
       }
 
-      await pump(const TomMarkdownRendered(markdown: text));
+      await pump(TomMarkdownRendered(markdown: text));
       expect(find.byType(Divider), findsOneWidget);
       expect(find.byType(SingleChildScrollView), findsOneWidget);
       final page = bodySize();
 
-      await pump(const TomMarkdownBody(markdown: text, compact: true));
+      await pump(TomMarkdownBody(markdown: text, compact: true));
       expect(find.text('Plan'), findsOneWidget);
       expect(find.byType(Divider), findsNothing);
       expect(find.byType(SingleChildScrollView), findsNothing);
