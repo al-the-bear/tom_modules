@@ -2,12 +2,21 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_tool_installer/tom_tool_installer.dart';
+
+import 'tool_installer_ui_scope.dart';
 
 /// A run of a route as the install help shows it: running (with *Stop*), or
 /// ended with its result, and the output as it came.
-class TomInstallRunView extends StatelessWidget {
-  const TomInstallRunView({
+///
+/// Its words are `run.*`; *Stop* (`run.stopButton`) is graded by itself. The
+/// route's label, the tool's name, the exit code, the run's message and its
+/// output are runtime values.
+class TomInstallRunView extends TomStatelessWidget {
+  TomInstallRunView({
     super.key,
     required this.toolName,
     required this.route,
@@ -28,22 +37,39 @@ class TomInstallRunView extends StatelessWidget {
   final VoidCallback? onStop;
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) => tomToolInstallerUiScopeFor(
+    TomScope.current,
+  ).runInScope(() => _view(context, TomTexts(TomScope.current)));
+
+  Widget _view(BuildContext context, TomTexts texts) {
     final theme = Theme.of(context);
     final r = result;
-    final String status;
+    const statusKey = ValueKey('tool-install-status');
+    final Widget status;
     if (r == null) {
-      status = 'Installing with ${route.label}…';
+      status = TomText(
+        key: statusKey,
+        tomId: 'run.runningText',
+        params: {'route': route.label},
+      );
     } else if (r.ok) {
-      status =
-          'The install with ${route.label} finished. Choose Check again to '
-          'use $toolName.';
+      status = TomText(
+        key: statusKey,
+        tomId: 'run.finishedText',
+        params: {'route': route.label, 'tool': toolName},
+      );
     } else {
-      status =
-          'The install with ${route.label} failed (exit ${r.exitCode})'
-          '${r.message == null ? '' : ': ${r.message}'}. '
-          'Check again, or try another route.';
+      status = TomText(
+        key: statusKey,
+        tomId: 'run.failedText',
+        params: {
+          'route': route.label,
+          'exitCode': r.exitCode,
+          'message': r.message,
+        },
+      );
     }
+    final stop = texts.grade('run.stopButton');
     return Card(
       key: const ValueKey('tool-install-run'),
       child: Padding(
@@ -68,17 +94,17 @@ class TomInstallRunView extends StatelessWidget {
                       color: r.ok ? null : theme.colorScheme.error,
                     ),
                   ),
-                Expanded(
-                  child: Text(
-                    status,
-                    key: const ValueKey('tool-install-status'),
-                  ),
-                ),
-                if (r == null && onStop != null)
-                  TextButton(
-                    key: const ValueKey('tool-install-stop'),
-                    onPressed: onStop,
-                    child: const Text('Stop'),
+                Expanded(child: status),
+                if (r == null && onStop != null && stop.isVisible)
+                  tomToolInstallerLockedTip(
+                    stop.isInteractive
+                        ? null
+                        : texts.text('common.notPermittedText.label'),
+                    TomTextButton(
+                      key: const ValueKey('tool-install-stop'),
+                      tomId: 'run.stopButton',
+                      onPressed: stop.isInteractive ? onStop : null,
+                    ),
                   ),
               ],
             ),

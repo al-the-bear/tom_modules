@@ -286,7 +286,7 @@ void main() {
       final categories = result.warnings.where(
         (w) =>
             w.kind == ICalendarWarningKind.droppedProperty &&
-            w.message.contains('CATEGORIES'),
+            '${w.message}'.contains('CATEGORIES'),
       );
       expect(
         categories,
@@ -662,7 +662,7 @@ void main() {
         ),
       );
       expect(
-        result.warnings.where((w) => w.message.contains('VTIMEZONE')),
+        result.warnings.where((w) => '${w.message}'.contains('VTIMEZONE')),
         hasLength(1),
       );
     });

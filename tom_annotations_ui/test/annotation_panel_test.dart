@@ -76,7 +76,7 @@ class _FileHost implements TomAnnotationPanelHost {
   void deliveryFailed(
     TomAnnotationScope scope, {
     required String anchor,
-    required String label,
+    required Object label,
     required Object error,
   }) {}
 

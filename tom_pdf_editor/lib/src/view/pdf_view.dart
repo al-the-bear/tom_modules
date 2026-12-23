@@ -531,7 +531,7 @@ class PdfPageViewState extends State<PdfPageView> {
   }
 
   Future<void> _newNote(int page, Offset at) async {
-    final text = await showPdfNoteDialog(context);
+    final text = await showPdfNoteDialog(context, scope: _c.texts.scope);
     if (text == null || !mounted) return;
     await _c.addNote(
       page,
@@ -542,7 +542,11 @@ class PdfPageViewState extends State<PdfPageView> {
   }
 
   Future<void> _editNote(int page, PdfAnnotation note) async {
-    final text = await showPdfNoteDialog(context, initial: note.contents);
+    final text = await showPdfNoteDialog(
+      context,
+      scope: _c.texts.scope,
+      initial: note.contents,
+    );
     if (text == null || !mounted) return;
     await _c.setNoteText(page, note.id, text);
   }

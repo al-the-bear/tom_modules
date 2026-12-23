@@ -52,7 +52,11 @@ sealed class TomAnnotationEdit {
   /// What the undo menu shows. Supplied by the caller, because "Resolve
   /// comment" and "Edit comment" are the same store call and a user reaching
   /// for undo is looking for the gesture, not the mechanism.
-  final String label;
+  ///
+  /// A `String`, or a text reference of the host's (Webwork's `ForgeText`)
+  /// that the history resolves when it shows the entry: this package is
+  /// below every text-reference type, so it carries the host's as it is.
+  final Object label;
 
   const TomAnnotationEdit({
     required this.store,
@@ -165,7 +169,7 @@ final class TomCommentEdit extends _Edit<TomComment> {
     TomAnnotationStore store,
     String anchor,
     TomComment comment, {
-    String label = 'Add comment',
+    Object label = 'Add comment',
   }) async {
     await store.addComment(anchor, comment);
     return TomCommentEdit(
@@ -201,7 +205,7 @@ final class TomCommentEdit extends _Edit<TomComment> {
     TomAnnotationStore store,
     String anchor,
     TomComment comment, {
-    String label = 'Edit comment',
+    Object label = 'Edit comment',
     DateTime? editedAt,
     String? editor,
   }) async {
@@ -226,7 +230,7 @@ final class TomCommentEdit extends _Edit<TomComment> {
     TomAnnotationStore store,
     String anchor,
     String commentId, {
-    String label = 'Delete comment',
+    Object label = 'Delete comment',
   }) async {
     final previous = _find(store, anchor, commentId);
     if (previous == null) return null;
@@ -295,7 +299,7 @@ final class TomTodoAnnotationEdit extends _Edit<TomAnnotatedTodo> {
     TomAnnotationStore store,
     String anchor,
     TomAnnotatedTodo todo, {
-    String label = 'Add todo',
+    Object label = 'Add todo',
   }) async {
     await store.addTodo(anchor, todo);
     return TomTodoAnnotationEdit(
@@ -320,7 +324,7 @@ final class TomTodoAnnotationEdit extends _Edit<TomAnnotatedTodo> {
     TomAnnotationStore store,
     String anchor,
     TomAnnotatedTodo todo, {
-    String label = 'Edit todo',
+    Object label = 'Edit todo',
     DateTime? editedAt,
     String? editor,
   }) async {
@@ -345,7 +349,7 @@ final class TomTodoAnnotationEdit extends _Edit<TomAnnotatedTodo> {
     TomAnnotationStore store,
     String anchor,
     String todoId, {
-    String label = 'Delete todo',
+    Object label = 'Delete todo',
   }) async {
     final previous = _find(store, anchor, todoId);
     if (previous == null) return null;
@@ -412,7 +416,7 @@ final class TomAppointmentAnnotationEdit extends _Edit<CalendarAppointment> {
     TomAnnotationStore store,
     String anchor,
     CalendarAppointment appointment, {
-    String label = 'Add appointment',
+    Object label = 'Add appointment',
   }) async {
     await store.addAppointment(anchor, appointment);
     return TomAppointmentAnnotationEdit(
@@ -428,7 +432,7 @@ final class TomAppointmentAnnotationEdit extends _Edit<CalendarAppointment> {
     TomAnnotationStore store,
     String anchor,
     CalendarAppointment appointment, {
-    String label = 'Edit appointment',
+    Object label = 'Edit appointment',
   }) async {
     final previous = _find(store, anchor, appointment.id);
     if (previous == null || previous == appointment) return null;
@@ -446,7 +450,7 @@ final class TomAppointmentAnnotationEdit extends _Edit<CalendarAppointment> {
     TomAnnotationStore store,
     String anchor,
     String appointmentId, {
-    String label = 'Delete appointment',
+    Object label = 'Delete appointment',
   }) async {
     final previous = _find(store, anchor, appointmentId);
     if (previous == null) return null;

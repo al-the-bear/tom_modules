@@ -10,9 +10,13 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomAuthState, TomAuthorization, TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
 import 'package:tom_ui_support/tom_ui_support.dart';
+import 'todo_agent.dart';
 import 'todo_badges.dart';
 
 /// One todo rendered as a row: checkbox, title field, badges, row menu, and —
@@ -27,8 +31,13 @@ import 'todo_badges.dart';
 /// Enter ends in the field losing focus, so losing focus is the one commit
 /// path beside Enter, and each stay in the field writes at most once — Enter
 /// then the blur it causes is one write, and so is a tap outside.
-class TomTodoRow extends StatefulWidget {
-  const TomTodoRow({
+///
+/// Its words and grades are read under the scope it is constructed in (the
+/// package's own, [tomTodoUiScope], when that is none): `row.doneCheckbox`
+/// and `row.titleField` below `full` take no input, a menu entry graded
+/// `none` is left out and one below `full` is greyed out.
+class TomTodoRow extends TomStatefulWidget {
+  TomTodoRow({
     super.key,
     this.index,
     required this.item,
@@ -116,6 +125,10 @@ class TomTodoRow extends StatefulWidget {
   /// and absent from the menu there.
   final VoidCallback? onArchive;
 
+  /// The scope it was constructed in, or the package's own at the root.
+  @override
+  TomScope get constructionScope => tomTodoUiScopeFor(super.constructionScope);
+
   @override
   State<TomTodoRow> createState() => _TomTodoRowState();
 
@@ -126,7 +139,7 @@ class TomTodoRow extends StatefulWidget {
   static const double _badgeShare = 0.5;
 }
 
-class _TomTodoRowState extends State<TomTodoRow> {
+class _TomTodoRowState extends TomState<TomTodoRow> {
   /// The text written during the current stay in the field, or null when
   /// nothing has been written since it took the focus. A blur commits only
   /// text that differs from it, so Enter followed by the blur Enter causes
@@ -173,8 +186,9 @@ class _TomTodoRowState extends State<TomTodoRow> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final widget = this.widget;
+    final scope = widget.constructionScope;
     final item = widget.item;
     final readOnly = widget.readOnly;
     final selected = widget.selected;
@@ -185,6 +199,19 @@ class _TomTodoRowState extends State<TomTodoRow> {
     Widget locked(Widget child) => lockedTooltip == null
         ? child
         : Tooltip(message: lockedTooltip, child: child);
+    final texts = TomTexts(scope);
+    // The box reads no text: its grade is asked by its path.
+    final doneGrade = TomAuthorization.resolveAuth(
+      texts.path('row.doneCheckbox'),
+    );
+    final titleGrade = TomAuthorization.resolveAuth(
+      texts.path('row.titleField'),
+    );
+    // Graded below `full`, the box keeps its place, greyed out, and says
+    // why.
+    final doneRefused = doneGrade.isVisible && !doneGrade.isInteractive
+        ? texts.text('common.notPermittedText.label')
+        : null;
     // A todo that is the user's to do has a purple title, as in the VS Code
     // extension, moved until it reads on the surface in either theme.
     final titleColor = (item.workflow?.userAction ?? false)
@@ -196,6 +223,7 @@ class _TomTodoRowState extends State<TomTodoRow> {
             color: titleColor,
           )
         : null;
+    // The title is data, not a text of this package.
     final title = Text(item.headline, style: titleStyle);
 
     return Padding(
@@ -209,59 +237,77 @@ class _TomTodoRowState extends State<TomTodoRow> {
       // row with a due date, an estimate and three tags ran 450 px past a
       // desktop pane's edge (woneqrc7).
       child: LayoutBuilder(
-        builder: (context, constraints) {
+        builder: (context, constraints) => scope.runInScope(() {
           final narrow = constraints.maxWidth < TomTodoRow._stackedBadgesBelow;
           final line = Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               if (selected case final isSelected?)
-                IconButton(
-                  key: Key('todo-select-${item.id}'),
-                  tooltip: isSelected ? 'Deselect' : 'Select',
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    isSelected
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    size: 18,
+                isSelected
+                    ? TomIconButton(
+                        key: Key('todo-select-${item.id}'),
+                        tomId: 'row.deselectIconButton',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.radio_button_checked, size: 18),
+                        onPressed: onSelectedChanged == null
+                            ? null
+                            : () => onSelectedChanged(false),
+                      )
+                    : TomIconButton(
+                        key: Key('todo-select-${item.id}'),
+                        tomId: 'row.selectIconButton',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(
+                          Icons.radio_button_unchecked,
+                          size: 18,
+                        ),
+                        onPressed: onSelectedChanged == null
+                            ? null
+                            : () => onSelectedChanged(true),
+                      ),
+              if (doneGrade.isVisible)
+                _lockedIf(
+                  lockedTooltip ?? doneRefused,
+                  TomCheckbox(
+                    // Keyed per item so the control is addressable rather
+                    // than found by type. Hosts' suites stub this row and key
+                    // it exactly this way; an unkeyed production checkbox
+                    // meant the stub and the real row could not be driven by
+                    // the same finder, which is how the join between them
+                    // went untested.
+                    key: Key('todo-done-${item.id}'),
+                    tomId: 'row.doneCheckbox',
+                    value: item.isDone,
+                    // The checkbox is the `not-started` ↔ `completed` control
+                    // only; the other three statuses come from the row menu,
+                    // so a blocked item's box is unchecked and stays that way
+                    // when clicked into `completed`.
+                    // A group (`status: group`) is no work: it completes when
+                    // its members do, never by its own box.
+                    onChanged:
+                        readOnly || item.isGroup || !doneGrade.isInteractive
+                        ? null
+                        : (_) => widget.onToggleDone(),
                   ),
-                  onPressed: onSelectedChanged == null
-                      ? null
-                      : () => onSelectedChanged(!isSelected),
                 ),
-              locked(
-                Checkbox(
-                  // Keyed per item so the control is addressable rather than found
-                  // by type. Hosts' suites stub this row and key it exactly
-                  // this way; an unkeyed production checkbox meant the
-                  // stub and the real row could not be driven by the same finder,
-                  // which is how the join between them went untested.
-                  key: Key('todo-done-${item.id}'),
-                  value: item.isDone,
-                  // The checkbox is the `not-started` ↔ `completed` control only;
-                  // the other three statuses come from the row menu, so a
-                  // blocked item's box is unchecked and stays that way when clicked
-                  // into `completed`.
-                  // A group (`status: group`) is no work: it completes when its
-                  // members do, never by its own box.
-                  onChanged: readOnly || item.isGroup
-                      ? null
-                      : (_) => widget.onToggleDone(),
-                ),
-              ),
               Expanded(
-                child: readOnly && lockedTooltip == null
+                child:
+                    (readOnly && lockedTooltip == null) || !titleGrade.isVisible
                     ? title
+                    // A hint and no label: a label, even one that never
+                    // floats, takes room above the title and moves it off
+                    // the check box's line. The field is graded as
+                    // `row.titleField`, its hint is `row.titleHintText`.
                     : TextField(
                         controller: widget.controller,
                         focusNode: widget.focusNode,
                         // Locked, the title can still be selected and
                         // copied; the focus listener writes nothing.
-                        readOnly: readOnly,
-                        decoration: const InputDecoration(
+                        readOnly: readOnly || !titleGrade.isInteractive,
+                        decoration: InputDecoration(
                           isDense: true,
                           border: InputBorder.none,
-                          hintText: 'Todo',
+                          hintText: texts.text('row.titleHintText.label'),
                         ),
                         style: titleStyle,
                         // No rich-text toolbar binds to a title — it is a
@@ -273,7 +319,9 @@ class _TomTodoRowState extends State<TomTodoRow> {
                         // addition to* `onSubmitted` on a done action, so one
                         // keypress would run two writes and yield two
                         // inverses for a single user action.
-                        onSubmitted: readOnly ? null : (_) => _submit(),
+                        onSubmitted: readOnly || !titleGrade.isInteractive
+                            ? null
+                            : (_) => _submit(),
                         onTapOutside: (_) => widget.focusNode.unfocus(),
                       ),
               ),
@@ -335,11 +383,15 @@ class _TomTodoRowState extends State<TomTodoRow> {
               ),
             ],
           );
-        },
+        }),
       ),
     );
   }
 }
+
+/// [child] under [tooltip], or bare when there is none.
+Widget _lockedIf(String? tooltip, Widget child) =>
+    tooltip == null ? child : Tooltip(message: tooltip, child: child);
 
 /// The row's menu: the details editor, promotion and deletion.
 ///
@@ -347,8 +399,12 @@ class _TomTodoRowState extends State<TomTodoRow> {
 /// description, dependencies — are edited in the details dialog; a menu that
 /// listed every status and priority as its own entry grew to fifteen entries
 /// and filled the window.
-class TomTodoRowMenu extends StatelessWidget {
-  const TomTodoRowMenu({
+///
+/// Each entry is an element of its own (`row.detailsMenuItem`, ...): graded
+/// `none` it is left out, below `full` it is greyed out with the
+/// not-permitted tooltip.
+class TomTodoRowMenu extends TomStatelessWidget {
+  TomTodoRowMenu({
     super.key,
     this.onDetails,
     this.onPromote,
@@ -371,73 +427,118 @@ class TomTodoRowMenu extends StatelessWidget {
   /// Details and Copy stay enabled.
   final String? readOnlyTooltip;
 
-  PopupMenuItem<void> _item(
-    String key,
-    VoidCallback onTap,
-    IconData icon,
-    String label, {
-    bool changes = false,
-  }) {
-    final refused = changes ? readOnlyTooltip : null;
-    final Widget row = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 16),
-        const SizedBox(width: 8),
-        Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
-      ],
-    );
-    return PopupMenuItem<void>(
-      key: Key(key),
-      enabled: refused == null,
-      onTap: refused == null ? onTap : null,
-      child: refused == null ? row : Tooltip(message: refused, child: row),
+  @override
+  Widget buildContent(BuildContext context) {
+    final scope = TomScope.current;
+    final texts = TomTexts(scope);
+    final notPermitted = texts.text('common.notPermittedText.label');
+    TomAuthState grade(String? path) => TomAuthorization.resolveAuth(path!);
+
+    PopupMenuItem<void>? item(
+      String key,
+      VoidCallback? onTap,
+      IconData icon,
+      String? path,
+      Widget label, {
+      bool changes = false,
+    }) {
+      if (onTap == null) return null;
+      final auth = grade(path);
+      if (!auth.isVisible) return null;
+      final refused = !auth.isInteractive
+          ? notPermitted
+          : (changes ? readOnlyTooltip : null);
+      final Widget row = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16),
+          const SizedBox(width: 8),
+          Flexible(child: label),
+        ],
+      );
+      return PopupMenuItem<void>(
+        key: Key(key),
+        enabled: refused == null,
+        onTap: refused == null ? onTap : null,
+        child: refused == null ? row : Tooltip(message: refused, child: row),
+      );
+    }
+
+    return TomPopupMenuButton<void>(
+      tomId: 'row.optionsSelect',
+      icon: const Icon(Icons.more_horiz, size: 18),
+      itemBuilder: (context) {
+        final details = item(
+          'tom-todo-details',
+          onDetails,
+          Icons.edit_note,
+          TomCtr.resolvePath('row.detailsMenuItem', scope),
+          TomText(
+            tomId: 'row.detailsMenuItem',
+            overflow: TextOverflow.ellipsis,
+          ),
+        );
+        final promote = item(
+          'tom-todo-promote',
+          onPromote,
+          Icons.call_split,
+          TomCtr.resolvePath('row.promoteMenuItem', scope),
+          TomText(
+            tomId: 'row.promoteMenuItem',
+            overflow: TextOverflow.ellipsis,
+          ),
+          changes: true,
+        );
+        final cut = item(
+          'tom-todo-row-cut',
+          onCut,
+          Icons.content_cut,
+          TomCtr.resolvePath('row.cutMenuItem', scope),
+          TomText(tomId: 'row.cutMenuItem', overflow: TextOverflow.ellipsis),
+          changes: true,
+        );
+        final copy = item(
+          'tom-todo-row-copy',
+          onCopy,
+          Icons.content_copy,
+          TomCtr.resolvePath('row.copyMenuItem', scope),
+          TomText(tomId: 'row.copyMenuItem', overflow: TextOverflow.ellipsis),
+        );
+        final archive = item(
+          'tom-todo-archive',
+          onArchive,
+          Icons.archive_outlined,
+          TomCtr.resolvePath('row.archiveMenuItem', scope),
+          TomText(
+            tomId: 'row.archiveMenuItem',
+            overflow: TextOverflow.ellipsis,
+          ),
+          changes: true,
+        );
+        final delete = item(
+          'tom-todo-delete',
+          onDelete,
+          Icons.delete_outline,
+          TomCtr.resolvePath('row.deleteMenuItem', scope),
+          TomText(tomId: 'row.deleteMenuItem', overflow: TextOverflow.ellipsis),
+          changes: true,
+        );
+        final first = [?details, ?promote];
+        final transfer = [?cut, ?copy];
+        final relocation = [?archive, ?delete];
+        return [
+          ...first,
+          if (transfer.isNotEmpty) ...[
+            if (first.isNotEmpty) const PopupMenuDivider(),
+            ...transfer,
+          ],
+          if (relocation.isNotEmpty) ...[
+            if (first.isNotEmpty || transfer.isNotEmpty)
+              const PopupMenuDivider(),
+            ...relocation,
+          ],
+        ];
+      },
     );
   }
-
-  @override
-  Widget build(BuildContext context) => PopupMenuButton<void>(
-    icon: const Icon(Icons.more_horiz, size: 18),
-    tooltip: 'Todo options',
-    itemBuilder: (context) => [
-      if (onDetails != null)
-        _item('tom-todo-details', onDetails!, Icons.edit_note, 'Details…'),
-      if (onPromote != null)
-        _item(
-          'tom-todo-promote',
-          onPromote!,
-          Icons.call_split,
-          'Promote to section…',
-          changes: true,
-        ),
-      if (onCut != null || onCopy != null) const PopupMenuDivider(),
-      if (onCut != null)
-        _item(
-          'tom-todo-row-cut',
-          onCut!,
-          Icons.content_cut,
-          'Cut',
-          changes: true,
-        ),
-      if (onCopy != null)
-        _item('tom-todo-row-copy', onCopy!, Icons.content_copy, 'Copy'),
-      if (onArchive != null || onDelete != null) const PopupMenuDivider(),
-      if (onArchive != null)
-        _item(
-          'tom-todo-archive',
-          onArchive!,
-          Icons.archive_outlined,
-          'Archive todo',
-          changes: true,
-        ),
-      if (onDelete != null)
-        _item(
-          'tom-todo-delete',
-          onDelete!,
-          Icons.delete_outline,
-          'Delete todo',
-          changes: true,
-        ),
-    ],
-  );
 }

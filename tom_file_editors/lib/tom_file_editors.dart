@@ -5,6 +5,7 @@
 library;
 
 export 'src/file_editor/file_editor_host.dart';
+export 'src/file_editor/file_editor_texts.dart';
 // The highlighter interface and the shared highlighters.
 export 'package:tom_text_highlight/tom_text_highlight.dart';
 export 'package:tom_file_session_ui/tom_file_session_ui.dart';

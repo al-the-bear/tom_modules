@@ -18,6 +18,28 @@ License: BSD-3-Clause (see [LICENSE](LICENSE)).
 | `.env` editor | `lib/src/env_editor/` | A `.env` file as a table of entries (`TomEnvFileEditor`) over `tom_file_session`' codec: section headings, commented-out entries by their checkbox, every edit one line. **Show values** is off on every open; a hidden value is a link offering *Copy* through the host's protected clipboard, *Show* for that one value and *Edit…* in a masked field; the raw view is masked and read-only while the switch is off. A host may make it read-only for its own reason (`readOnly`): keys and values stay selectable, and with a `readOnlyTooltip` the controls that would change the file are greyed out under it. No value reaches a label, a history entry, a notice or an error. |
 | Markdown rendering | `lib/src/markdown_editor/` | One Markdown renderer for a file and a short text: `TomMarkdownRendered`, a file drawn for reading — the GitHub-flavoured AST with front matter and HTML comments kept visible; an image on the web is fetched and any other read through a callback; an anchor link scrolls and every other link is the caller's — and `TomMarkdownBody`, the body alone, in the document style or `compact` for a model's answer or a todo's notes. The outline of a file's headings (`tomMarkdownOutline`) and the Markdown highlighter (`tomMarkdownHighlight`). Fenced code is highlighted by `tom_text_highlight` (YAML, Markdown, JSON, shell, `.env`); a block in another language is plain. |
 
+## Texts and authorization
+
+The editors, the source editor's find bar, the schema cache's notes and the
+Markdown renderer read their words by id under the scope they are constructed
+in, from `lib/resources/tom_file_editors_en.json`, and the editors declare
+their interactive elements in `lib/resources/tom_file_editors_auth.json` (the
+workspace guidelines `i18n.md` and `ui_authorization.md`). An application
+mounts the package under a scope, constructs the editors, `TomTextSource`,
+`TomMarkdownRendered` / `TomMarkdownBody` and `TomSchemaCache` inside it, and
+installs the assembled file before the first widget. A history label is one
+entry with the file or key as a parameter (`history.editFileMessage`: `Edit
+${name}`).
+
+`editor.textFileEditor` and `editor.envFileEditor` (tagged `edit`) govern
+editing: below `full` the file is read-only — finding, selecting, copying and
+showing values keep working — and at `none` the editor draws nothing. Every
+control graded `none` is left out, below `full` it is disabled under
+`common.notPermittedText` ("You may not change this"). The values switch
+`env.showValuesSwitch`, *Show* and the value fields are tagged `secret`,
+*Copy* `secret` and `export`, the changing controls `edit`, *Delete*
+`destructive` too.
+
 ## Entry points
 
 | Import | Holds | Platforms |
@@ -26,7 +48,7 @@ License: BSD-3-Clause (see [LICENSE](LICENSE)).
 
 ## Dependencies
 
-Flutter, `json_schema`, `markdown`, `path`, `tom_basics`, `tom_file_session`, `tom_file_session_ui`, `tom_text_highlight` (the highlighter interface and the highlighters of the source kinds and of fenced code, re-exported), `tom_ui_support`.
+Flutter, `json_schema`, `markdown`, `path`, `tom_basics`, `tom_core_kernel_base` and `tom_flutter_ui` (texts and grades), `tom_file_session`, `tom_file_session_ui`, `tom_text_highlight` (the highlighter interface and the highlighters of the source kinds and of fenced code, re-exported), `tom_ui_support`.
 
 ## Usage
 
@@ -68,4 +90,7 @@ Future<Widget> openEnv(String folder) async {
 
 ## Tests
 
-`flutter test` from this folder.
+`flutter test` from this folder. Every test runs on the package's own texts
+(`test/flutter_test_config.dart`); `test/i18n_coverage_test.dart` and
+`test/auth_coverage_test.dart` hold the resource files and the code to each
+other, `test/texts_and_grades_test.dart` checks the words and the grades.

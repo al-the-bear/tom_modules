@@ -18,6 +18,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_llm/tom_llm.dart';
 import 'package:tom_ai_trail_ui/tom_ai_trail_ui.dart';
+import 'package:tom_resource_testing/tom_resource_testing.dart'
+    show runInScopePath;
 
 void _run(
   LlmTrails trails,
@@ -98,8 +100,23 @@ void _run(
   }
 }
 
+/// The text drawn by the widget keyed [key]: a Tom text's [Text].
+String? _shown(WidgetTester tester, String key) => tester
+    .widget<Text>(
+      find.descendant(of: find.byKey(Key(key)), matching: find.byType(Text)),
+    )
+    .data;
+
+/// The view constructed under the package's scope, as the applications
+/// construct it.
 Widget _view(TomAiTrailController controller) => MaterialApp(
-  home: Scaffold(body: TomAiTrailView(controller: controller)),
+  key: UniqueKey(),
+  home: Scaffold(
+    body: runInScopePath(
+      'tom_ai_trail_ui',
+      () => TomAiTrailView(controller: controller),
+    ),
+  ),
 );
 
 TomAiTrailController _controller({List<String>? questFolders}) {
@@ -191,23 +208,15 @@ void main() {
     expect(bold.style?.fontWeight, FontWeight.bold);
     expect(
       find.ancestor(
-          of: find.byWidget(answer), matching: find.byType(SelectionArea)),
+        of: find.byWidget(answer),
+        matching: find.byType(SelectionArea),
+      ),
       findsOneWidget,
     );
     expect(find.text('read_note'), findsOneWidget);
     expect(find.textContaining('"sectionId": "abc"'), findsOneWidget);
-    expect(
-      tester
-          .widget<Text>(find.byKey(const Key('tom-ai-trail-tool-status-r1-c1')))
-          .data,
-      'done',
-    );
-    expect(
-      tester
-          .widget<Text>(find.byKey(const Key('tom-ai-trail-tool-status-r1-c2')))
-          .data,
-      'error',
-    );
+    expect(_shown(tester, 'tom-ai-trail-tool-status-r1-c1'), 'done');
+    expect(_shown(tester, 'tom-ai-trail-tool-status-r1-c2'), 'error');
     final error = tester.widget<SelectableText>(
       find.byKey(const Key('tom-ai-trail-tool-result-r1-c2')),
     );
@@ -221,9 +230,9 @@ void main() {
     );
     expect(find.textContaining('Nothing arrived for 120 s'), findsOneWidget);
     expect(
-      tester.widget<Text>(find.byKey(const Key('tom-ai-trail-summary'))).data,
+      _shown(tester, 'tom-ai-trail-summary'),
       'completed · 2.3 s · 2 tool calls · claude-test · 120 in · 40 out · '
-      '\$0.0021',
+      '0.0021 USD',
     );
   });
 
@@ -369,7 +378,7 @@ void main() {
     );
     expect(result().data!.length, tomTrailResultPreview + 1);
     expect(
-      find.textContaining('The tool answered 4000 characters'),
+      find.textContaining('The tool answered 4,000 characters'),
       findsOneWidget,
     );
     await tester.tap(find.byKey(const Key('tom-ai-trail-tool-expand-x')));
@@ -443,7 +452,7 @@ void main() {
     c.select('default');
     await tester.pump();
     expect(
-      tester.widget<Text>(find.byKey(const Key('tom-ai-trail-file'))).data,
+      _shown(tester, 'tom-ai-trail-file'),
       'Written to /w/live-trail.default.md (set in settings).',
     );
 
@@ -497,7 +506,10 @@ void main() {
     await tester.tap(find.byKey(const Key('tom-ai-trail-new-session')));
     await tester.pumpAndSettle();
     final quest = tester.widget<RadioListTile<bool>>(
-      find.byKey(const Key('tom-ai-session-kind-quest')),
+      find.descendant(
+        of: find.byKey(const Key('tom-ai-session-kind-quest')),
+        matching: find.byType(RadioListTile<bool>),
+      ),
     );
     expect(quest.enabled, isFalse);
   });

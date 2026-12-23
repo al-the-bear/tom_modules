@@ -44,6 +44,7 @@ const _toolButtonsEnabled =
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(installExampleTexts);
   late Directory dir;
 
   setUp(() => dir = Directory.systemTemp.createTempSync('pdfjs-mac-'));

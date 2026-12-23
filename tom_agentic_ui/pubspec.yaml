@@ -4,7 +4,7 @@ description: >-
   placeholder preview, the send controller and reconnect banner, the prompt
   queue and prompt trail with their controllers, the agent connection picker,
   and the change log with its review panel. License: BSD-3-Clause.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
@@ -19,6 +19,12 @@ dependencies:
     path: ../../core_extension/tom_core_agentic
   # The cooperative cancellation the send controller hands the send engine.
   tom_basics: ^3.3.0
+  # Texts and authorization of the views and controllers, read by id under
+  # the scope they are constructed in.
+  tom_flutter_ui:
+    path: ../../core/tom_flutter_ui
+  tom_core_kernel_base:
+    path: ../../core/tom_core_kernel_base
 
 dev_dependencies:
   flutter_test:
@@ -30,6 +36,9 @@ dev_dependencies:
   # The send tests fake the Agent SDK transport to run the whole pipeline
   # without opening a socket.
   tom_vscode_scripting_api: ^9.0.0
+  # The package's own texts installed in tests, and the coverage checks.
+  tom_resource_testing:
+    path: ../../core/tom_resource_testing
 
 flutter:
   uses-material-design: true

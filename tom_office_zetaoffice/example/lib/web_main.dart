@@ -26,7 +26,11 @@ import 'package:tom_office_editor/tom_office_editor.dart';
 import 'package:tom_office_zetaoffice/web.dart';
 import 'package:tom_ui_support/tom_ui_support.dart';
 
+import 'example_texts.dart';
+
 Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await installExampleTexts();
   final query = Uri.base.queryParameters;
   if (query.containsKey('trail')) kZetaOfficeDebug = true;
   final controller = await openWebSample(cdn: query['cdn']);

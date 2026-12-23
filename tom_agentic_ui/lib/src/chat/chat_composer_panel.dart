@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomAuthState, TomAuthorization, TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
+import '../agentic_ui_scope.dart';
 import '../send/agent_reconnect_banner.dart';
 import '../send/agent_send_controller.dart';
 import 'placeholder_preview.dart';
@@ -33,8 +37,17 @@ class ChatComposerProfile {
 /// **live preview** ([composePreview]) renders only when the host supplies a
 /// compose function, expanding the current input's placeholders as the user
 /// types and surfacing an unsupported-expression error inline.
-class ChatComposerPanel extends StatefulWidget {
-  const ChatComposerPanel({
+///
+/// Its words are `tom_agentic_ui`'s texts (`lib/resources/`), read under the
+/// scope the panel is constructed in; its grade is the element
+/// `composer.chatComposerPanel` there: `none` draws nothing, below `full` the
+/// input is read-only and queuing, sending and the profile picker are
+/// disabled with the not-permitted text (the answer stays readable,
+/// selectable and scrollable). Each control has an element of its own too
+/// (`composer.addToQueueButton`, `composer.sendNowButton`,
+/// `composer.profileSelect`, `composer.promptField`, `composer.previewTile`).
+class ChatComposerPanel extends TomStatefulWidget {
+  ChatComposerPanel({
     super.key,
     required this.controller,
     required this.onSendNow,
@@ -68,11 +81,19 @@ class ChatComposerPanel extends StatefulWidget {
   /// Called when the user picks a different profile (null = cleared).
   final ValueChanged<String?>? onProfileSelected;
 
+  /// The scope it was constructed in, or the package's own at the root.
+  @override
+  TomScope get constructionScope =>
+      tomAgenticUiScopeFor(super.constructionScope);
+
   @override
   State<ChatComposerPanel> createState() => _ChatComposerPanelState();
 }
 
-class _ChatComposerPanelState extends State<ChatComposerPanel> {
+class _ChatComposerPanelState extends TomState<ChatComposerPanel> {
+  /// The texts and grades outside widgets, read under the panel's scope.
+  late final TomTexts texts = TomTexts(widget.constructionScope);
+
   final _input = TextEditingController();
   final _scroll = ScrollController();
 
@@ -124,26 +145,32 @@ class _ChatComposerPanelState extends State<ChatComposerPanel> {
 
   String get _text => _input.text.trim();
 
+  /// Whether the user may change the panel's state: queue, send, pick a
+  /// profile.
+  bool get _editable => texts.grade('composer.chatComposerPanel').isInteractive;
+
   void _sendNow() {
     final prompt = _text;
-    if (prompt.isEmpty || !widget.controller.canSend) return;
+    if (prompt.isEmpty || !widget.controller.canSend || !_editable) return;
     _input.clear();
     widget.onSendNow(prompt);
   }
 
   void _addToQueue() {
     final prompt = _text;
-    if (prompt.isEmpty) return;
+    if (prompt.isEmpty || !_editable) return;
     _input.clear();
     widget.onAddToQueue(prompt);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
+    final grade = texts.grade('composer.chatComposerPanel');
+    if (!grade.isVisible) return const SizedBox.shrink();
     final theme = Theme.of(context);
     return AnimatedBuilder(
       animation: widget.controller,
-      builder: (context, _) {
+      builder: (context, _) => widget.constructionScope.runInScope(() {
         final controller = widget.controller;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -151,78 +178,132 @@ class _ChatComposerPanelState extends State<ChatComposerPanel> {
             AgentReconnectBanner(controller: controller),
             Expanded(child: _output(theme, controller)),
             const Divider(height: 1),
-            _composer(theme, controller),
+            _composer(theme, controller, grade),
           ],
         );
-      },
+      }),
     );
   }
 
   Widget _output(ThemeData theme, AgentSendController controller) {
-    if (controller.error != null) {
-      return _centered(theme, Icons.error_outline, '${controller.error}',
-          theme.colorScheme.error);
+    final error = controller.errorText;
+    if (error != null) {
+      return _centered(
+        theme,
+        Icons.error_outline,
+        Text(
+          error,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.error,
+          ),
+        ),
+        theme.colorScheme.error,
+      );
     }
     if (controller.output.isEmpty) {
+      final color = theme.colorScheme.onSurfaceVariant;
+      final style = theme.textTheme.bodySmall?.copyWith(color: color);
       return _centered(
         theme,
         controller.sending ? Icons.hourglass_top : Icons.bolt_outlined,
         controller.sending
-            ? 'Sending…'
-            : 'Send a prompt to the bound VS Code agent.',
-        theme.colorScheme.onSurfaceVariant,
+            ? TomText(
+                tomId: 'output.sendingText',
+                textAlign: TextAlign.center,
+                style: style,
+              )
+            : TomText(
+                tomId: 'output.idleText',
+                textAlign: TextAlign.center,
+                style: style,
+              ),
+        color,
       );
     }
     return SingleChildScrollView(
       controller: _scroll,
       padding: const EdgeInsets.all(12),
-      child: SelectableText(controller.output, style: theme.textTheme.bodyMedium),
+      child: SelectableText(
+        controller.output,
+        style: theme.textTheme.bodyMedium,
+      ),
     );
   }
 
-  Widget _composer(ThemeData theme, AgentSendController controller) {
+  Widget _composer(
+    ThemeData theme,
+    AgentSendController controller,
+    TomAuthState panel,
+  ) {
     final hasText = _text.isNotEmpty;
+    final notPermitted = texts.text('common.notPermittedText.label');
+    final promptGrade = TomAuthorization.resolveAuth(
+      texts.path('composer.promptField'),
+    ).narrow(panel);
+    final queueGrade = texts.grade('composer.addToQueueButton').narrow(panel);
+    final sendGrade = texts.grade('composer.sendNowButton').narrow(panel);
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.profiles.isNotEmpty) _profilePicker(theme),
-          TextField(
-            controller: _input,
-            minLines: 2,
-            maxLines: 6,
-            decoration: const InputDecoration(
-              isDense: true,
-              hintText: 'Ask the agent…',
-              border: OutlineInputBorder(),
+          if (widget.profiles.isNotEmpty) _profilePicker(theme, panel),
+          if (promptGrade.isVisible)
+            TextField(
+              controller: _input,
+              minLines: 2,
+              maxLines: 6,
+              // Below full the prompt stays selectable and copyable.
+              readOnly: !promptGrade.isInteractive,
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: promptGrade.isInteractive
+                    ? texts.text('common.promptHintText.label')
+                    : notPermitted,
+                border: const OutlineInputBorder(),
+              ),
             ),
-          ),
           if (widget.composePreview != null) _preview(theme),
           const SizedBox(height: 6),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              TextButton.icon(
-                onPressed: hasText ? _addToQueue : null,
-                icon: const Icon(Icons.playlist_add, size: 18),
-                label: const Text('Add to queue'),
+              tomAgenticLockedTip(
+                queueGrade.isInteractive ? null : notPermitted,
+                TomTextButton(
+                  tomId: 'composer.addToQueueButton',
+                  onPressed: hasText && queueGrade.isInteractive
+                      ? _addToQueue
+                      : null,
+                  icon: const Icon(Icons.playlist_add, size: 18),
+                ),
               ),
               const SizedBox(width: 8),
               controller.sending
                   ? const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       child: SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
                     )
-                  : FilledButton.icon(
-                      onPressed:
-                          hasText && controller.canSend ? _sendNow : null,
-                      icon: const Icon(Icons.send, size: 18),
-                      label: const Text('Send now'),
+                  : tomAgenticLockedTip(
+                      sendGrade.isInteractive ? null : notPermitted,
+                      TomFilledButton(
+                        tomId: 'composer.sendNowButton',
+                        onPressed:
+                            hasText &&
+                                controller.canSend &&
+                                sendGrade.isInteractive
+                            ? _sendNow
+                            : null,
+                        icon: const Icon(Icons.send, size: 18),
+                      ),
                     ),
             ],
           ),
@@ -233,25 +314,28 @@ class _ChatComposerPanelState extends State<ChatComposerPanel> {
 
   /// The profile picker dropdown (§11.1). A leading "No profile" entry lets the
   /// user clear the selection; selecting it routes `null` back to the host.
-  Widget _profilePicker(ThemeData theme) {
-    return Padding(
+  Widget _profilePicker(ThemeData theme, TomAuthState panel) {
+    final grade = texts.grade('composer.profileSelect').narrow(panel);
+    if (!grade.isVisible) return const SizedBox.shrink();
+    final picker = Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: InputDecorator(
-        decoration: const InputDecoration(
-          labelText: 'Profile',
+        decoration: InputDecoration(
+          labelText: texts.text('composer.profileText.label'),
           isDense: true,
-          border: OutlineInputBorder(),
+          border: const OutlineInputBorder(),
         ),
         child: DropdownButtonHideUnderline(
-          child: DropdownButton<String?>(
+          child: TomDropdownButton<String?>(
             key: const Key('chat-composer-profile'),
+            tomId: 'composer.profileSelect',
             isDense: true,
             isExpanded: true,
             value: _selectedProfileId,
-            onChanged: _onProfileChanged,
+            onChanged: grade.isInteractive ? _onProfileChanged : null,
             items: [
-              const DropdownMenuItem<String?>(
-                child: Text('No profile'),
+              DropdownMenuItem<String?>(
+                child: TomText(tomId: 'composer.noProfileOption'),
               ),
               for (final profile in widget.profiles)
                 DropdownMenuItem<String?>(
@@ -263,6 +347,10 @@ class _ChatComposerPanelState extends State<ChatComposerPanel> {
         ),
       ),
     );
+    return tomAgenticLockedTip(
+      grade.isInteractive ? null : texts.text('common.notPermittedText.label'),
+      picker,
+    );
   }
 
   /// The collapsible live placeholder preview (§11.5, OE-14): the current input
@@ -273,11 +361,15 @@ class _ChatComposerPanelState extends State<ChatComposerPanel> {
       // Drop the default ExpansionTile divider lines so the preview tucks
       // quietly under the input.
       data: theme.copyWith(dividerColor: Colors.transparent),
-      child: ExpansionTile(
+      child: TomExpansionTile(
         key: const Key('chat-composer-preview'),
+        tomId: 'composer.previewTile',
         tilePadding: EdgeInsets.zero,
         dense: true,
-        title: Text('Preview', style: theme.textTheme.bodySmall),
+        title: TomText(
+          tomId: 'composer.previewTile',
+          style: theme.textTheme.bodySmall,
+        ),
         childrenPadding: const EdgeInsets.only(bottom: 8),
         expandedAlignment: Alignment.centerLeft,
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
@@ -291,7 +383,7 @@ class _ChatComposerPanelState extends State<ChatComposerPanel> {
     );
   }
 
-  Widget _centered(ThemeData theme, IconData icon, String text, Color color) {
+  Widget _centered(ThemeData theme, IconData icon, Widget text, Color color) {
     return SingleChildScrollView(
       child: Center(
         child: Padding(
@@ -301,11 +393,7 @@ class _ChatComposerPanelState extends State<ChatComposerPanel> {
             children: [
               Icon(icon, size: 28, color: color),
               const SizedBox(height: 8),
-              Text(
-                text,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(color: color),
-              ),
+              text,
             ],
           ),
         ),

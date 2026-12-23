@@ -23,7 +23,13 @@ import 'package:tom_office_editor/tom_office_editor.dart';
 import 'package:tom_office_zetaoffice/tom_office_zetaoffice.dart';
 import 'package:tom_ui_support/tom_ui_support.dart';
 
-void main() => runApp(const ZetaOfficeExampleApp());
+import 'example_texts.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await installExampleTexts();
+  runApp(const ZetaOfficeExampleApp());
+}
 
 /// The samples the app offers.
 const kExampleSamples = [

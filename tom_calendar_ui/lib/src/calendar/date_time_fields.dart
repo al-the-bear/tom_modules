@@ -28,19 +28,28 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_calendar_model/tom_calendar_model.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 /// Edits the **date** of [value], preserving its time of day.
-class TomDateField extends StatefulWidget {
-  const TomDateField({
+///
+/// Constructed under `tom_calendar_ui`'s scope (the workspace guideline
+/// `i18n.md`): the field's label and grade are the element [tomId] (a
+/// `…Field`) in `tom_calendar_ui_en.json` and `_auth.json`, the format
+/// message and the picker's tooltip the entries `fields.*`.
+class TomDateField extends TomStatefulWidget {
+  TomDateField({
     super.key,
-    required this.label,
+    required this.tomId,
     required this.value,
     required this.onChanged,
     required this.frame,
     this.validator,
   });
 
-  final String label;
+  /// The field's element: its label and its authorization path.
+  final String tomId;
 
   /// The instant being edited; only its `yyyy-MM-dd` is shown.
   final DateTime value;
@@ -64,7 +73,7 @@ class TomDateField extends StatefulWidget {
   State<TomDateField> createState() => _TomDateFieldState();
 }
 
-class _TomDateFieldState extends State<TomDateField> {
+class _TomDateFieldState extends TomState<TomDateField> {
   static final RegExp _pattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
   late final TextEditingController _controller;
@@ -154,25 +163,29 @@ class _TomDateFieldState extends State<TomDateField> {
   }
 
   @override
-  Widget build(BuildContext context) => TextFormField(
-        controller: _controller,
-        decoration: InputDecoration(
-          labelText: widget.label,
-          suffixIcon: IconButton(
-            icon: const Icon(Icons.calendar_today),
-            onPressed: _pick,
-          ),
+  Widget buildContent(BuildContext context) {
+    final texts = TomTexts(TomScope.current);
+    return TomTextFormField(
+      tomId: widget.tomId,
+      controller: _controller,
+      decoration: InputDecoration(
+        suffixIcon: TomIconButton(
+          tomId: 'fields.pickDateIconButton',
+          icon: const Icon(Icons.calendar_today),
+          onPressed: _pick,
         ),
-        validator: (_) {
-          final parsed = _parse(_controller.text);
-          if (parsed == null) return 'Use yyyy-MM-dd';
-          return widget.validator?.call(parsed);
-        },
-        onChanged: (text) {
-          final parsed = _parse(text);
-          if (parsed != null) widget.onChanged(parsed);
-        },
-      );
+      ),
+      validator: (_) {
+        final parsed = _parse(_controller.text);
+        if (parsed == null) return texts.text('fields.dateFormatMessage.text');
+        return widget.validator?.call(parsed);
+      },
+      onChanged: (text) {
+        final parsed = _parse(text);
+        if (parsed != null) widget.onChanged(parsed);
+      },
+    );
+  }
 }
 
 /// Edits the **time of day** of [value], preserving its date.
@@ -180,17 +193,20 @@ class _TomDateFieldState extends State<TomDateField> {
 /// Seconds are shown because D9 §2.2 stores them: hiding a field the format
 /// keeps would silently zero an imported event's odd start time on the first
 /// unrelated edit.
-class TomTimeField extends StatefulWidget {
-  const TomTimeField({
+///
+/// Its words and grade are those of [tomId], as [TomDateField]'s.
+class TomTimeField extends TomStatefulWidget {
+  TomTimeField({
     super.key,
-    required this.label,
+    required this.tomId,
     required this.value,
     required this.onChanged,
     required this.frame,
     this.validator,
   });
 
-  final String label;
+  /// The field's element: its label and its authorization path.
+  final String tomId;
   final DateTime value;
 
   /// Receives [value] at the typed/picked time of day, **in UTC** (D9 §3.2).
@@ -204,7 +220,7 @@ class TomTimeField extends StatefulWidget {
   State<TomTimeField> createState() => _TomTimeFieldState();
 }
 
-class _TomTimeFieldState extends State<TomTimeField> {
+class _TomTimeFieldState extends TomState<TomTimeField> {
   static final RegExp _pattern = RegExp(r'^(\d{2}):(\d{2}):(\d{2})$');
 
   late final TextEditingController _controller;
@@ -279,23 +295,27 @@ class _TomTimeFieldState extends State<TomTimeField> {
   }
 
   @override
-  Widget build(BuildContext context) => TextFormField(
-        controller: _controller,
-        decoration: InputDecoration(
-          labelText: widget.label,
-          suffixIcon: IconButton(
-            icon: const Icon(Icons.schedule),
-            onPressed: _pick,
-          ),
+  Widget buildContent(BuildContext context) {
+    final texts = TomTexts(TomScope.current);
+    return TomTextFormField(
+      tomId: widget.tomId,
+      controller: _controller,
+      decoration: InputDecoration(
+        suffixIcon: TomIconButton(
+          tomId: 'fields.pickTimeIconButton',
+          icon: const Icon(Icons.schedule),
+          onPressed: _pick,
         ),
-        validator: (_) {
-          final parsed = _parse(_controller.text);
-          if (parsed == null) return 'Use HH:mm:ss';
-          return widget.validator?.call(parsed);
-        },
-        onChanged: (text) {
-          final parsed = _parse(text);
-          if (parsed != null) widget.onChanged(parsed);
-        },
-      );
+      ),
+      validator: (_) {
+        final parsed = _parse(_controller.text);
+        if (parsed == null) return texts.text('fields.timeFormatMessage.text');
+        return widget.validator?.call(parsed);
+      },
+      onChanged: (text) {
+        final parsed = _parse(text);
+        if (parsed != null) widget.onChanged(parsed);
+      },
+    );
+  }
 }

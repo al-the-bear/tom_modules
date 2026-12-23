@@ -7,10 +7,14 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show ScopeCapture, TomAuthState, TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 import 'controller.dart';
 import 'engine/engine.dart';
 import 'pdf_editor_trail.dart';
+import 'pdf_texts.dart';
 import 'view/bars.dart';
 import 'view/layout.dart';
 import 'view/note_dialog.dart';
@@ -21,8 +25,19 @@ import 'view/render_cache.dart';
 /// outline), the find bar, zoom, and the bars for read-only documents,
 /// conflicts, passwords and failures. A host drives it through its
 /// [controller].
-class TomPdfEditor extends StatefulWidget {
-  const TomPdfEditor({
+///
+/// Its words are `tom_pdf_editor`'s texts (`lib/resources/`), read under the
+/// scope it is constructed in ([tomPdfEditorScopeFor]: the package's own
+/// scope, else the package's scope at the root); its grade is the element
+/// `editor.pdfEditor` there: `none` draws nothing, below `full` the document
+/// is read-only (the controller reads the same grade): the tools, colours,
+/// note editing, delete, undo and redo are greyed out under the not-permitted
+/// text, while paging, zooming, finding, selecting and copying keep working.
+/// Each control is an element of its own besides (`toolbar.zoomInIconButton`,
+/// `annotation.highlightIconButton`, ...): `none` leaves it out, below `full`
+/// it is greyed out under the not-permitted text.
+class TomPdfEditor extends TomStatefulWidget {
+  TomPdfEditor({
     super.key,
     required this.controller,
     this.onCopy,
@@ -52,7 +67,7 @@ class TomPdfEditor extends StatefulWidget {
   State<TomPdfEditor> createState() => _TomPdfEditorState();
 }
 
-class _TomPdfEditorState extends State<TomPdfEditor> {
+class _TomPdfEditorState extends TomState<TomPdfEditor> {
   TomPdfEditorController get _c => widget.controller;
   final _cache = PdfRenderCache();
   double _zoom = 100;
@@ -61,6 +76,12 @@ class _TomPdfEditorState extends State<TomPdfEditor> {
   Timer? _heartbeat;
   FlutterExceptionHandler? _previousOnError;
   final _viewKey = GlobalKey<PdfPageViewState>();
+
+  /// The scope the editor's words and grades are read under.
+  late final TomScope _scope = tomPdfEditorScopeFor(widget.constructionScope);
+
+  /// The editor's words and grades outside widgets.
+  late final TomTexts _texts = TomTexts(_scope);
 
   @override
   void initState() {
@@ -151,22 +172,33 @@ class _TomPdfEditorState extends State<TomPdfEditor> {
     await Clipboard.setData(ClipboardData(text: text));
   }
 
+  // The private widgets below are constructed here, in the package's scope,
+  // and build in it.
   @override
-  Widget build(BuildContext context) => switch (_c.state) {
-    TomPdfEditorState.idle || TomPdfEditorState.opening => const Center(
-      child: CircularProgressIndicator(),
-    ),
-    TomPdfEditorState.password => _PasswordPanel(controller: _c),
-    TomPdfEditorState.failed ||
-    TomPdfEditorState.closed => _FailurePanel(controller: _c),
-    TomPdfEditorState.open || TomPdfEditorState.saving => _open(context),
-  };
+  Widget buildContent(BuildContext context) =>
+      _scope.runInScope(() => _build(context));
+
+  Widget _build(BuildContext context) {
+    if (!_texts.grade('editor.pdfEditor').isVisible) {
+      return const SizedBox.shrink(key: ValueKey('pdf-editor-hidden'));
+    }
+    return switch (_c.state) {
+      TomPdfEditorState.idle || TomPdfEditorState.opening => const Center(
+        child: CircularProgressIndicator(),
+      ),
+      TomPdfEditorState.password => _PasswordPanel(controller: _c),
+      TomPdfEditorState.failed ||
+      TomPdfEditorState.closed => _FailurePanel(controller: _c),
+      TomPdfEditorState.open || TomPdfEditorState.saving => _open(context),
+    };
+  }
 
   Widget _open(BuildContext context) {
     final info = _c.info!;
     _applyPendingView();
+    final scope = ScopeCapture();
     return LayoutBuilder(
-      builder: (context, constraints) {
+      builder: (context, constraints) => scope.run(() {
         final listWidth = widget.showPageList ? 168.0 : 0.0;
         if (!_zoomSet && info.pageCount > 0) {
           // Opens at fit width, at most 100 %.
@@ -180,9 +212,9 @@ class _TomPdfEditorState extends State<TomPdfEditor> {
           if (info.encrypted) _EncryptedBar(controller: _c),
           if (_c.conflict != null) _ConflictBanner(controller: _c),
           if (_c.isDeleted && _c.conflict == null)
-            const PdfNoticeBar(
+            PdfNoticeBar(
               icon: Icons.delete_outline,
-              text: 'This file was deleted on disk. Saving recreates it.',
+              text: _texts.text('deleted.deletedMessage.text'),
             ),
         ];
         return Column(
@@ -271,78 +303,115 @@ class _TomPdfEditorState extends State<TomPdfEditor> {
             ),
           ],
         );
-      },
+      }),
     );
   }
 }
 
+/// The not-permitted text where [grade] withholds an element, else `null`.
+String? _lockTip(TomTexts texts, TomAuthState grade) =>
+    grade.isInteractive ? null : texts.text('common.notPermittedText.label');
+
 // --------------------------------------------------------------------- bars
 
-class _ReadOnlyBar extends StatelessWidget {
-  const _ReadOnlyBar({required this.controller});
+class _ReadOnlyBar extends TomStatelessWidget {
+  _ReadOnlyBar({required this.controller});
 
   final TomPdfEditorController controller;
 
   @override
-  Widget build(BuildContext context) => PdfNoticeBar(
-    icon: Icons.lock_outline,
-    text: switch (controller.readOnlyReason!) {
-      TomPdfReadOnlyReason.notWritable =>
-        'Read-only: the file cannot be written.',
-      TomPdfReadOnlyReason.hostAsked => 'Read-only.',
-    },
-    actions: [
-      TextButton(
-        onPressed: () => unawaited(controller.saveAsCopy()),
-        child: const Text('Save as copy'),
-      ),
-    ],
-  );
+  Widget buildContent(BuildContext context) {
+    final texts = TomTexts();
+    final copyGrade = texts.grade('common.saveAsCopyButton');
+    return PdfNoticeBar(
+      icon: Icons.lock_outline,
+      text: switch (controller.readOnlyReason!) {
+        TomPdfReadOnlyReason.notWritable => texts.text(
+          'readOnly.notWritableMessage.text',
+        ),
+        TomPdfReadOnlyReason.hostAsked => texts.text(
+          'readOnly.hostAskedMessage.text',
+        ),
+        TomPdfReadOnlyReason.notPermitted => texts.text(
+          'readOnly.notPermittedMessage.text',
+        ),
+      },
+      actions: [
+        if (copyGrade.isVisible)
+          tomPdfLockedTip(
+            _lockTip(texts, copyGrade),
+            TomTextButton(
+              tomId: 'common.saveAsCopyButton',
+              onPressed: copyGrade.isInteractive
+                  ? () => unawaited(controller.saveAsCopy())
+                  : null,
+            ),
+          ),
+      ],
+    );
+  }
 }
 
-class _EncryptedBar extends StatelessWidget {
-  const _EncryptedBar({required this.controller});
+class _EncryptedBar extends TomStatelessWidget {
+  _EncryptedBar({required this.controller});
 
   final TomPdfEditorController controller;
 
   @override
-  Widget build(BuildContext context) => PdfNoticeBar(
-    icon: Icons.enhanced_encryption_outlined,
-    text:
-        'Encrypted: view only — annotations and form filling are not '
-        'available.',
-    actions: [
-      TextButton(
-        key: const ValueKey('pdf-save-unencrypted'),
-        onPressed: () async {
-          final ok = await showDialog<bool>(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: const Text('Save an unencrypted copy?'),
-              content: const Text(
-                'The copy is not encrypted: anyone who has the file can open '
-                'it without the password, and its restrictions no longer '
-                'apply. The original stays as it is.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Cancel'),
-                ),
-                FilledButton(
-                  key: const ValueKey('pdf-save-unencrypted-ok'),
-                  onPressed: () => Navigator.pop(context, true),
-                  child: const Text('Save unencrypted copy'),
-                ),
-              ],
+  Widget buildContent(BuildContext context) {
+    final texts = TomTexts();
+    final scope = ScopeCapture();
+    final copyGrade = texts.grade('encrypted.saveCopyButton');
+    final okGrade = texts.grade('encrypted.saveUnencryptedButton');
+    return PdfNoticeBar(
+      icon: Icons.enhanced_encryption_outlined,
+      text: texts.text('encrypted.encryptedMessage.text'),
+      actions: [
+        if (copyGrade.isVisible)
+          tomPdfLockedTip(
+            _lockTip(texts, copyGrade),
+            TomTextButton(
+              key: const ValueKey('pdf-save-unencrypted'),
+              tomId: 'encrypted.saveCopyButton',
+              onPressed: copyGrade.isInteractive
+                  ? () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (context) => scope.run(
+                          () => TomAlertDialog(
+                            tomId: 'encrypted.unencryptedCopyDialog',
+                            content: TomText(
+                              tomId: 'encrypted.unencryptedCopyText',
+                            ),
+                            actions: [
+                              TomTextButton(
+                                tomId: 'common.cancelButton',
+                                onPressed: () => Navigator.pop(context, false),
+                              ),
+                              tomPdfLockedTip(
+                                _lockTip(texts, okGrade),
+                                TomFilledButton(
+                                  key: const ValueKey(
+                                    'pdf-save-unencrypted-ok',
+                                  ),
+                                  tomId: 'encrypted.saveUnencryptedButton',
+                                  onPressed: okGrade.isInteractive
+                                      ? () => Navigator.pop(context, true)
+                                      : null,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                      if (ok ?? false) await controller.saveUnencryptedCopy();
+                    }
+                  : null,
             ),
-          );
-          if (ok ?? false) await controller.saveUnencryptedCopy();
-        },
-        child: const Text('Save as copy…'),
-      ),
-    ],
-  );
+          ),
+      ],
+    );
+  }
 }
 
 /// The colours offered for annotations.
@@ -355,31 +424,42 @@ const kPdfAnnotationColors = [
   0xFF212121, // black
 ];
 
-class _AnnotationBar extends StatelessWidget {
-  const _AnnotationBar({required this.controller});
+class _AnnotationBar extends TomStatelessWidget {
+  _AnnotationBar({required this.controller});
 
   final TomPdfEditorController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
+    final texts = TomTexts();
+    final scope = TomScope.current;
     final c = controller;
     final enabled = c.canAnnotate;
     final selected = c.selectedAnnotation;
     final page = c.selectedAnnotationPage;
     final scheme = Theme.of(context).colorScheme;
     final current = selected?.color ?? c.toolColor(c.tool);
-    // While the host asks for a read-only document, what would change it is
-    // shown disabled with the host's reason.
+    // While the document is held read-only (the host asks, or the user may
+    // not change it), what would change it is shown disabled with the
+    // not-permitted text.
     final refused = c.readOnlyTooltip;
-    Widget tool(PdfAnnotationTool t, IconData icon, String tip) => IconButton(
-      key: ValueKey('pdf-tool-${t.name}'),
-      tooltip: enabled ? tip : refused ?? 'Annotations are not available',
-      iconSize: 18,
-      isSelected: c.tool == t,
-      color: c.tool == t ? scheme.primary : null,
-      icon: Icon(icon),
-      onPressed: enabled ? () => c.setTool(t) : null,
-    );
+    String? toolTip(TomAuthState grade) => !enabled
+        ? refused ?? texts.text('annotation.unavailableMessage.text')
+        : _lockTip(texts, grade);
+    VoidCallback? toolPressed(TomAuthState grade, PdfAnnotationTool t) =>
+        enabled && grade.isInteractive ? () => c.setTool(t) : null;
+    Color? toolColor(PdfAnnotationTool t) =>
+        c.tool == t ? scheme.primary : null;
+    final selectGrade = texts.grade('annotation.selectIconButton');
+    final highlightGrade = texts.grade('annotation.highlightIconButton');
+    final noteGrade = texts.grade('annotation.noteIconButton');
+    final inkGrade = texts.grade('annotation.inkIconButton');
+    final colorGrade = texts.grade('annotation.colorButton');
+    final editGrade = texts.grade('annotation.editNoteIconButton');
+    final deleteGrade = texts.grade('annotation.deleteIconButton');
+    final undoGrade = texts.grade('annotation.undoIconButton');
+    final redoGrade = texts.grade('annotation.redoIconButton');
+    final undoLabel = c.undoLabel?.trim() ?? '';
     final colorTarget =
         selected != null || (c.tool != PdfAnnotationTool.select);
     return Material(
@@ -389,70 +469,110 @@ class _AnnotationBar extends StatelessWidget {
         child: PdfToolbarRow(
           children: [
             const SizedBox(width: 8),
-            tool(
-              PdfAnnotationTool.select,
-              Icons.near_me_outlined,
-              'Select (V)',
+            TomIconButton(
+              key: const ValueKey('pdf-tool-select'),
+              tomId: 'annotation.selectIconButton',
+              tooltip: toolTip(selectGrade),
+              iconSize: 18,
+              isSelected: c.tool == PdfAnnotationTool.select,
+              color: toolColor(PdfAnnotationTool.select),
+              icon: const Icon(Icons.near_me_outlined),
+              onPressed: toolPressed(selectGrade, PdfAnnotationTool.select),
             ),
-            tool(PdfAnnotationTool.highlight, Icons.highlight, 'Highlight (H)'),
-            tool(
-              PdfAnnotationTool.note,
-              Icons.sticky_note_2_outlined,
-              'Note (N)',
+            TomIconButton(
+              key: const ValueKey('pdf-tool-highlight'),
+              tomId: 'annotation.highlightIconButton',
+              tooltip: toolTip(highlightGrade),
+              iconSize: 18,
+              isSelected: c.tool == PdfAnnotationTool.highlight,
+              color: toolColor(PdfAnnotationTool.highlight),
+              icon: const Icon(Icons.highlight),
+              onPressed: toolPressed(
+                highlightGrade,
+                PdfAnnotationTool.highlight,
+              ),
             ),
-            tool(PdfAnnotationTool.ink, Icons.draw_outlined, 'Ink (I)'),
+            TomIconButton(
+              key: const ValueKey('pdf-tool-note'),
+              tomId: 'annotation.noteIconButton',
+              tooltip: toolTip(noteGrade),
+              iconSize: 18,
+              isSelected: c.tool == PdfAnnotationTool.note,
+              color: toolColor(PdfAnnotationTool.note),
+              icon: const Icon(Icons.sticky_note_2_outlined),
+              onPressed: toolPressed(noteGrade, PdfAnnotationTool.note),
+            ),
+            TomIconButton(
+              key: const ValueKey('pdf-tool-ink'),
+              tomId: 'annotation.inkIconButton',
+              tooltip: toolTip(inkGrade),
+              iconSize: 18,
+              isSelected: c.tool == PdfAnnotationTool.ink,
+              color: toolColor(PdfAnnotationTool.ink),
+              icon: const Icon(Icons.draw_outlined),
+              onPressed: toolPressed(inkGrade, PdfAnnotationTool.ink),
+            ),
             const VerticalDivider(width: 16),
-            for (final color in kPdfAnnotationColors)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: _RefusedTooltip(
-                  message: enabled ? null : refused,
-                  child: InkWell(
-                    key: ValueKey('pdf-color-${color.toRadixString(16)}'),
-                    onTap: enabled && colorTarget
-                        ? () {
-                            if (selected != null) {
-                              unawaited(
-                                c.recolorAnnotation(page!, selected.id, color),
-                              );
-                            } else {
-                              c.setToolColor(c.tool, color);
+            if (colorGrade.isVisible)
+              for (final color in kPdfAnnotationColors)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: tomPdfLockedTip(
+                    enabled ? _lockTip(texts, colorGrade) : refused,
+                    InkWell(
+                      key: ValueKey('pdf-color-${color.toRadixString(16)}'),
+                      onTap: enabled && colorTarget && colorGrade.isInteractive
+                          ? () {
+                              if (selected != null) {
+                                unawaited(
+                                  c.recolorAnnotation(
+                                    page!,
+                                    selected.id,
+                                    color,
+                                  ),
+                                );
+                              } else {
+                                c.setToolColor(c.tool, color);
+                              }
                             }
-                          }
-                        : null,
-                    child: Container(
-                      width: 18,
-                      height: 18,
-                      decoration: BoxDecoration(
-                        color: Color(
-                          enabled && colorTarget ? color : color & 0x55FFFFFF,
-                        ),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color:
-                              (current & 0xFFFFFF) == (color & 0xFFFFFF) &&
-                                  colorTarget
-                              ? scheme.primary
-                              : scheme.outlineVariant,
-                          width: 2,
+                          : null,
+                      child: Container(
+                        width: 18,
+                        height: 18,
+                        decoration: BoxDecoration(
+                          color: Color(
+                            enabled && colorTarget && colorGrade.isInteractive
+                                ? color
+                                : color & 0x55FFFFFF,
+                          ),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color:
+                                (current & 0xFFFFFF) == (color & 0xFFFFFF) &&
+                                    colorTarget
+                                ? scheme.primary
+                                : scheme.outlineVariant,
+                            width: 2,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
             if (selected != null) ...[
               const VerticalDivider(width: 16),
               if (selected.kind == PdfAnnotationKind.note)
-                IconButton(
+                TomIconButton(
                   key: const ValueKey('pdf-edit-note'),
-                  tooltip: enabled ? 'Edit note' : refused ?? 'Edit note',
+                  tomId: 'annotation.editNoteIconButton',
+                  tooltip: enabled ? _lockTip(texts, editGrade) : refused,
                   iconSize: 18,
                   icon: const Icon(Icons.edit_note),
-                  onPressed: enabled
+                  onPressed: enabled && editGrade.isInteractive
                       ? () async {
                           final text = await showPdfNoteDialog(
                             context,
+                            scope: scope,
                             initial: selected.contents,
                           );
                           if (text != null) {
@@ -461,32 +581,45 @@ class _AnnotationBar extends StatelessWidget {
                         }
                       : null,
                 ),
-              IconButton(
+              TomIconButton(
                 key: const ValueKey('pdf-delete-annotation'),
-                tooltip: enabled ? 'Delete (⌫)' : refused ?? 'Delete (⌫)',
+                tomId: 'annotation.deleteIconButton',
+                tooltip: enabled ? _lockTip(texts, deleteGrade) : refused,
                 iconSize: 18,
                 icon: const Icon(Icons.delete_outline),
-                onPressed: enabled
+                onPressed: enabled && deleteGrade.isInteractive
                     ? () => unawaited(c.deleteAnnotation(page!, selected.id))
                     : null,
               ),
             ],
             const Spacer(),
-            IconButton(
+            TomIconButton(
               key: const ValueKey('pdf-undo'),
+              tomId: 'annotation.undoIconButton',
               tooltip:
                   refused ??
-                  (c.canUndo ? 'Undo ${c.undoLabel ?? ''}'.trim() : 'Undo'),
+                  _lockTip(texts, undoGrade) ??
+                  (c.canUndo && undoLabel.isNotEmpty
+                      ? texts.text(
+                          'annotation.undoLabelMessage.text',
+                          params: {'label': undoLabel},
+                        )
+                      : null),
               iconSize: 18,
               icon: const Icon(Icons.undo),
-              onPressed: c.canUndo ? () => unawaited(c.undo()) : null,
+              onPressed: c.canUndo && undoGrade.isInteractive
+                  ? () => unawaited(c.undo())
+                  : null,
             ),
-            IconButton(
+            TomIconButton(
               key: const ValueKey('pdf-redo'),
-              tooltip: refused ?? 'Redo',
+              tomId: 'annotation.redoIconButton',
+              tooltip: refused ?? _lockTip(texts, redoGrade),
               iconSize: 18,
               icon: const Icon(Icons.redo),
-              onPressed: c.canRedo ? () => unawaited(c.redo()) : null,
+              onPressed: c.canRedo && redoGrade.isInteractive
+                  ? () => unawaited(c.redo())
+                  : null,
             ),
             const SizedBox(width: 8),
           ],
@@ -496,76 +629,91 @@ class _AnnotationBar extends StatelessWidget {
   }
 }
 
-/// [child] with a tooltip saying why it is disabled, when [message] is set.
-class _RefusedTooltip extends StatelessWidget {
-  const _RefusedTooltip({required this.message, required this.child});
-
-  final String? message;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final m = message;
-    return m == null ? child : Tooltip(message: m, child: child);
-  }
-}
-
-class _ConflictBanner extends StatelessWidget {
-  const _ConflictBanner({required this.controller});
+class _ConflictBanner extends TomStatelessWidget {
+  _ConflictBanner({required this.controller});
 
   final TomPdfEditorController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
+    final texts = TomTexts();
+    final scope = ScopeCapture();
     final deleted = controller.conflict!.deleted;
+    final keepGrade = texts.grade('conflict.keepMineButton');
+    final confirmGrade = texts.grade('conflict.confirmKeepMineButton');
+    final theirsGrade = texts.grade('conflict.takeTheirsButton');
+    final copyGrade = texts.grade('common.saveAsCopyButton');
     return PdfNoticeBar(
       icon: Icons.warning_amber,
       text: deleted
-          ? 'The file was deleted on disk since it was opened.'
-          : 'The file changed on disk since it was opened.',
+          ? texts.text('conflict.deletedMessage.text')
+          : texts.text('conflict.changedMessage.text'),
       actions: [
-        TextButton(
-          onPressed: () async {
-            final ok = await showDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text('Keep mine?'),
-                content: Text(
-                  deleted
-                      ? 'The file will be written again from this document.'
-                      : 'The changes made to the file on disk will be lost.',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Cancel'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Keep mine'),
-                  ),
-                ],
-              ),
-            );
-            if (ok ?? false) await controller.keepMine();
-          },
-          child: const Text('Keep mine'),
-        ),
-        TextButton(
-          onPressed: () => unawaited(controller.takeTheirs()),
-          child: const Text('Take theirs'),
-        ),
-        TextButton(
-          onPressed: () => unawaited(controller.saveAsCopy()),
-          child: const Text('Save as copy'),
-        ),
+        if (keepGrade.isVisible)
+          tomPdfLockedTip(
+            _lockTip(texts, keepGrade),
+            TomTextButton(
+              tomId: 'conflict.keepMineButton',
+              onPressed: keepGrade.isInteractive
+                  ? () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (context) => scope.run(
+                          () => TomAlertDialog(
+                            tomId: 'conflict.keepMineDialog',
+                            content: deleted
+                                ? TomText(tomId: 'conflict.rewriteText')
+                                : TomText(tomId: 'conflict.loseChangesText'),
+                            actions: [
+                              TomTextButton(
+                                tomId: 'common.cancelButton',
+                                onPressed: () => Navigator.pop(context, false),
+                              ),
+                              tomPdfLockedTip(
+                                _lockTip(texts, confirmGrade),
+                                TomFilledButton(
+                                  tomId: 'conflict.confirmKeepMineButton',
+                                  onPressed: confirmGrade.isInteractive
+                                      ? () => Navigator.pop(context, true)
+                                      : null,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                      if (ok ?? false) await controller.keepMine();
+                    }
+                  : null,
+            ),
+          ),
+        if (theirsGrade.isVisible)
+          tomPdfLockedTip(
+            _lockTip(texts, theirsGrade),
+            TomTextButton(
+              tomId: 'conflict.takeTheirsButton',
+              onPressed: theirsGrade.isInteractive
+                  ? () => unawaited(controller.takeTheirs())
+                  : null,
+            ),
+          ),
+        if (copyGrade.isVisible)
+          tomPdfLockedTip(
+            _lockTip(texts, copyGrade),
+            TomTextButton(
+              tomId: 'common.saveAsCopyButton',
+              onPressed: copyGrade.isInteractive
+                  ? () => unawaited(controller.saveAsCopy())
+                  : null,
+            ),
+          ),
       ],
     );
   }
 }
 
-class _ZoomBar extends StatelessWidget {
-  const _ZoomBar({
+class _ZoomBar extends TomStatelessWidget {
+  _ZoomBar({
     required this.zoom,
     required this.onZoom,
     required this.onFitWidth,
@@ -582,50 +730,83 @@ class _ZoomBar extends StatelessWidget {
   final int pageCount;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Theme.of(context).colorScheme.surfaceContainerHighest,
-    child: SizedBox(
-      height: 36,
-      child: PdfToolbarRow(
-        children: [
-          const SizedBox(width: 8),
-          Text('$pageCount ${pageCount == 1 ? 'page' : 'pages'}'),
-          const Spacer(),
-          IconButton(
-            tooltip: 'Zoom out',
-            iconSize: 18,
-            icon: const Icon(Icons.zoom_out),
-            onPressed: () => onZoom(zoomStepDown(zoom)),
-          ),
-          SizedBox(
-            width: 48,
-            child: Text('${zoom.round()} %', textAlign: TextAlign.center),
-          ),
-          IconButton(
-            tooltip: 'Zoom in',
-            iconSize: 18,
-            icon: const Icon(Icons.zoom_in),
-            onPressed: () => onZoom(zoomStepUp(zoom)),
-          ),
-          TextButton(onPressed: onFitWidth, child: const Text('Fit width')),
-          TextButton(onPressed: onFitPage, child: const Text('Fit page')),
-          IconButton(
-            tooltip: 'Find',
-            iconSize: 18,
-            icon: const Icon(Icons.search),
-            onPressed: onFind,
-          ),
-          const SizedBox(width: 8),
-        ],
+  Widget buildContent(BuildContext context) {
+    final texts = TomTexts();
+    final outGrade = texts.grade('toolbar.zoomOutIconButton');
+    final inGrade = texts.grade('toolbar.zoomInIconButton');
+    final widthGrade = texts.grade('toolbar.fitWidthButton');
+    final pageGrade = texts.grade('toolbar.fitPageButton');
+    final findGrade = texts.grade('toolbar.findIconButton');
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: SizedBox(
+        height: 36,
+        child: PdfToolbarRow(
+          children: [
+            const SizedBox(width: 8),
+            Text(texts.count('toolbar.pagesMessage', pageCount)),
+            const Spacer(),
+            TomIconButton(
+              tomId: 'toolbar.zoomOutIconButton',
+              tooltip: _lockTip(texts, outGrade),
+              iconSize: 18,
+              icon: const Icon(Icons.zoom_out),
+              onPressed: outGrade.isInteractive
+                  ? () => onZoom(zoomStepDown(zoom))
+                  : null,
+            ),
+            SizedBox(
+              width: 48,
+              child: TomText(
+                tomId: 'toolbar.zoomText',
+                params: {'zoom': zoom.round()},
+                textAlign: TextAlign.center,
+              ),
+            ),
+            TomIconButton(
+              tomId: 'toolbar.zoomInIconButton',
+              tooltip: _lockTip(texts, inGrade),
+              iconSize: 18,
+              icon: const Icon(Icons.zoom_in),
+              onPressed: inGrade.isInteractive
+                  ? () => onZoom(zoomStepUp(zoom))
+                  : null,
+            ),
+            if (widthGrade.isVisible)
+              tomPdfLockedTip(
+                _lockTip(texts, widthGrade),
+                TomTextButton(
+                  tomId: 'toolbar.fitWidthButton',
+                  onPressed: widthGrade.isInteractive ? onFitWidth : null,
+                ),
+              ),
+            if (pageGrade.isVisible)
+              tomPdfLockedTip(
+                _lockTip(texts, pageGrade),
+                TomTextButton(
+                  tomId: 'toolbar.fitPageButton',
+                  onPressed: pageGrade.isInteractive ? onFitPage : null,
+                ),
+              ),
+            TomIconButton(
+              tomId: 'toolbar.findIconButton',
+              tooltip: _lockTip(texts, findGrade),
+              iconSize: 18,
+              icon: const Icon(Icons.search),
+              onPressed: findGrade.isInteractive ? onFind : null,
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 // ----------------------------------------------------------------- find bar
 
-class _FindBar extends StatefulWidget {
-  const _FindBar({required this.controller});
+class _FindBar extends TomStatefulWidget {
+  _FindBar({required this.controller});
 
   final TomPdfEditorController controller;
 
@@ -633,7 +814,7 @@ class _FindBar extends StatefulWidget {
   State<_FindBar> createState() => _FindBarState();
 }
 
-class _FindBarState extends State<_FindBar> {
+class _FindBarState extends TomState<_FindBar> {
   late final _text = TextEditingController(text: widget.controller.findTerm);
   bool _case = false;
   bool _word = false;
@@ -656,11 +837,26 @@ class _FindBarState extends State<_FindBar> {
       widget.controller.find(_text.text, matchCase: _case, wholeWord: _word);
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
+    final texts = TomTexts();
     final c = widget.controller;
+    final caseGrade = texts.grade('find.matchCaseCheckbox');
+    final wordGrade = texts.grade('find.wholeWordCheckbox');
+    final previousGrade = texts.grade('find.previousIconButton');
+    final nextGrade = texts.grade('find.nextIconButton');
     final count = c.hits.isEmpty
-        ? (c.findTerm.isEmpty ? '' : (c.searching ? '…' : 'none'))
-        : '${c.currentHit + 1} / ${c.hits.length}${c.searching ? '…' : ''}';
+        ? (c.findTerm.isEmpty
+              ? ''
+              : (c.searching ? '…' : texts.text('find.noMatchesText.label')))
+        : c.searching
+        ? texts.text(
+            'find.searchingMatchCountText.label',
+            params: {'current': c.currentHit + 1, 'total': c.hits.length},
+          )
+        : texts.text(
+            'find.matchCountText.label',
+            params: {'current': c.currentHit + 1, 'total': c.hits.length},
+          );
     return Material(
       elevation: 3,
       borderRadius: BorderRadius.circular(6),
@@ -671,14 +867,12 @@ class _FindBarState extends State<_FindBar> {
           children: [
             SizedBox(
               width: 200,
-              child: TextField(
+              child: TomTextField(
                 key: const ValueKey('pdf-find-field'),
+                tomId: 'find.findSearchField',
                 controller: _text,
                 focusNode: _focus,
-                decoration: const InputDecoration(
-                  isDense: true,
-                  hintText: 'Find',
-                ),
+                decoration: const InputDecoration(isDense: true),
                 onSubmitted: (_) =>
                     c.findTerm == _text.text && c.hits.isNotEmpty
                     ? c.nextHit()
@@ -690,40 +884,52 @@ class _FindBarState extends State<_FindBar> {
               width: 72,
               child: Text(count, key: const ValueKey('pdf-find-count')),
             ),
-            Tooltip(
-              message: 'Match case',
-              child: Checkbox(
-                value: _case,
-                onChanged: (v) {
-                  setState(() => _case = v ?? false);
-                  _search();
-                },
+            if (caseGrade.isVisible) ...[
+              TomTooltip(
+                tomId: 'find.matchCaseTooltip',
+                message: _lockTip(texts, caseGrade),
+                child: Checkbox(
+                  value: _case,
+                  onChanged: caseGrade.isInteractive
+                      ? (v) {
+                          setState(() => _case = v ?? false);
+                          _search();
+                        }
+                      : null,
+                ),
               ),
-            ),
-            const Text('Aa'),
-            Tooltip(
-              message: 'Whole word',
-              child: Checkbox(
-                value: _word,
-                onChanged: (v) {
-                  setState(() => _word = v ?? false);
-                  _search();
-                },
+              TomText(tomId: 'find.matchCaseText'),
+            ],
+            if (wordGrade.isVisible) ...[
+              TomTooltip(
+                tomId: 'find.wholeWordTooltip',
+                message: _lockTip(texts, wordGrade),
+                child: Checkbox(
+                  value: _word,
+                  onChanged: wordGrade.isInteractive
+                      ? (v) {
+                          setState(() => _word = v ?? false);
+                          _search();
+                        }
+                      : null,
+                ),
               ),
-            ),
-            const Text('W'),
-            IconButton(
-              tooltip: 'Previous',
+              TomText(tomId: 'find.wholeWordText'),
+            ],
+            TomIconButton(
+              tomId: 'find.previousIconButton',
+              tooltip: _lockTip(texts, previousGrade),
               icon: const Icon(Icons.keyboard_arrow_up),
-              onPressed: c.previousHit,
+              onPressed: previousGrade.isInteractive ? c.previousHit : null,
             ),
-            IconButton(
-              tooltip: 'Next',
+            TomIconButton(
+              tomId: 'find.nextIconButton',
+              tooltip: _lockTip(texts, nextGrade),
               icon: const Icon(Icons.keyboard_arrow_down),
-              onPressed: c.nextHit,
+              onPressed: nextGrade.isInteractive ? c.nextHit : null,
             ),
-            IconButton(
-              tooltip: 'Close',
+            TomIconButton(
+              tomId: 'find.closeIconButton',
               icon: const Icon(Icons.close),
               onPressed: c.hideFind,
             ),
@@ -736,8 +942,8 @@ class _FindBarState extends State<_FindBar> {
 
 // ---------------------------------------------------------------- page list
 
-class _PageList extends StatefulWidget {
-  const _PageList({required this.controller, required this.decoder});
+class _PageList extends TomStatefulWidget {
+  _PageList({required this.controller, required this.decoder});
 
   final TomPdfEditorController controller;
   final PdfImageDecoder decoder;
@@ -746,7 +952,7 @@ class _PageList extends StatefulWidget {
   State<_PageList> createState() => _PageListState();
 }
 
-class _PageListState extends State<_PageList> {
+class _PageListState extends TomState<_PageList> {
   // Thumbnails 120 logical pixels wide, at most 200 kept.
   final _thumbs = <int, ui.Image>{};
   final _thumbVersions = <int, int>{};
@@ -848,8 +1054,9 @@ class _PageListState extends State<_PageList> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final info = _c.info!;
+    final texts = TomTexts();
     if (_generation != _c.generation) {
       _generation = _c.generation;
       for (final i in _thumbs.values) {
@@ -860,6 +1067,12 @@ class _PageListState extends State<_PageList> {
     }
     final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
     final hasOutline = info.outline.isNotEmpty;
+    final pagesGrade = texts.grade('pages.pagesButton');
+    final outlineGrade = texts.grade('pages.outlineButton');
+    // A list the user may not switch to is not offered.
+    final outline =
+        _outline && hasOutline && outlineGrade.isInteractive ||
+        !pagesGrade.isVisible && hasOutline && outlineGrade.isVisible;
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: Column(
@@ -867,32 +1080,46 @@ class _PageListState extends State<_PageList> {
           if (hasOutline)
             Row(
               children: [
-                Expanded(
-                  child: TextButton(
-                    onPressed: () => setState(() => _outline = false),
-                    child: Text(
-                      'Pages',
-                      style: TextStyle(
-                        fontWeight: _outline ? null : FontWeight.bold,
+                if (pagesGrade.isVisible)
+                  Expanded(
+                    child: tomPdfLockedTip(
+                      _lockTip(texts, pagesGrade),
+                      TomTextButton(
+                        tomId: 'pages.pagesButton',
+                        onPressed: pagesGrade.isInteractive
+                            ? () => setState(() => _outline = false)
+                            : null,
+                        child: Text(
+                          texts.text('pages.pagesButton.label'),
+                          style: TextStyle(
+                            fontWeight: outline ? null : FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: TextButton(
-                    onPressed: () => setState(() => _outline = true),
-                    child: Text(
-                      'Outline',
-                      style: TextStyle(
-                        fontWeight: _outline ? FontWeight.bold : null,
+                if (outlineGrade.isVisible)
+                  Expanded(
+                    child: tomPdfLockedTip(
+                      _lockTip(texts, outlineGrade),
+                      TomTextButton(
+                        tomId: 'pages.outlineButton',
+                        onPressed: outlineGrade.isInteractive
+                            ? () => setState(() => _outline = true)
+                            : null,
+                        child: Text(
+                          texts.text('pages.outlineButton.label'),
+                          style: TextStyle(
+                            fontWeight: outline ? FontWeight.bold : null,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           Expanded(
-            child: _outline && hasOutline
+            child: outline
                 ? ListView(children: _outlineTiles(info.outline, 0))
                 : ListView.builder(
                     itemCount: info.pageCount,
@@ -958,8 +1185,8 @@ class _PageListState extends State<_PageList> {
 
 // --------------------------------------------------------- password, failure
 
-class _PasswordPanel extends StatefulWidget {
-  const _PasswordPanel({required this.controller});
+class _PasswordPanel extends TomStatefulWidget {
+  _PasswordPanel({required this.controller});
 
   final TomPdfEditorController controller;
 
@@ -967,7 +1194,7 @@ class _PasswordPanel extends StatefulWidget {
   State<_PasswordPanel> createState() => _PasswordPanelState();
 }
 
-class _PasswordPanelState extends State<_PasswordPanel> {
+class _PasswordPanelState extends TomState<_PasswordPanel> {
   final _text = TextEditingController();
 
   @override
@@ -983,8 +1210,10 @@ class _PasswordPanelState extends State<_PasswordPanel> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
+    final texts = TomTexts();
     final c = widget.controller;
+    final openGrade = texts.grade('password.openButton');
     // At most 360 px wide, and scrolled when the pane is lower than it.
     return Center(
       child: SingleChildScrollView(
@@ -998,28 +1227,32 @@ class _PasswordPanelState extends State<_PasswordPanel> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '${c.name} is protected by a password.',
+                  TomText(
+                    tomId: 'password.protectedText',
+                    params: {'name': c.name},
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   if (c.passwordWrong)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        'The password was wrong (attempt ${c.passwordAttempt} of 3).',
+                      child: TomText(
+                        tomId: 'password.wrongPasswordText',
+                        params: {'attempt': c.passwordAttempt, 'attempts': 3},
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.error,
                         ),
                       ),
                     ),
                   const SizedBox(height: 12),
-                  TextField(
+                  TomTextField(
                     key: const ValueKey('pdf-password-field'),
+                    tomId: 'password.passwordField',
                     controller: _text,
                     obscureText: true,
                     autofocus: true,
-                    decoration: const InputDecoration(labelText: 'Password'),
-                    onSubmitted: (_) => _submit(),
+                    onSubmitted: openGrade.isInteractive
+                        ? (_) => _submit()
+                        : null,
                   ),
                   const SizedBox(height: 12),
                   Align(
@@ -1028,14 +1261,20 @@ class _PasswordPanelState extends State<_PasswordPanel> {
                       alignment: WrapAlignment.end,
                       spacing: 8,
                       children: [
-                        TextButton(
+                        TomTextButton(
+                          tomId: 'common.cancelButton',
                           onPressed: () => unawaited(c.answerPassword(null)),
-                          child: const Text('Cancel'),
                         ),
-                        FilledButton(
-                          onPressed: _submit,
-                          child: const Text('Open'),
-                        ),
+                        if (openGrade.isVisible)
+                          tomPdfLockedTip(
+                            _lockTip(texts, openGrade),
+                            TomFilledButton(
+                              tomId: 'password.openButton',
+                              onPressed: openGrade.isInteractive
+                                  ? _submit
+                                  : null,
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -1049,38 +1288,48 @@ class _PasswordPanelState extends State<_PasswordPanel> {
   }
 }
 
-class _FailurePanel extends StatelessWidget {
-  const _FailurePanel({required this.controller});
+class _FailurePanel extends TomStatelessWidget {
+  _FailurePanel({required this.controller});
 
   final TomPdfEditorController controller;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.picture_as_pdf_outlined,
-            size: 40,
-            color: Theme.of(context).colorScheme.error,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            controller.failure ?? 'The document is closed.',
-            textAlign: TextAlign.center,
-            key: const ValueKey('pdf-failure'),
-          ),
-          if (controller.state == TomPdfEditorState.failed) ...[
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: () => unawaited(controller.open()),
-              child: const Text('Try again'),
+  Widget buildContent(BuildContext context) {
+    final texts = TomTexts();
+    final retryGrade = texts.grade('failure.tryAgainButton');
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.picture_as_pdf_outlined,
+              size: 40,
+              color: Theme.of(context).colorScheme.error,
             ),
+            const SizedBox(height: 12),
+            Text(
+              controller.failure ?? texts.text('failure.closedText.label'),
+              textAlign: TextAlign.center,
+              key: const ValueKey('pdf-failure'),
+            ),
+            if (controller.state == TomPdfEditorState.failed &&
+                retryGrade.isVisible) ...[
+              const SizedBox(height: 12),
+              tomPdfLockedTip(
+                _lockTip(texts, retryGrade),
+                TomTextButton(
+                  tomId: 'failure.tryAgainButton',
+                  onPressed: retryGrade.isInteractive
+                      ? () => unawaited(controller.open())
+                      : null,
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

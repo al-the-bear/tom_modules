@@ -6,13 +6,17 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
 import 'package:tom_file_session/tom_file_session.dart';
-import 'package:tom_pdf_editor/tom_pdf_editor.dart' show TomPdfViewHost;
+import 'package:tom_pdf_editor/tom_pdf_editor.dart'
+    show TomPdfGrades, TomPdfText, TomPdfViewHost;
 
 import 'assets.dart';
 import 'channel.dart';
 import 'content.dart';
 import 'licenses.dart';
+import 'pdfjs_texts.dart';
 import 'pdfjs_trail.dart';
 
 /// Where a pdf.js view stands: the page at its top (0-based) and pdf.js's
@@ -116,6 +120,10 @@ class TomPdfJsController extends ChangeNotifier {
   /// file's bytes are read through the file system and each save is written
   /// back with the revision read. Without it the document is
   /// [TomPdfViewHost.filePath] through [TomPdfViewHost.files].
+  ///
+  /// Its words (notices, why it failed) and the grade of the view are read
+  /// under the scope it is constructed in ([tomPdfJsScopeFor]): a host
+  /// constructs it where it constructs the [TomPdfJsView] that shows it.
   factory TomPdfJsController(
     TomPdfViewHost host, {
     TomPdfJsMode mode = TomPdfJsMode.components,
@@ -144,6 +152,10 @@ class TomPdfJsController extends ChangeNotifier {
     this._bundle,
   ) : _hostReadOnly = hostReadOnly;
 
+  /// The words of the notices and failures, and the grade of the view, read
+  /// under the scope the controller was constructed in.
+  final TomTexts texts = TomTexts(tomPdfJsScopeFor(TomScope.current));
+
   /// The host.
   final TomPdfViewHost host;
 
@@ -171,10 +183,27 @@ class TomPdfJsController extends ChangeNotifier {
   bool get hostReadOnly => _hostReadOnly;
   bool _hostReadOnly;
 
-  /// What the views show on the controls the host's read-only request
-  /// disables (Forge: its not-permitted tooltip), or `null`.
-  String? get readOnlyTooltip => _hostReadOnly ? _readOnlyTooltip : null;
+  /// What the views show on the controls a read-only request disables, the
+  /// page's own annotation tools included: the host's tooltip, else the
+  /// package's not-permitted text (also while the user may not change the
+  /// document, [gradeReadOnly]), or `null`.
+  String? get readOnlyTooltip {
+    if (_hostReadOnly) {
+      return _readOnlyTooltip ?? texts.text('common.notPermittedText.label');
+    }
+    return _gradeReadOnly ? texts.text('common.notPermittedText.label') : null;
+  }
+
   String? _readOnlyTooltip;
+
+  /// Whether the user's grade of the view (`view.pdfJsView`) lets him change
+  /// the document (`full`); asked at every read.
+  bool get permitted => texts.grade('view.pdfJsView').isInteractive;
+
+  /// Whether the document is held read-only because the user may not change
+  /// it (the grade of the view below `full`, as [checkGrade] last found it).
+  bool get gradeReadOnly => _gradeReadOnly;
+  bool _gradeReadOnly = false;
 
   bool _writable = true;
 
@@ -190,7 +219,7 @@ class TomPdfJsController extends ChangeNotifier {
   TomPdfJsState _state = TomPdfJsState.idle;
   TomFileRevision? _revision;
   bool _readOnly = false;
-  String? _failure;
+  TomPdfText? _failure;
   int _pageCount = 0;
   bool _dirty = false;
   bool _canUndo = false;
@@ -232,8 +261,11 @@ class TomPdfJsController extends ChangeNotifier {
   /// The state.
   TomPdfJsState get state => _state;
 
-  /// Why it failed.
-  String? get failure => _failure;
+  /// Why it failed, in the words of now.
+  String? get failure => _failure?.resolve(texts);
+
+  /// Why it failed, as a text reference.
+  TomPdfText? get failureText => _failure;
 
   /// The pages of the open document.
   int get pageCount => _pageCount;
@@ -308,7 +340,7 @@ class TomPdfJsController extends ChangeNotifier {
     if (!_notices.isClosed) _notices.add((kind, message));
   }
 
-  void _fail(String message) {
+  void _fail(TomPdfText message) {
     _failure = message;
     _set(TomPdfJsState.failed);
   }
@@ -327,11 +359,14 @@ class TomPdfJsController extends ChangeNotifier {
       final files = this.files;
       _revision = await files.revisionOf(filePath);
       if (_revision == null) {
-        _fail('could not open: $name does not exist');
+        _fail(
+          TomPdfText('failure.notFoundMessage.text', params: {'name': name}),
+        );
         return;
       }
       _writable = await files.isWritable(filePath);
-      _readOnly = _hostReadOnly || !_writable;
+      _gradeReadOnly = !permitted;
+      _readOnly = _hostReadOnly || _gradeReadOnly || !_writable;
       await content.open(
         TomPdfJsSource(
           asset: _asset,
@@ -348,11 +383,16 @@ class TomPdfJsController extends ChangeNotifier {
       _started = true;
       pdfJsTrail('content open (${mode.name}, readOnly $_readOnly)');
       if (_readOnly) {
-        _notice('info', '$name is read-only: use Save as copy.');
+        _notice(
+          'info',
+          texts.text('notice.readOnlyNameMessage.text', params: {'name': name}),
+        );
       }
     } catch (e, s) {
       pdfReport(e, s, 'starting the pdf.js view');
-      _fail('could not start the pdf.js view: $e');
+      _fail(
+        TomPdfText('failure.startFailedMessage.text', params: {'error': '$e'}),
+      );
     }
   }
 
@@ -450,10 +490,25 @@ class TomPdfJsController extends ChangeNotifier {
       return;
     }
     _hostReadOnly = readOnly;
+    await _readOnlyChanged();
+  }
+
+  /// Takes the user's grade of the view (`view.pdfJsView`) as it is now: below
+  /// `full` the document is held read-only as for the host's request, with
+  /// the not-permitted text; `full` again ends that. The view calls it when
+  /// it finds the grade changed.
+  Future<void> checkGrade() async {
+    final notPermitted = !permitted;
+    if (notPermitted == _gradeReadOnly) return;
+    _gradeReadOnly = notPermitted;
+    await _readOnlyChanged();
+  }
+
+  Future<void> _readOnlyChanged() async {
     // Before start, start decides.
     if (!_started) return;
     final was = _readOnly;
-    _readOnly = _hostReadOnly || !_writable;
+    _readOnly = _hostReadOnly || _gradeReadOnly || !_writable;
     if (_readOnly == was) return;
     pdfJsTrail('read-only $_readOnly');
     if (_readOnly) _tool = TomPdfJsTool.none;
@@ -524,11 +579,7 @@ class TomPdfJsController extends ChangeNotifier {
         case 'textLayer':
           _hasTextLayer = m['value'] == true;
           if (_hasTextLayer == false) {
-            _notice(
-              'info',
-              'This PDF has no text layer (scanned) — highlighting text, '
-                  'selection and search find nothing.',
-            );
+            _notice('info', texts.text('notice.noTextLayerMessage.text'));
           }
           notifyListeners();
         case 'modified':
@@ -584,8 +635,11 @@ class TomPdfJsController extends ChangeNotifier {
           } else {
             _fail(
               kind == 'password'
-                  ? 'could not open: no password given'
-                  : 'could not open: $message',
+                  ? const TomPdfText('failure.noPasswordMessage.text')
+                  : TomPdfText(
+                      'failure.openFailedMessage.text',
+                      params: {'reason': message},
+                    ),
             );
           }
         case 'openLink':
@@ -627,7 +681,9 @@ class TomPdfJsController extends ChangeNotifier {
       );
     } catch (e, s) {
       pdfReport(e, s, 'reading the document for pdf.js');
-      _fail('could not open: $e');
+      _fail(
+        TomPdfText('failure.openFailedMessage.text', params: {'reason': '$e'}),
+      );
       return;
     }
     await _call('open', ['$uri']);
@@ -651,7 +707,7 @@ class TomPdfJsController extends ChangeNotifier {
   Future<void> save() async {
     if (_state != TomPdfJsState.open) return;
     if (_readOnly) {
-      _notice('warning', 'This document is read-only: use Save as copy.');
+      _notice('warning', texts.text('notice.readOnlyMessage.text'));
       return;
     }
     TomBinaryReplaceResult? result;
@@ -696,7 +752,10 @@ class TomPdfJsController extends ChangeNotifier {
       return true;
     } catch (e) {
       pdfJsTrail('save failed: $e');
-      _notice('error', 'Could not save: $e');
+      _notice(
+        'error',
+        texts.text('notice.saveFailedMessage.text', params: {'error': '$e'}),
+      );
       _set(TomPdfJsState.open);
       return false;
     } finally {
@@ -772,7 +831,15 @@ class TomPdfJsController extends ChangeNotifier {
       if (!ok) return null;
     }
     _conflict = null;
-    if (copy != null) _notice('info', 'Saved as ${copy!.split('/').last}');
+    if (copy != null) {
+      _notice(
+        'info',
+        texts.text(
+          'notice.savedAsMessage.text',
+          params: {'name': copy!.split('/').last},
+        ),
+      );
+    }
     notifyListeners();
     return copy;
   }
@@ -788,7 +855,10 @@ class TomPdfJsController extends ChangeNotifier {
     if (now == null) {
       if (!_deleted) {
         _deleted = true;
-        _notice('warning', '$name was deleted on disk.');
+        _notice(
+          'warning',
+          texts.text('notice.deletedMessage.text', params: {'name': name}),
+        );
         notifyListeners();
       }
       return;
@@ -799,7 +869,10 @@ class TomPdfJsController extends ChangeNotifier {
       notifyListeners();
     } else {
       await reopen();
-      _notice('info', '$name changed on disk and was reloaded.');
+      _notice(
+        'info',
+        texts.text('notice.reloadedMessage.text', params: {'name': name}),
+      );
     }
   }
 
@@ -861,7 +934,7 @@ class TomPdfJsController extends ChangeNotifier {
   void contentProcessTerminated() {
     pdfJsTrail('content process terminated');
     _endSave(StateError('the web content process ended'));
-    _fail('the pdf.js view stopped: its web content process ended');
+    _fail(const TomPdfText('failure.processEndedMessage.text'));
   }
 
   /// Loads the page again (after the content process ended). The view
@@ -877,7 +950,9 @@ class TomPdfJsController extends ChangeNotifier {
       await _loadPage(channel);
     } catch (e, s) {
       pdfReport(e, s, 'reloading the pdf.js page');
-      _fail('could not reload the pdf.js view: $e');
+      _fail(
+        TomPdfText('failure.reloadFailedMessage.text', params: {'error': '$e'}),
+      );
     }
   }
 

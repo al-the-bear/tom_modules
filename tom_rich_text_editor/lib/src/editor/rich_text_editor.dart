@@ -197,6 +197,9 @@ class _TomRichTextEditorState extends TomState<TomRichTextEditor> {
   /// with a rebuild — and reloading from our own write would drop the caret.
   bool _writing = false;
 
+  /// Whether the editor was editable when it last loaded.
+  bool _loadedEditable = false;
+
   bool get _editable =>
       !widget.readOnly &&
       widget.write != null &&
@@ -214,6 +217,19 @@ class _TomRichTextEditorState extends TomState<TomRichTextEditor> {
     if (widget.identity != oldWidget.identity) {
       _dispose();
       _load();
+      return;
+    }
+    // The editor became editable or stopped being so (the host's `readOnly`,
+    // a `write` given or taken): its write-back and its command sink are set
+    // up when it loads, so it loads again — with the caret, when the
+    // keyboard is in it.
+    if (_editable != _loadedEditable) {
+      final previous = _editorState.selection;
+      final focused =
+          previous != null && tomFocusedEditingSurface(within: context) != null;
+      _dispose();
+      _load();
+      if (focused) _restoreAfterReload(previous);
       return;
     }
     if (_writing) return;
@@ -289,6 +305,7 @@ class _TomRichTextEditorState extends TomState<TomRichTextEditor> {
     }
     _editorState = TomRichTextEditorState(document: document);
     _written = _copy(widget.source());
+    _loadedEditable = _editable;
     _editorState.selectionNotifier.addListener(_reportSelection);
     if (_editable) {
       _sink = TomRichTextController(_editorState);
@@ -394,10 +411,18 @@ class _TomRichTextEditorState extends TomState<TomRichTextEditor> {
     // own command events perform against its own selection.
     return TomEditingSurface(
       kind: TomEditingSurfaceKind.richText,
-      perform: _editable ? _perform : null,
+      // Read-only, the text is still selected and copied: the surface
+      // performs the reading commands and refuses cut and paste.
+      perform: _editable ? _perform : _performReading,
       child: _editor(),
     );
   }
+
+  /// The commands that leave the text as it is, for a read-only editor.
+  bool _performReading(TomEditingCommand command) => switch (command) {
+    TomEditingCommand.copy || TomEditingCommand.selectAll => _perform(command),
+    TomEditingCommand.cut || TomEditingCommand.paste => false,
+  };
 
   bool _perform(TomEditingCommand command) {
     final event = switch (command) {

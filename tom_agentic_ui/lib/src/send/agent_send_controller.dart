@@ -1,7 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:tom_basics/utilities.dart' show TomCancellationSource;
 import 'package:tom_core_agentic/tom_core_agentic.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
 
+import '../agentic_ui_scope.dart';
 import '../connection/agent_connection_controller.dart';
 
 /// Where the §6.1 reconnect protocol stands for the current send.
@@ -48,6 +51,11 @@ enum ReconnectPhase {
 /// The factory + back-off seams keep this layer transport-agnostic (N7) and let
 /// tests run the whole pipeline over a fake `AgentSdkTransport` with a
 /// zero-duration back-off, without opening a socket or waiting 100 seconds.
+///
+/// The failures the controller words itself (no bridge bound, a lost
+/// connection the user aborted) are `tom_agentic_ui`'s texts, read under the
+/// scope the controller was constructed in ([errorText]); the other failures
+/// are the engine's or the transport's own messages.
 class AgentSendController extends ChangeNotifier {
   AgentSendController({
     required this.connection,
@@ -56,9 +64,9 @@ class AgentSendController extends ChangeNotifier {
     List<Duration> reconnectBackoff = defaultReconnectBackoff,
     required SpecSessionStore sessionStore,
     AgentSdkClientFactory? clientFactory,
-  })  : _reconnectBackoff = reconnectBackoff,
-        _sessionStore = sessionStore,
-        _clientFactory = clientFactory ?? connectAgentSdkClient;
+  }) : _reconnectBackoff = reconnectBackoff,
+       _sessionStore = sessionStore,
+       _clientFactory = clientFactory ?? connectAgentSdkClient;
 
   /// The shared connection controller; its bound choice supplies the bridge
   /// host/port the send connects to, and its bound workspace lets the reconnect
@@ -71,6 +79,11 @@ class AgentSendController extends ChangeNotifier {
   /// The active profile's interrupt-retry prefix (N10), prepended to an
   /// auto-resent interrupted prompt on reconnect (§6.1 step 3).
   final String interruptRetryPrefix;
+
+  /// The texts the controller words its own failures in, read under the
+  /// scope it was constructed in (the package's own when that is none of
+  /// the package's).
+  final TomTexts texts = TomTexts(tomAgenticUiScopeFor(TomScope.current));
 
   final List<Duration> _reconnectBackoff;
   final SpecSessionStore _sessionStore;
@@ -106,6 +119,22 @@ class AgentSendController extends ChangeNotifier {
   /// user chose to fail on, or a "no bridge bound" guard), or `null`.
   Object? get error => _error;
 
+  /// [error] as the user reads it: the controller's own failures in the
+  /// package's words, any other failure's message as it came, or `null`.
+  String? get errorText {
+    final error = _error;
+    if (error == null) return null;
+    if (error is _SendRefusal) {
+      return switch (error.reason) {
+        _RefusalReason.noBridge => texts.text('send.noBridgeMessage.text'),
+        _RefusalReason.connectionLost => texts.text(
+          'send.connectionLostMessage.text',
+        ),
+      };
+    }
+    return '$error';
+  }
+
   /// The Claude-Code session id of the last completed turn, or `null`.
   String? get sessionId => _sessionId;
 
@@ -137,7 +166,10 @@ class AgentSendController extends ChangeNotifier {
   Future<void> send(String prompt) async {
     if (_sending || _phase != ReconnectPhase.idle) return;
     if (connection.boundChoice == null) {
-      _error = StateError('No bridge bound — pick a connection first.');
+      _error = _SendRefusal(
+        _RefusalReason.noBridge,
+        'No bridge bound — pick a connection first.',
+      );
       notifyListeners();
       return;
     }
@@ -218,7 +250,12 @@ class AgentSendController extends ChangeNotifier {
   /// preserved prompt. No-op unless awaiting the still-gone modal.
   void abortReconnect() {
     if (_phase != ReconnectPhase.awaitingStillGone) return;
-    _error = _connectError ?? StateError('Connection lost — send aborted.');
+    _error =
+        _connectError ??
+        _SendRefusal(
+          _RefusalReason.connectionLost,
+          'Connection lost — send aborted.',
+        );
     _pendingPrompt = null;
     _differentWorkspaceServer = null;
     _phase = ReconnectPhase.idle;
@@ -261,7 +298,10 @@ class AgentSendController extends ChangeNotifier {
     final cancelSource = TomCancellationSource();
     _cancelSource = cancelSource;
     try {
-      await for (final event in engine.send(prompt, cancelToken: cancelSource.token)) {
+      await for (final event in engine.send(
+        prompt,
+        cancelToken: cancelSource.token,
+      )) {
         switch (event) {
           case AgentSendStarted():
             break;
@@ -339,4 +379,15 @@ class AgentSendController extends ChangeNotifier {
       notifyListeners();
     }
   }
+}
+
+/// Why the controller refused or gave up a send itself.
+enum _RefusalReason { noBridge, connectionLost }
+
+/// A failure the controller words itself ([AgentSendController.errorText]);
+/// its message is the developer's, for logs.
+class _SendRefusal extends StateError {
+  _SendRefusal(this.reason, super.message);
+
+  final _RefusalReason reason;
 }

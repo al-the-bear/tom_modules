@@ -9,9 +9,13 @@
 /// has its own example (`tom_pdf_pdfjs/example`).
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomTextResourceProvider;
 import 'package:tom_file_session/io.dart';
 import 'package:tom_file_session/tom_file_session.dart' show TomDocumentStorage;
 import 'package:tom_file_system/tom_file_system.dart' show TomMemoryFileSystem;
@@ -60,8 +64,21 @@ class DesktopPdfHost implements TomPdfEditorHost {
   void historyChanged() {}
 }
 
+/// Installs the texts `buildkit :tom-resources` assembled for the example
+/// (`tom_pdf_editor`'s and `tom_pdf_pdfium`'s, each mounted under its name).
+Future<void> installExampleTexts() async {
+  final json = await rootBundle.loadString(
+    'assets/resources/tom_pdf_pdfium_example_en.json',
+  );
+  TomTextResourceProvider.setAppResourceProvider(
+    TomTextResourceProvider.from(jsonDecode(json) as Map<String, dynamic>),
+  );
+}
+
 /// `TOM_PDF_FILE`: the PDF to open; without it the sample in memory.
 Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await installExampleTexts();
   final path = Platform.environment['TOM_PDF_FILE'];
   if (path != null) {
     runApp(PdfExampleApp(path: path));

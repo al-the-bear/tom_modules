@@ -1,6 +1,32 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+- `TomFileEditorTexts.inPackageScope` (a host constructs the package's components below its own scope) and `TomFileEditorTexts.atRoot` (a component of another package that embeds the find bar, the source view or the Markdown renderer constructs it at the root, where every host mounts the package, since a Tom widget builds in its own scope). The find bar's field is `find.querySearchField`.
+
+- Texts and authorization (the workspace guidelines `i18n.md` and
+  `ui_authorization.md`): every word the package shows is an entry of
+  `lib/resources/tom_file_editors_en.json`, read by id under the scope a
+  component is constructed in, and the interactive elements are declared in
+  `lib/resources/tom_file_editors_auth.json`. A history label is one entry
+  with the file or key as a parameter (`history.editFileMessage`:
+  `Edit ${name}`).
+- Grades: `editor.textFileEditor` and `editor.envFileEditor` (tagged `edit`)
+  below `full` open the file read-only — finding, selecting, copying and
+  showing values keep working — and at `none` draw nothing. A control graded
+  `none` is left out, below `full` it is disabled under
+  `common.notPermittedText`. The values switch `env.showValuesSwitch`,
+  *Show* and the value fields are tagged `secret`, *Copy* `secret` and
+  `export`, *Delete* `edit` and `destructive`.
+- Breaking: `TomTextFileEditor`, `TomEnvFileEditor`, `TomTextSource`,
+  `TomMarkdownRendered` and `TomMarkdownBody` are Tom widgets with non-const
+  constructors that capture the scope they are constructed in; a host
+  constructs them under the scope it mounts `tom_file_editors` at.
+  `TomSchemaCache` takes `texts` (default the scope current when it is
+  constructed); `tomLineEndingsOf` and `tomEncodingLabel` take an optional
+  `TomTexts`. `TomTextSourceState` extends `TomState`.
+- New dependencies `tom_flutter_ui` and `tom_core_kernel_base`; the tests take
+  `tom_resource_testing`.
 
 - `TomEnvFileEditor.readOnly` and `readOnlyTooltip`: the host lets the user
   only read the file (his authorization, say); keys and values take no input

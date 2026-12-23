@@ -17,12 +17,18 @@ import 'package:tom_file_system/tom_file_system.dart';
 import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
-
 /// A relocation the file or the todo does not allow.
+///
+/// [message] is the reason in English, as the model words its refusals; a
+/// refusal the package words itself names its cause beside it
+/// ([unwritableFile]) and the editor shows it in its own words.
 class TomTodoRelocationRefused implements Exception {
-  TomTodoRelocationRefused(this.message);
+  TomTodoRelocationRefused(this.message, {this.unwritableFile});
 
   final String message;
+
+  /// The sibling that is in an encoding the relocation cannot write, or null.
+  final String? unwritableFile;
 
   @override
   String toString() => message;
@@ -31,7 +37,7 @@ class TomTodoRelocationRefused implements Exception {
 /// Moves todos out of a file into its siblings.
 class TomTodoRelocator {
   TomTodoRelocator({DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now;
+    : _clock = clock ?? DateTime.now;
 
   final DateTime Function() _clock;
 
@@ -42,8 +48,7 @@ class TomTodoRelocator {
     String fileName,
     int index,
     TomTodoRelocationKind kind,
-  ) =>
-      tomTodoRelocationRefusal(file, fileName, index, kind);
+  ) => tomTodoRelocationRefusal(file, fileName, index, kind);
 
   /// Relocates todo [index] of [session]'s file by [kind]. The session must
   /// hold no unsaved edits: the act writes the file. Records the act in the
@@ -75,18 +80,25 @@ class TomTodoRelocator {
       final decoded = tomDecodeTextBytes(targetBefore.bytes);
       if (!decoded.encoding.writable) {
         throw TomTodoRelocationRefused(
-            '$targetPath is not UTF-8 or UTF-16; it is not written.');
+          '$targetPath is not UTF-8 or UTF-16; it is not written.',
+          unwritableFile: targetPath,
+        );
       }
       encoding = decoded.encoding;
       target = decoded.text;
     }
 
     // The journal, for a completed todo with decisions (archive only).
-    final journalName =
-        tomTodoRelocationJournalName(source, fileName, index, kind);
+    final journalName = tomTodoRelocationJournalName(
+      source,
+      fileName,
+      index,
+      kind,
+    );
     final journalPath = journalName == null ? null : inDir(journalName);
-    final journalBefore =
-        journalPath == null ? null : await _readOrNull(tree, journalPath);
+    final journalBefore = journalPath == null
+        ? null
+        : await _readOrNull(tree, journalPath);
 
     final plan = tomPlanTodoRelocation(
       source: source,
@@ -110,19 +122,26 @@ class TomTodoRelocator {
 
     // The writes, target first.
     final targetAfter = await tree.write(
-        tree.uriOf(targetPath), tomEncodeText(targetText, encoding),
-        expected: targetBefore?.revision);
+      tree.uriOf(targetPath),
+      tomEncodeText(targetText, encoding),
+      expected: targetBefore?.revision,
+    );
     TomFileRevision? journalAfter;
     if (journalPath != null) {
       journalAfter = await tree.write(
-          tree.uriOf(journalPath), tomEncodeText(journalText!, TomTextEncoding.utf8),
-          expected: journalBefore?.revision);
+        tree.uriOf(journalPath),
+        tomEncodeText(journalText!, TomTextEncoding.utf8),
+        expected: journalBefore?.revision,
+      );
     }
     final sourceBytes = tomEncodeText(sourceText, session.encoding);
     final TomFileRevision sourceAfter;
     try {
-      sourceAfter = await tree.write(tree.uriOf(session.path), sourceBytes,
-          expected: session.revision);
+      sourceAfter = await tree.write(
+        tree.uriOf(session.path),
+        sourceBytes,
+        expected: session.revision,
+      );
     } on TomFileConflict {
       await _restore(tree, targetPath, targetBefore, targetAfter);
       if (journalPath != null) {
@@ -150,21 +169,33 @@ class TomTodoRelocator {
           if (journalPath != null) {
             await _restore(tree, journalPath, journalBefore, journalNow!);
           }
-          final rev = await tree.write(tree.uriOf(session.path), sourceBefore.bytes,
-              expected: sourceNow);
+          final rev = await tree.write(
+            tree.uriOf(session.path),
+            sourceBefore.bytes,
+            expected: sourceNow,
+          );
           sourceNow = rev;
           return TomFileContent(sourceBefore.bytes, rev);
         },
         redo: () async {
           await _expect(tree, session.path, sourceNow);
-          targetNow = await tree.write(tree.uriOf(targetPath), targetBytes,
-              expected: targetBefore?.revision);
+          targetNow = await tree.write(
+            tree.uriOf(targetPath),
+            targetBytes,
+            expected: targetBefore?.revision,
+          );
           if (journalPath != null) {
-            journalNow = await tree.write(tree.uriOf(journalPath), journalBytes!,
-                expected: journalBefore?.revision);
+            journalNow = await tree.write(
+              tree.uriOf(journalPath),
+              journalBytes!,
+              expected: journalBefore?.revision,
+            );
           }
-          final rev = await tree.write(tree.uriOf(session.path), sourceBytes,
-              expected: sourceNow);
+          final rev = await tree.write(
+            tree.uriOf(session.path),
+            sourceBytes,
+            expected: sourceNow,
+          );
           sourceNow = rev;
           return TomFileContent(sourceBytes, rev);
         },
@@ -174,14 +205,19 @@ class TomTodoRelocator {
   }
 
   static Future<TomFileContent?> _readOrNull(
-      TomFileSystem tree, String path) async {
+    TomFileSystem tree,
+    String path,
+  ) async {
     if (await tree.stat(tree.uriOf(path)) == null) return null;
     return tree.read(tree.uriOf(path));
   }
 
   /// Refuses when [path] is no longer the revision this act left it at.
   static Future<void> _expect(
-      TomFileSystem tree, String path, TomFileRevision? revision) async {
+    TomFileSystem tree,
+    String path,
+    TomFileRevision? revision,
+  ) async {
     final now = await _readOrNull(tree, path);
     if (now?.revision != revision) {
       throw TomFileConflict(tree.uriOf(path), now?.revision);

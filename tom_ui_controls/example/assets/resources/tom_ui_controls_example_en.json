@@ -1,0 +1,42 @@
+{
+  "tom_ui_controls": {
+    "common": {
+      "notPermittedText": {
+        "label": "You may not change this"
+      }
+    },
+    "action": {
+      "actionText": {
+        "label": "Action"
+      }
+    },
+    "tree": {
+      "collapseText": {
+        "label": "Collapse"
+      },
+      "expandText": {
+        "label": "Expand"
+      }
+    },
+    "search": {
+      "querySearchField": {
+        "hint": "Search…"
+      },
+      "matchCountText": {
+        "label": "${current}/${total}"
+      },
+      "previousIconButton": {
+        "tooltip": "Previous (Shift+F3)"
+      },
+      "nextIconButton": {
+        "tooltip": "Next (F3)"
+      },
+      "replaceSearchField": {
+        "hint": "Replace…"
+      },
+      "replaceIconButton": {
+        "tooltip": "Replace"
+      }
+    }
+  }
+}

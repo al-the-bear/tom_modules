@@ -4,7 +4,7 @@ description: >-
   and key prompt, the token dialog and the flow that asks when a backend needs
   a token, the status-line sign-in, and the platform keychain as a secret
   store. License: BSD-3-Clause.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
@@ -18,10 +18,20 @@ dependencies:
   # The key material, secret store port and storage outcomes.
   tom_core_storage:
     path: ../../core/tom_core_storage
+  # Texts and authorization: the dialogs and the sign-in item read their
+  # texts by id under the scope they are shown in.
+  tom_flutter_ui:
+    path: ../../core/tom_flutter_ui
+  # TomTexts and TomScope: the texts read outside a component.
+  tom_core_kernel_base:
+    path: ../../core/tom_core_kernel_base
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # The package's own texts installed in tests, and the coverage checks.
+  tom_resource_testing:
+    path: ../../core/tom_resource_testing
   flutter_lints: ^6.0.0
 
 flutter:

@@ -5,7 +5,7 @@ description: >-
   so only applications that render diagrams depend on it.
   License: BSD-3-Clause; mermaid.js MIT (assets/js/LICENSE, THIRD_PARTY.md).
 publish_to: none
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
@@ -19,10 +19,17 @@ dependencies:
   flutter_inappwebview:
     path: ../../xternal/tom_flutter_inappwebview/flutter_inappwebview
 
+  # The fallback's words, read by id at the package's root-level scope.
+  tom_core_kernel_base:
+    path: ../../core/tom_core_kernel_base
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # The package's own texts installed in tests, and the coverage checks.
+  tom_resource_testing:
+    path: ../../core/tom_resource_testing
 
 flutter:
   assets:

@@ -26,7 +26,7 @@ dependencies:
   tom_calendar_model:
     path: ../tom_calendar_model
   # The shared todo model, the payload of a todo annotation.
-  tom_todo_model: ^7.0.0
+  tom_todo_model: ^8.0.0
   # The GitHub Issues backend (github.dart).
   tom_github_api:
     path: ../../basics/tom_github_api

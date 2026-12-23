@@ -99,7 +99,12 @@ class ICalendarWarning {
   /// `UID` of the component the warning came from, when there was one.
   final String? uid;
 
-  final String message;
+  /// What the import reinterpreted or discarded: a `String` (this codec's
+  /// own sentence), or a text reference of the host application's
+  /// for a warning the host adds, which the report resolves when it shows it.
+  /// This package is below every text-reference type, so it carries the
+  /// host's as it is.
+  final Object message;
 
   const ICalendarWarning({required this.kind, required this.message, this.uid});
 

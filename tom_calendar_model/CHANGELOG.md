@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Breaking:** `ICalendarWarning.message` is an `Object`: this codec's own
+  sentence (a `String`) or a text reference of the host application's, which
+  the host resolves when it shows the report.
+
 ## 0.2.0
 
 ### Added

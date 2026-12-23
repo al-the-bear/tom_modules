@@ -3,7 +3,7 @@ description: >-
   Showing synchronisation to a person: the sync status as one line, a tooltip
   and the action it asks for, the status-line indicator, and a three-way merge
   view over any application's conflicts. License: BSD-3-Clause.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
@@ -18,10 +18,20 @@ dependencies:
   # The sync states and status the indicator presents.
   tom_core_sync:
     path: ../../core_extension/tom_core_sync
+  # Texts and authorization: the merge view reads its texts by id under the
+  # scope it is shown in.
+  tom_flutter_ui:
+    path: ../../core/tom_flutter_ui
+  # TomTexts: the sync presentation's words, read outside a widget.
+  tom_core_kernel_base:
+    path: ../../core/tom_core_kernel_base
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # The package's own texts installed in tests, and the coverage checks.
+  tom_resource_testing:
+    path: ../../core/tom_resource_testing
   flutter_lints: ^6.0.0
 
 flutter:

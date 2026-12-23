@@ -17,20 +17,27 @@ License: BSD-3-Clause (see [LICENSE](LICENSE)).
 
 ## Texts and authorization
 
-The checklist and its transfer bar read their texts by id under
-the scope they are constructed in, from `lib/resources/tom_todo_ui_en.json`,
-and declare their interactive elements in `lib/resources/tom_todo_ui_auth.json`
-(the workspace guidelines `i18n.md` and `ui_authorization.md`). An application
+Every component reads its texts by id under the scope it is constructed in,
+from `lib/resources/tom_todo_ui_en.json`, and declares its interactive
+elements in `lib/resources/tom_todo_ui_auth.json` (the workspace guidelines
+`i18n.md` and `ui_authorization.md`): the row and its menu (`row.*`), the
+badges (`badges.*`, with the status and priority words `status.*` and
+`priority.*`), the details editor (`details.*`), the checklist and its
+transfer bar (`checklist.*`, `transfers.*`), the todo-file editor
+(`todoFile.*`), the aggregate view (`aggregate.*`), the *Agent* section and
+badges (`agent.*`) and the history labels (`history.*`). An application
 mounts the package under the scope it constructs them in and installs the
-assembled file before the first widget. `checklist.todoListView` governs
-editing: below `full` the checklist only shows its todos, at `none` it is not
-built. *Add*, *Delete*, cut and paste are tagged `edit`, copy `export`. The
-details editor's *Agent* section and the agent badges are a widget library's
-parts: they are constructed under the package's own scope (`tom_todo_ui`, where
-every application mounts it) whichever host shows them; `agent.agentSection`
-governs the section as `checklist.todoListView` does the checklist, and its
-fields and lists are tagged `edit`. The rest of the row, the badges, the
-details editor and the todo-file editor still word their texts in code.
+assembled file before the first widget; a part constructed outside any scope
+(a host that knows none) reads under the package's own, `tom_todo_ui`.
+`showTomTodoDetails` takes the scope it reads under as `scope` (default the
+current one).
+
+The grades are honoured where they are presented: an element graded `none` is
+not built (a menu entry is left out), one below `full` takes no input (a menu
+entry and the row's checkbox are greyed out with `common.notPermittedText`).
+`checklist.todoListView` and `agent.agentSection` govern their whole part.
+The elements that change a todo or a file are tagged `edit`, deleting a todo
+to the `-deleted` sibling also `destructive`, copying `export`.
 
 ## Entry points
 

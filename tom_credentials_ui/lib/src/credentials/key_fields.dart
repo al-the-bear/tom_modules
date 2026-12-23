@@ -11,6 +11,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:tom_core_storage/settings.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 /// What a key prompt or a key step collected.
 class TomKeyRequest {
@@ -123,7 +124,7 @@ class TomKeyStepController extends ChangeNotifier {
 /// Widget keys are `<keyPrefix>-passphrase`, `<keyPrefix>-keyfile` (choose),
 /// `<keyPrefix>-keyfile-name`, `<keyPrefix>-keyfile-clear` and
 /// `<keyPrefix>-remember`.
-class TomKeyFields extends StatefulWidget {
+class TomKeyFields extends TomStatefulWidget {
   final TomKeyStepController controller;
   final String keyPrefix;
 
@@ -143,7 +144,7 @@ class TomKeyFields extends StatefulWidget {
   final bool autofocus;
   final VoidCallback? onSubmitted;
 
-  const TomKeyFields({
+  TomKeyFields({
     super.key,
     required this.controller,
     required this.keyPrefix,
@@ -158,7 +159,7 @@ class TomKeyFields extends StatefulWidget {
   State<TomKeyFields> createState() => _TomKeyFieldsState();
 }
 
-class _TomKeyFieldsState extends State<TomKeyFields> {
+class _TomKeyFieldsState extends TomState<TomKeyFields> {
   bool _obscure = true;
 
   Future<void> _chooseKeyFile() async {
@@ -171,31 +172,38 @@ class _TomKeyFieldsState extends State<TomKeyFields> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final prefix = widget.keyPrefix;
     final small = Theme.of(context).textTheme.bodySmall;
+    // The builder runs later, outside the construction scope; it re-enters
+    // it, so the fields read their texts where the widget was made.
+    final scope = TomScope.current;
     return ListenableBuilder(
       listenable: widget.controller,
-      builder: (context, _) {
+      builder: (context, _) => scope.runInScope(() {
         final keyFile = widget.controller.keyFile;
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TextField(
+            TomTextField(
               key: Key('$prefix-passphrase'),
+              tomId: 'fields.passphraseField',
               controller: widget.controller.passphrase,
               obscureText: _obscure,
               autofocus: widget.autofocus,
               decoration: InputDecoration(
-                labelText: 'Passphrase',
-                suffixIcon: IconButton(
-                  tooltip: _obscure ? 'Show passphrase' : 'Hide passphrase',
-                  icon: Icon(
-                    _obscure ? Icons.visibility : Icons.visibility_off,
-                  ),
-                  onPressed: () => setState(() => _obscure = !_obscure),
-                ),
+                suffixIcon: _obscure
+                    ? TomIconButton(
+                        tomId: 'fields.showPassphraseIconButton',
+                        icon: const Icon(Icons.visibility),
+                        onPressed: () => setState(() => _obscure = false),
+                      )
+                    : TomIconButton(
+                        tomId: 'fields.hidePassphraseIconButton',
+                        icon: const Icon(Icons.visibility_off),
+                        onPressed: () => setState(() => _obscure = true),
+                      ),
               ),
               onSubmitted: (_) => widget.onSubmitted?.call(),
             ),
@@ -204,49 +212,55 @@ class _TomKeyFieldsState extends State<TomKeyFields> {
                 padding: const EdgeInsets.only(top: 8),
                 child: Row(
                   children: [
-                    Text(
-                      'Key file',
+                    TomText(
+                      tomId: 'fields.keyFileText',
                       style: Theme.of(context).textTheme.labelMedium,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        keyFile?.name ?? 'none',
-                        key: Key('$prefix-keyfile-name'),
-                        style: small,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      // The file's own name, as the user chose it, else the
+                      // package's word for none.
+                      child: keyFile == null
+                          ? TomText(
+                              key: Key('$prefix-keyfile-name'),
+                              tomId: 'fields.noKeyFileText',
+                              style: small,
+                              overflow: TextOverflow.ellipsis,
+                            )
+                          : Text(
+                              keyFile.name,
+                              key: Key('$prefix-keyfile-name'),
+                              style: small,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                     ),
                     if (keyFile != null)
-                      IconButton(
+                      TomIconButton(
                         key: Key('$prefix-keyfile-clear'),
-                        tooltip: 'Use no key file',
+                        tomId: 'fields.clearKeyFileIconButton',
                         icon: const Icon(Icons.close),
                         onPressed: () => widget.controller.keyFile = null,
                       ),
-                    TextButton(
+                    TomTextButton(
                       key: Key('$prefix-keyfile'),
+                      tomId: 'fields.chooseKeyFileButton',
                       onPressed: _chooseKeyFile,
-                      child: const Text('Choose…'),
                     ),
                   ],
                 ),
               ),
             if (widget.offersRemember)
-              CheckboxListTile(
+              TomCheckboxListTile(
                 key: Key('$prefix-remember'),
+                tomId: 'fields.rememberCheckbox',
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 value: widget.controller.remember,
                 onChanged: (v) => widget.controller.remember = v ?? false,
-                title: const Text('Remember for this file'),
-                subtitle: const Text(
-                  'Kept as a per-file key in your settings.',
-                ),
               ),
           ],
         );
-      },
+      }),
     );
   }
 }
@@ -256,71 +270,92 @@ class _TomKeyFieldsState extends State<TomKeyFields> {
 ///
 /// Widget keys are `<keyPrefix>-key-default` and `<keyPrefix>-key-own`, plus
 /// those of [TomKeyFields].
-class TomKeyStep extends StatelessWidget {
+class TomKeyStep extends TomStatelessWidget {
   final TomKeyStepController controller;
   final String keyPrefix;
   final TomKeyFilePicker? keyFiles;
   final BuildContext? pickerContext;
 
-  /// What the default key is called — "My default document key".
-  final String defaultKeyLabel;
+  /// What the default key is called — "My default document key"; null: the
+  /// package's own words (`step.defaultKeyTile`).
+  final String? defaultKeyLabel;
 
-  /// What is said when there is no default key.
-  final String noDefaultKeyLabel;
+  /// What is said when there is no default key; null: the package's own
+  /// words (`step.noDefaultKeyText`).
+  final String? noDefaultKeyLabel;
 
-  const TomKeyStep({
+  TomKeyStep({
     super.key,
     required this.controller,
     required this.keyPrefix,
     this.keyFiles,
     this.pickerContext,
-    this.defaultKeyLabel = 'My default key',
-    this.noDefaultKeyLabel = 'No default key is set.',
+    this.defaultKeyLabel,
+    this.noDefaultKeyLabel,
   });
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
-    builder: (context, _) => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 4),
-        Text('Key', style: Theme.of(context).textTheme.labelMedium),
-        RadioGroup<bool>(
-          groupValue: controller.useDefault,
-          onChanged: (v) => controller.useDefault = v!,
-          child: Column(
-            children: [
-              RadioListTile<bool>(
-                key: Key('$keyPrefix-key-default'),
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                value: true,
-                enabled: controller.hasDefaultKey,
-                title: Text(defaultKeyLabel),
-                subtitle: controller.hasDefaultKey
-                    ? null
-                    : Text(noDefaultKeyLabel),
+  Widget buildContent(BuildContext context) {
+    final scope = TomScope.current;
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => scope.runInScope(
+        () => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 4),
+            TomText(
+              tomId: 'step.keyText',
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+            // Each choice is a tile of its own, graded by its id (a radio as its
+            // leading widget, the selection the group's): a host can withhold
+            // the default key or a key of the file's own.
+            RadioGroup<bool>(
+              groupValue: controller.useDefault,
+              onChanged: (v) => controller.useDefault = v!,
+              child: Column(
+                children: [
+                  TomListTile(
+                    key: Key('$keyPrefix-key-default'),
+                    tomId: 'step.defaultKeyTile',
+                    titleText: defaultKeyLabel,
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    enabled: controller.hasDefaultKey,
+                    leading: Radio<bool>(
+                      value: true,
+                      enabled: controller.hasDefaultKey,
+                    ),
+                    onTap: () => controller.useDefault = true,
+                    subtitle: controller.hasDefaultKey
+                        ? null
+                        : noDefaultKeyLabel != null
+                        ? Text(noDefaultKeyLabel!)
+                        : TomText(tomId: 'step.noDefaultKeyText'),
+                  ),
+                  TomListTile(
+                    key: Key('$keyPrefix-key-own'),
+                    tomId: 'step.ownKeyTile',
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Radio<bool>(value: false),
+                    onTap: () => controller.useDefault = false,
+                  ),
+                ],
               ),
-              RadioListTile<bool>(
-                key: Key('$keyPrefix-key-own'),
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                value: false,
-                title: const Text('A key for this file only'),
+            ),
+            if (!controller.useDefault)
+              TomKeyFields(
+                controller: controller,
+                keyPrefix: keyPrefix,
+                keyFiles: keyFiles,
+                pickerContext: pickerContext,
               ),
-            ],
-          ),
+          ],
         ),
-        if (!controller.useDefault)
-          TomKeyFields(
-            controller: controller,
-            keyPrefix: keyPrefix,
-            keyFiles: keyFiles,
-            pickerContext: pickerContext,
-          ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }

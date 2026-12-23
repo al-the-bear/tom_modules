@@ -5,7 +5,7 @@ description: >-
   the engine's interface, and fakes for tests (testing.dart). The engines
   are packages of their own: tom_pdf_pdfium (PDFium over FFI) and
   tom_pdf_pdfjs (pdf.js in a webview). License: BSD-3-Clause.
-version: 0.2.0
+version: 0.3.0
 publish_to: none
 repository: https://github.com/al-the-bear/tom_modules
 
@@ -31,6 +31,12 @@ dependencies:
   # Notices and readable colours.
   tom_ui_support:
     path: ../tom_ui_support
+  # Texts and authorization of the editor, read by id under the scope it is
+  # constructed in.
+  tom_flutter_ui:
+    path: ../../core/tom_flutter_ui
+  tom_core_kernel_base:
+    path: ../../core/tom_core_kernel_base
 
 dev_dependencies:
   flutter_test:
@@ -39,6 +45,9 @@ dev_dependencies:
   tom_file_system:
     path: ../../basics/tom_file_system
   flutter_lints: ^6.0.0
+  # The package's own texts installed in tests, and the coverage checks.
+  tom_resource_testing:
+    path: ../../core/tom_resource_testing
 
 flutter:
   uses-material-design: true

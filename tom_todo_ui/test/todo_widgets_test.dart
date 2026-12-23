@@ -83,9 +83,11 @@ void main() {
         priority: TomTodoPriority.high,
         blockedBy: ['legal'],
         dependencies: ['budget'],
-        workflow: TomItemWorkflow(decisions: [
-          TomTodoDecision(summary: 'Venue?', decisionNeeded: 'A or B'),
-        ]),
+        workflow: TomItemWorkflow(
+          decisions: [
+            TomTodoDecision(summary: 'Venue?', decisionNeeded: 'A or B'),
+          ],
+        ),
       );
       expect(TomTodoBadges.hasAny(item), isTrue);
       await tester.pumpWidget(_host(TomTodoBadges(item: item)));
@@ -114,10 +116,16 @@ void main() {
         status: TomTodoStatus.waitingForRepeat,
       );
       expect(TomTodoBadges.hasAny(item), isTrue);
-      await tester.pumpWidget(_host(Column(children: [
-        TomTodoBadges(item: item),
-        const TomTodoStatusIcon(status: TomTodoStatus.waitingForRepeat),
-      ])));
+      await tester.pumpWidget(
+        _host(
+          Column(
+            children: [
+              TomTodoBadges(item: item),
+              TomTodoStatusIcon(status: TomTodoStatus.waitingForRepeat),
+            ],
+          ),
+        ),
+      );
       expect(find.text('waiting-for-repeat'), findsOneWidget);
       expect(find.byIcon(Icons.event_repeat), findsOneWidget);
     });
@@ -138,23 +146,36 @@ void main() {
       final focus = FocusNode();
       addTearDown(controller.dispose);
       addTearDown(focus.dispose);
-      await tester.pumpWidget(_host(Column(children: [
-        TomTodoRow(
-          item: item,
-          readOnly: false,
-          controller: controller,
-          focusNode: focus,
-          onToggleDone: () => toggled++,
-          onCommitTitle: (_) {},
+      await tester.pumpWidget(
+        _host(
+          Column(
+            children: [
+              TomTodoRow(
+                item: item,
+                readOnly: false,
+                controller: controller,
+                focusNode: focus,
+                onToggleDone: () => toggled++,
+                onCommitTitle: (_) {},
+              ),
+              TomTodoStatusIcon(status: TomTodoStatus.group),
+            ],
+          ),
         ),
-        const TomTodoStatusIcon(status: TomTodoStatus.group),
-      ])));
+      );
       expect(find.text('group'), findsOneWidget);
       expect(find.byIcon(Icons.account_tree_outlined), findsOneWidget);
       await tester.tap(find.byKey(const Key('todo-done-g')));
       expect(toggled, 0, reason: 'the box is disabled for a group');
       expect(
-        tester.widget<Checkbox>(find.byKey(const Key('todo-done-g'))).onChanged,
+        tester
+            .widget<Checkbox>(
+              find.descendant(
+                of: find.byKey(const Key('todo-done-g')),
+                matching: find.byType(Checkbox),
+              ),
+            )
+            .onChanged,
         isNull,
       );
     });
@@ -200,24 +221,31 @@ void main() {
       final focus = FocusNode();
       addTearDown(controller.dispose);
       addTearDown(focus.dispose);
-      return _host(TomTodoRow(
-        item: item,
-        readOnly: readOnly,
-        controller: controller,
-        focusNode: focus,
-        onToggleDone: () {},
-        onCommitTitle: (_) {},
-      ));
+      return _host(
+        TomTodoRow(
+          item: item,
+          readOnly: readOnly,
+          controller: controller,
+          focusNode: focus,
+          onToggleDone: () {},
+          onCommitTitle: (_) {},
+        ),
+      );
     }
 
     testWidgets('a user_action todo wears 👤 and a purple title, editable '
         'and read-only alike', (tester) async {
-      final item = TomItem(id: 'u1', headline: 'Look at it', workflow: TomItemWorkflow(userAction: true));
+      final item = TomItem(
+        id: 'u1',
+        headline: 'Look at it',
+        workflow: TomItemWorkflow(userAction: true),
+      );
       await tester.pumpWidget(row(item));
       expect(find.byKey(const Key('tom-todo-user-action-u1')), findsOneWidget);
       expect(find.text('👤'), findsOneWidget);
-      final surface =
-          Theme.of(tester.element(find.byType(TextField))).colorScheme.surface;
+      final surface = Theme.of(
+        tester.element(find.byType(TextField)),
+      ).colorScheme.surface;
       final purple = tomReadableOn(Colors.purple, surface);
       final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.style?.color, purple);
@@ -230,42 +258,57 @@ void main() {
         'mark', (tester) async {
       await tester.pumpWidget(row(TomItem(id: 'a1', headline: 'Agent work')));
       expect(find.byKey(const Key('tom-todo-user-action-a1')), findsNothing);
-      expect(tester.widget<TextField>(find.byType(TextField)).style?.color,
-          isNull);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).style?.color,
+        isNull,
+      );
     });
 
     testWidgets('a todo that blocks others wears ⛓️ with their number, and '
         'its tooltip names them', (tester) async {
       final item = TomItem(
-          id: 'b1', headline: 'Publish', blocking: ['c1', 'other/c2']);
+        id: 'b1',
+        headline: 'Publish',
+        blocking: ['c1', 'other/c2'],
+      );
       await tester.pumpWidget(_host(TomTodoBadges(item: item)));
       expect(find.text('⛓️ 2'), findsOneWidget);
       final tip = tester.widget<Tooltip>(
-          find.byKey(const Key('tom-todo-blocks-b1')));
+        find.byKey(const Key('tom-todo-blocks-b1')),
+      );
       expect(tip.message, 'Blocks 2 todos:\nc1\nother/c2');
       expect(TomTodoBadges.hasAny(item), isTrue);
     });
 
-    Future<TomItem?> openDetails(WidgetTester tester, TomItem todo,
-        Future<void> Function() inDialog) async {
+    Future<TomItem?> openDetails(
+      WidgetTester tester,
+      TomItem todo,
+      Future<void> Function() inDialog,
+    ) async {
       TomItem? result;
       tester.view.physicalSize = const Size(1200, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () async => result = await showTomTodoDetails(
-              context,
-              todo: todo,
-              candidates: const [
-                TomTodoCandidate(id: 'c1', title: 'Consume it', where: 'here'),
-              ],
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => result = await showTomTodoDetails(
+                context,
+                todo: todo,
+                candidates: const [
+                  TomTodoCandidate(
+                    id: 'c1',
+                    title: 'Consume it',
+                    where: 'here',
+                  ),
+                ],
+              ),
+              child: const Text('open'),
             ),
-            child: const Text('open'),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       await inDialog();
@@ -292,23 +335,39 @@ void main() {
         id: 'd2',
         headline: 'Publish',
         blocking: ['c1', 'other/c9'],
-        workflow: TomItemWorkflow(lastAnswer: '## Published\n\nVersion **1.3.0** is on pub.dev.'),
+        workflow: TomItemWorkflow(
+          lastAnswer: '## Published\n\nVersion **1.3.0** is on pub.dev.',
+        ),
       );
       final result = await openDetails(tester, todo, () async {
         final known = find.byKey(const Key('tom-todo-details-blocks-c1'));
         expect(known, findsOneWidget);
-        expect(find.descendant(of: known, matching: find.text('Consume it')),
-            findsOneWidget, reason: 'a known todo is named by its title');
-        expect(find.byKey(const Key('tom-todo-details-blocks-other/c9')),
-            findsOneWidget, reason: 'one in another quest by its reference');
-        expect(tester.widget<Chip>(known).onDeleted, isNull,
-            reason: 'blocking is derived: it is not edited here');
+        expect(
+          find.descendant(of: known, matching: find.text('Consume it')),
+          findsOneWidget,
+          reason: 'a known todo is named by its title',
+        );
+        expect(
+          find.byKey(const Key('tom-todo-details-blocks-other/c9')),
+          findsOneWidget,
+          reason: 'one in another quest by its reference',
+        );
+        expect(
+          tester.widget<Chip>(known).onDeleted,
+          isNull,
+          reason: 'blocking is derived: it is not edited here',
+        );
         final answer = find.byKey(const Key('tom-todo-details-last-answer'));
         await tester.ensureVisible(answer);
-        expect(find.descendant(of: answer, matching: find.text('Answer')),
-            findsOneWidget);
-        expect(find.descendant(of: answer, matching: find.text('Published')),
-            findsOneWidget, reason: 'the heading is rendered, not shown raw');
+        expect(
+          find.descendant(of: answer, matching: find.text('Answer')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: answer, matching: find.text('Published')),
+          findsOneWidget,
+          reason: 'the heading is rendered, not shown raw',
+        );
         expect(find.textContaining('##'), findsNothing);
       });
       expect(result?.blocking, ['c1', 'other/c9']);
@@ -320,14 +379,23 @@ void main() {
     ) async {
       await openDetails(tester, TomItem(id: 'd3', headline: 'Plain'), () async {
         expect(find.text('Blocks'), findsNothing);
-        expect(find.byKey(const Key('tom-todo-details-last-answer')),
-            findsNothing);
+        expect(
+          find.byKey(const Key('tom-todo-details-last-answer')),
+          findsNothing,
+        );
       });
     });
 
     test('tomCopyTodoDetails carries user_action', () {
       final to = TomItem(id: 'x', headline: 'x');
-      tomCopyTodoDetails(TomItem(id: 'x', headline: 'x', workflow: TomItemWorkflow(userAction: true)), to);
+      tomCopyTodoDetails(
+        TomItem(
+          id: 'x',
+          headline: 'x',
+          workflow: TomItemWorkflow(userAction: true),
+        ),
+        to,
+      );
       expect(to.workflow?.userAction, isTrue);
     });
   });

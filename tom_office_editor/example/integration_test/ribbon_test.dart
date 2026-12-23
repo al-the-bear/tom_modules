@@ -62,8 +62,8 @@ Future<void> _tap(WidgetTester tester, String key) async {
   await _wait(tester, 400);
 }
 
-Future<void> _tab(WidgetTester tester, String label) =>
-    _tap(tester, 'ribbon-tab-$label');
+Future<void> _tab(WidgetTester tester, String id) =>
+    _tap(tester, 'ribbon-tab-$id');
 
 /// Opens [control]'s dropdown and chooses [value].
 Future<void> _choose(WidgetTester tester, String control, String value) async {
@@ -125,6 +125,7 @@ void main() {
 
   testWidgets('OE-RIBBON-APP: each sample formatted through the ribbon and '
       'saved', (tester) async {
+    await installExampleTexts();
     await tester.pumpWidget(const OfficeEditorExampleApp());
     final page = tester.state<OfficeEditorExamplePageState>(
       find.byType(OfficeEditorExamplePage),
@@ -205,9 +206,9 @@ void main() {
     }
     c.uno('.uno:GoToCell', '{"ToPoint":{"type":"string","value":"F1:F3"}}');
     await _wait(tester);
-    await _tab(tester, 'Data');
+    await _tab(tester, 'data');
     await _tap(tester, 'ribbon-sortAscending');
-    await _tab(tester, 'Home');
+    await _tab(tester, 'home');
     await _tap(tester, 'ribbon-bold');
     await _colour(tester, 'backgroundColour', 'FFFF00');
     c.uno('.uno:GoToCell', '{"ToPoint":{"type":"string","value":"G1"}}');

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ui_controls_texts.dart';
 
 /// A simple search box widget reusable across editors.
 ///
@@ -13,7 +14,7 @@ class SearchBox extends StatefulWidget {
     this.onPrevious,
     this.showReplace = false,
     this.showNavigation = true,
-    this.hintText = 'Search…',
+    this.hintText,
     this.matchCount,
     this.currentMatch,
   });
@@ -24,7 +25,9 @@ class SearchBox extends StatefulWidget {
   final VoidCallback? onPrevious;
   final bool showReplace;
   final bool showNavigation;
-  final String hintText;
+
+  /// The search field's hint; null: the package's own (`Search…`).
+  final String? hintText;
   final int? matchCount;
   final int? currentMatch;
 
@@ -46,6 +49,11 @@ class _SearchBoxState extends State<SearchBox> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final texts = tomUiControlsTexts;
+    final previous = texts.grade('search.previousIconButton');
+    final next = texts.grade('search.nextIconButton');
+    final replace = texts.grade('search.replaceIconButton');
+    final notPermitted = texts.word('common.notPermittedText.label');
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -55,23 +63,24 @@ class _SearchBoxState extends State<SearchBox> {
               child: TextField(
                 controller: _searchController,
                 decoration: InputDecoration(
-                  hintText: widget.hintText,
+                  hintText:
+                      widget.hintText ??
+                      texts.word('search.querySearchField.hint'),
                   isDense: true,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 8,
                     vertical: 8,
                   ),
                   prefixIcon: const Icon(Icons.search, size: 18),
-                  suffixIcon:
-                      _searchController.text.isNotEmpty
-                          ? IconButton(
-                            icon: const Icon(Icons.clear, size: 16),
-                            onPressed: () {
-                              _searchController.clear();
-                              widget.onSearch('');
-                            },
-                          )
-                          : null,
+                  suffixIcon: _searchController.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear, size: 16),
+                          onPressed: () {
+                            _searchController.clear();
+                            widget.onSearch('');
+                          },
+                        )
+                      : null,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
                   ),
@@ -83,37 +92,49 @@ class _SearchBoxState extends State<SearchBox> {
             if (widget.matchCount != null) ...[
               const SizedBox(width: 4),
               Text(
-                '${widget.currentMatch ?? 0}/${widget.matchCount}',
+                texts.word(
+                  'search.matchCountText.label',
+                  params: {
+                    'current': widget.currentMatch ?? 0,
+                    'total': widget.matchCount,
+                  },
+                ),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
             if (widget.showNavigation) ...[
-              IconButton(
-                icon: const Icon(Icons.keyboard_arrow_up, size: 18),
-                onPressed: widget.onPrevious,
-                tooltip: 'Previous (Shift+F3)',
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 28,
-                  minHeight: 28,
+              if (previous.isVisible)
+                IconButton(
+                  icon: const Icon(Icons.keyboard_arrow_up, size: 18),
+                  onPressed: previous.isInteractive ? widget.onPrevious : null,
+                  tooltip: previous.isInteractive
+                      ? texts.word('search.previousIconButton.tooltip')
+                      : notPermitted,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
                 ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.keyboard_arrow_down, size: 18),
-                onPressed: widget.onNext,
-                tooltip: 'Next (F3)',
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 28,
-                  minHeight: 28,
+              if (next.isVisible)
+                IconButton(
+                  icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+                  onPressed: next.isInteractive ? widget.onNext : null,
+                  tooltip: next.isInteractive
+                      ? texts.word('search.nextIconButton.tooltip')
+                      : notPermitted,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
                 ),
-              ),
             ],
           ],
         ),
-        if (widget.showReplace) ...[
+        if (widget.showReplace && replace.isVisible) ...[
           const SizedBox(height: 4),
           Row(
             children: [
@@ -121,7 +142,7 @@ class _SearchBoxState extends State<SearchBox> {
                 child: TextField(
                   controller: _replaceController,
                   decoration: InputDecoration(
-                    hintText: 'Replace…',
+                    hintText: texts.word('search.replaceSearchField.hint'),
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -137,19 +158,17 @@ class _SearchBoxState extends State<SearchBox> {
               const SizedBox(width: 4),
               IconButton(
                 icon: const Icon(Icons.find_replace, size: 18),
-                onPressed:
-                    widget.onReplace != null
-                        ? () => widget.onReplace!(
-                          _searchController.text,
-                          _replaceController.text,
-                        )
-                        : null,
-                tooltip: 'Replace',
+                onPressed: widget.onReplace != null && replace.isInteractive
+                    ? () => widget.onReplace!(
+                        _searchController.text,
+                        _replaceController.text,
+                      )
+                    : null,
+                tooltip: replace.isInteractive
+                    ? texts.word('search.replaceIconButton.tooltip')
+                    : notPermitted,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 28,
-                  minHeight: 28,
-                ),
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
               ),
             ],
           ),

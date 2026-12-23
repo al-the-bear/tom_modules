@@ -8,12 +8,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show ScopeCapture, TomAuthState, TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_pdf_editor/tom_pdf_editor.dart'
-    show PdfNoticeBar, PdfToolbarRow;
+    show PdfNoticeBar, PdfToolbarRow, TomPdfGrades, tomPdfLockedTip;
 
 import 'channel.dart';
 import 'controller.dart';
 import 'frame_call.dart' if (dart.library.js_interop) 'frame_call_web.dart';
+import 'pdfjs_texts.dart';
 import 'pdfjs_trail.dart';
 
 /// The pdf.js view: pdf.js in the workspace's webview fork (macOS:
@@ -21,8 +25,19 @@ import 'pdfjs_trail.dart';
 /// host chose ([TomPdfJsController.mode]). Around it the same bars as the
 /// PDFium editor (read-only, conflict, deleted), a find bar driving pdf.js's
 /// search, and in `components` mode a toolbar drawn in Flutter.
-class TomPdfJsView extends StatefulWidget {
-  const TomPdfJsView({
+///
+/// Its words are `tom_pdf_pdfjs`' texts (`lib/resources/`), read under the
+/// scope it is constructed in ([tomPdfJsScopeFor]: the package's own scope,
+/// else the package's scope at the root); its grade is the element
+/// `view.pdfJsView` there: `none` draws nothing, below `full` the document is
+/// held read-only ([TomPdfJsController.checkGrade]): the page takes no edit,
+/// the tools, undo and redo are greyed out under the not-permitted text,
+/// while paging, zooming, finding, selecting and copying keep working. Each
+/// control is an element of its own besides (`toolbar.zoomInIconButton`,
+/// `toolbar.highlightIconButton`, ...): `none` leaves it out, below `full` it
+/// is greyed out under the not-permitted text.
+class TomPdfJsView extends TomStatefulWidget {
+  TomPdfJsView({
     super.key,
     required this.controller,
     this.channelForTesting,
@@ -46,8 +61,14 @@ class TomPdfJsView extends StatefulWidget {
 }
 
 /// The view's state; integration tests reach the page through [evaluate].
-class TomPdfJsViewState extends State<TomPdfJsView> {
+class TomPdfJsViewState extends TomState<TomPdfJsView> {
   TomPdfJsController get _c => widget.controller;
+
+  /// The scope the view's words and grades are read under.
+  late final TomScope _scope = tomPdfJsScopeFor(widget.constructionScope);
+
+  /// The view's words and grades outside widgets.
+  late final TomTexts _texts = TomTexts(_scope);
   StreamSubscription<(String, String)>? _notices;
   StreamSubscription<String>? _shortcuts;
   bool _findVisible = false;
@@ -186,16 +207,35 @@ class TomPdfJsViewState extends State<TomPdfJsView> {
     ),
   );
 
+  /// The not-permitted text where [grade] withholds an element, else `null`.
+  String? _lockTip(TomAuthState grade) =>
+      grade.isInteractive ? null : _texts.text('common.notPermittedText.label');
+
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) =>
+      _scope.runInScope(() => _build(context));
+
+  Widget _build(BuildContext context) {
+    final grade = _texts.grade('view.pdfJsView');
+    if (grade.isInteractive == _c.gradeReadOnly) {
+      // The grade changed since the controller last took it.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_c.checkGrade()),
+      );
+    }
+    if (!grade.isVisible) {
+      return const SizedBox.shrink(key: ValueKey('pdfjs-view-hidden'));
+    }
     if (_c.state == TomPdfJsState.failed) return _failed(context);
+    final scope = ScopeCapture();
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
             _requestFind,
       },
       child: LayoutBuilder(
-        builder: (context, constraints) => _body(context, constraints),
+        builder: (context, constraints) =>
+            scope.run(() => _body(context, constraints)),
       ),
     );
   }
@@ -205,19 +245,16 @@ class TomPdfJsViewState extends State<TomPdfJsView> {
       if (_c.isReadOnly)
         PdfNoticeBar(
           icon: Icons.lock_outline,
-          text: 'Read-only.',
-          actions: [
-            TextButton(
-              onPressed: () => unawaited(_c.saveAsCopy()),
-              child: const Text('Save as copy'),
-            ),
-          ],
+          text: _c.gradeReadOnly && !_c.hostReadOnly
+              ? _texts.text('readOnly.notPermittedMessage.text')
+              : _texts.text('readOnly.readOnlyMessage.text'),
+          actions: [_saveAsCopyButton()],
         ),
       if (_c.conflict != null) _conflictBar(context),
       if (_c.isDeleted && _c.conflict == null)
-        const PdfNoticeBar(
+        PdfNoticeBar(
           icon: Icons.delete_outline,
-          text: 'This file was deleted on disk. Saving recreates it.',
+          text: _texts.text('deleted.deletedMessage.text'),
         ),
     ];
     return Column(
@@ -312,23 +349,48 @@ class TomPdfJsViewState extends State<TomPdfJsView> {
     );
   }
 
+  /// *Save as copy* of the read-only bar and the conflict bar.
+  Widget _saveAsCopyButton() {
+    final grade = _texts.grade('common.saveAsCopyButton');
+    if (!grade.isVisible) return const SizedBox.shrink();
+    return tomPdfLockedTip(
+      _lockTip(grade),
+      TomTextButton(
+        tomId: 'common.saveAsCopyButton',
+        onPressed: grade.isInteractive
+            ? () => unawaited(_c.saveAsCopy())
+            : null,
+      ),
+    );
+  }
+
   Widget _toolbar(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final enabled = _c.state == TomPdfJsState.open && !_c.isReadOnly;
-    // While the host asks for a read-only document, what would change it is
-    // shown disabled with the host's reason.
+    // While the document is held read-only (the host asks, or the user may
+    // not change it), what would change it is shown disabled with the
+    // not-permitted text.
     final refused = _c.readOnlyTooltip;
-    Widget tool(int t, IconData icon, String tip, String key) => IconButton(
-      key: ValueKey('pdfjs-tool-$key'),
-      tooltip: t == TomPdfJsTool.none ? tip : refused ?? tip,
-      iconSize: 18,
-      isSelected: _c.tool == t,
-      color: _c.tool == t ? scheme.primary : null,
-      icon: Icon(icon),
-      onPressed: enabled || t == TomPdfJsTool.none
-          ? () => unawaited(_c.setTool(t))
-          : null,
-    );
+    final selectGrade = _texts.grade('toolbar.selectIconButton');
+    final highlightGrade = _texts.grade('toolbar.highlightIconButton');
+    final freeTextGrade = _texts.grade('toolbar.freeTextIconButton');
+    final inkGrade = _texts.grade('toolbar.inkIconButton');
+    final imageGrade = _texts.grade('toolbar.imageIconButton');
+    final undoGrade = _texts.grade('toolbar.undoIconButton');
+    final redoGrade = _texts.grade('toolbar.redoIconButton');
+    final outGrade = _texts.grade('toolbar.zoomOutIconButton');
+    final inGrade = _texts.grade('toolbar.zoomInIconButton');
+    final widthGrade = _texts.grade('toolbar.fitWidthButton');
+    final findGrade = _texts.grade('toolbar.findIconButton');
+    // An annotation tool: the host's or the not-permitted text while it is
+    // refused; selecting is never refused by the document.
+    String? toolTip(TomAuthState grade, {bool select = false}) =>
+        select ? _lockTip(grade) : refused ?? _lockTip(grade);
+    VoidCallback? toolPressed(TomAuthState grade, int t) =>
+        (enabled || t == TomPdfJsTool.none) && grade.isInteractive
+        ? () => unawaited(_c.setTool(t))
+        : null;
+    Color? toolColor(int t) => _c.tool == t ? scheme.primary : null;
     return Material(
       color: scheme.surfaceContainerHighest,
       child: SizedBox(
@@ -340,62 +402,116 @@ class TomPdfJsViewState extends State<TomPdfJsView> {
             Text(
               _c.pageCount == 0
                   ? ''
-                  : '${_c.pageCount} ${_c.pageCount == 1 ? 'page' : 'pages'}',
+                  : _texts.count('toolbar.pagesMessage', _c.pageCount),
             ),
             const SizedBox(width: 8),
-            tool(TomPdfJsTool.none, Icons.near_me_outlined, 'Select', 'none'),
-            tool(
-              TomPdfJsTool.highlight,
-              Icons.highlight,
-              'Highlight',
-              'highlight',
+            TomIconButton(
+              key: const ValueKey('pdfjs-tool-none'),
+              tomId: 'toolbar.selectIconButton',
+              tooltip: toolTip(selectGrade, select: true),
+              iconSize: 18,
+              isSelected: _c.tool == TomPdfJsTool.none,
+              color: toolColor(TomPdfJsTool.none),
+              icon: const Icon(Icons.near_me_outlined),
+              onPressed: toolPressed(selectGrade, TomPdfJsTool.none),
             ),
-            tool(
-              TomPdfJsTool.freeText,
-              Icons.text_fields,
-              'Free text',
-              'freeText',
+            TomIconButton(
+              key: const ValueKey('pdfjs-tool-highlight'),
+              tomId: 'toolbar.highlightIconButton',
+              tooltip: toolTip(highlightGrade),
+              iconSize: 18,
+              isSelected: _c.tool == TomPdfJsTool.highlight,
+              color: toolColor(TomPdfJsTool.highlight),
+              icon: const Icon(Icons.highlight),
+              onPressed: toolPressed(highlightGrade, TomPdfJsTool.highlight),
             ),
-            tool(TomPdfJsTool.ink, Icons.draw_outlined, 'Ink', 'ink'),
-            tool(TomPdfJsTool.stamp, Icons.image_outlined, 'Image', 'stamp'),
+            TomIconButton(
+              key: const ValueKey('pdfjs-tool-freeText'),
+              tomId: 'toolbar.freeTextIconButton',
+              tooltip: toolTip(freeTextGrade),
+              iconSize: 18,
+              isSelected: _c.tool == TomPdfJsTool.freeText,
+              color: toolColor(TomPdfJsTool.freeText),
+              icon: const Icon(Icons.text_fields),
+              onPressed: toolPressed(freeTextGrade, TomPdfJsTool.freeText),
+            ),
+            TomIconButton(
+              key: const ValueKey('pdfjs-tool-ink'),
+              tomId: 'toolbar.inkIconButton',
+              tooltip: toolTip(inkGrade),
+              iconSize: 18,
+              isSelected: _c.tool == TomPdfJsTool.ink,
+              color: toolColor(TomPdfJsTool.ink),
+              icon: const Icon(Icons.draw_outlined),
+              onPressed: toolPressed(inkGrade, TomPdfJsTool.ink),
+            ),
+            TomIconButton(
+              key: const ValueKey('pdfjs-tool-stamp'),
+              tomId: 'toolbar.imageIconButton',
+              tooltip: toolTip(imageGrade),
+              iconSize: 18,
+              isSelected: _c.tool == TomPdfJsTool.stamp,
+              color: toolColor(TomPdfJsTool.stamp),
+              icon: const Icon(Icons.image_outlined),
+              onPressed: toolPressed(imageGrade, TomPdfJsTool.stamp),
+            ),
             const VerticalDivider(width: 16),
-            IconButton(
+            TomIconButton(
               key: const ValueKey('pdfjs-undo'),
-              tooltip: refused ?? 'Undo',
+              tomId: 'toolbar.undoIconButton',
+              tooltip: refused ?? _lockTip(undoGrade),
               iconSize: 18,
               icon: const Icon(Icons.undo),
-              onPressed: _c.canUndo ? () => unawaited(_c.undo()) : null,
+              onPressed: _c.canUndo && undoGrade.isInteractive
+                  ? () => unawaited(_c.undo())
+                  : null,
             ),
-            IconButton(
+            TomIconButton(
               key: const ValueKey('pdfjs-redo'),
-              tooltip: refused ?? 'Redo',
+              tomId: 'toolbar.redoIconButton',
+              tooltip: refused ?? _lockTip(redoGrade),
               iconSize: 18,
               icon: const Icon(Icons.redo),
-              onPressed: _c.canRedo ? () => unawaited(_c.redo()) : null,
+              onPressed: _c.canRedo && redoGrade.isInteractive
+                  ? () => unawaited(_c.redo())
+                  : null,
             ),
             const Spacer(),
-            IconButton(
-              tooltip: 'Zoom out',
+            TomIconButton(
+              tomId: 'toolbar.zoomOutIconButton',
+              tooltip: _lockTip(outGrade),
               iconSize: 18,
               icon: const Icon(Icons.zoom_out),
-              onPressed: () => unawaited(_c.zoom('out')),
+              onPressed: outGrade.isInteractive
+                  ? () => unawaited(_c.zoom('out'))
+                  : null,
             ),
-            IconButton(
-              tooltip: 'Zoom in',
+            TomIconButton(
+              tomId: 'toolbar.zoomInIconButton',
+              tooltip: _lockTip(inGrade),
               iconSize: 18,
               icon: const Icon(Icons.zoom_in),
-              onPressed: () => unawaited(_c.zoom('in')),
+              onPressed: inGrade.isInteractive
+                  ? () => unawaited(_c.zoom('in'))
+                  : null,
             ),
-            TextButton(
-              onPressed: () => unawaited(_c.zoom('page-width')),
-              child: const Text('Fit width'),
-            ),
-            IconButton(
+            if (widthGrade.isVisible)
+              tomPdfLockedTip(
+                _lockTip(widthGrade),
+                TomTextButton(
+                  tomId: 'toolbar.fitWidthButton',
+                  onPressed: widthGrade.isInteractive
+                      ? () => unawaited(_c.zoom('page-width'))
+                      : null,
+                ),
+              ),
+            TomIconButton(
               key: const ValueKey('pdfjs-find'),
-              tooltip: 'Find',
+              tomId: 'toolbar.findIconButton',
+              tooltip: _lockTip(findGrade),
               iconSize: 18,
               icon: const Icon(Icons.search),
-              onPressed: _requestFind,
+              onPressed: findGrade.isInteractive ? _requestFind : null,
             ),
             const SizedBox(width: 8),
           ],
@@ -406,6 +522,10 @@ class TomPdfJsViewState extends State<TomPdfJsView> {
 
   Widget _findBar(BuildContext context) {
     final count = _c.findCount;
+    final caseGrade = _texts.grade('find.matchCaseIconButton');
+    final wordGrade = _texts.grade('find.wholeWordIconButton');
+    final previousGrade = _texts.grade('find.previousIconButton');
+    final nextGrade = _texts.grade('find.nextIconButton');
     return Material(
       elevation: 4,
       borderRadius: BorderRadius.circular(6),
@@ -416,14 +536,12 @@ class TomPdfJsViewState extends State<TomPdfJsView> {
           children: [
             SizedBox(
               width: 200,
-              child: TextField(
+              child: TomTextField(
                 key: const ValueKey('pdfjs-find-field'),
+                tomId: 'find.findSearchField',
                 controller: _findText,
                 focusNode: _findFocus,
-                decoration: const InputDecoration(
-                  isDense: true,
-                  hintText: 'Find in document',
-                ),
+                decoration: const InputDecoration(isDense: true),
                 onChanged: (_) => _find(),
                 onSubmitted: (_) => _find(again: true),
               ),
@@ -433,44 +551,59 @@ class TomPdfJsViewState extends State<TomPdfJsView> {
               count == null || _findText.text.isEmpty
                   ? ''
                   : count.total == 0
-                  ? 'No matches'
-                  : '${count.current} of ${count.total}',
+                  ? _texts.text('find.noMatchesText.label')
+                  : _texts.text(
+                      'find.matchCountText.label',
+                      params: {'current': count.current, 'total': count.total},
+                    ),
             ),
-            IconButton(
-              tooltip: 'Match case',
+            TomIconButton(
+              tomId: 'find.matchCaseIconButton',
+              tooltip: _lockTip(caseGrade),
               iconSize: 18,
               isSelected: _caseSensitive,
               icon: const Icon(Icons.text_format),
-              onPressed: () {
-                setState(() => _caseSensitive = !_caseSensitive);
-                _find();
-              },
+              onPressed: caseGrade.isInteractive
+                  ? () {
+                      setState(() => _caseSensitive = !_caseSensitive);
+                      _find();
+                    }
+                  : null,
             ),
-            IconButton(
-              tooltip: 'Whole word',
+            TomIconButton(
+              tomId: 'find.wholeWordIconButton',
+              tooltip: _lockTip(wordGrade),
               iconSize: 18,
               isSelected: _entireWord,
               icon: const Icon(Icons.space_bar),
-              onPressed: () {
-                setState(() => _entireWord = !_entireWord);
-                _find();
-              },
+              onPressed: wordGrade.isInteractive
+                  ? () {
+                      setState(() => _entireWord = !_entireWord);
+                      _find();
+                    }
+                  : null,
             ),
-            IconButton(
-              tooltip: 'Previous',
+            TomIconButton(
+              tomId: 'find.previousIconButton',
+              tooltip: _lockTip(previousGrade),
               iconSize: 18,
               icon: const Icon(Icons.keyboard_arrow_up),
-              onPressed: () => _find(again: true, previous: true),
+              onPressed: previousGrade.isInteractive
+                  ? () => _find(again: true, previous: true)
+                  : null,
             ),
-            IconButton(
-              tooltip: 'Next',
+            TomIconButton(
+              tomId: 'find.nextIconButton',
+              tooltip: _lockTip(nextGrade),
               iconSize: 18,
               icon: const Icon(Icons.keyboard_arrow_down),
-              onPressed: () => _find(again: true),
+              onPressed: nextGrade.isInteractive
+                  ? () => _find(again: true)
+                  : null,
             ),
-            IconButton(
+            TomIconButton(
               key: const ValueKey('pdfjs-find-close'),
-              tooltip: 'Close',
+              tomId: 'find.closeIconButton',
               iconSize: 18,
               icon: const Icon(Icons.close),
               onPressed: () {
@@ -487,68 +620,97 @@ class TomPdfJsViewState extends State<TomPdfJsView> {
 
   Widget _conflictBar(BuildContext context) {
     final deleted = _c.conflict!.deleted;
+    final scope = ScopeCapture();
+    final keepGrade = _texts.grade('conflict.keepMineButton');
+    final confirmGrade = _texts.grade('conflict.confirmKeepMineButton');
+    final theirsGrade = _texts.grade('conflict.takeTheirsButton');
     return PdfNoticeBar(
       icon: Icons.warning_amber,
       text: deleted
-          ? 'The file was deleted on disk since it was opened.'
-          : 'The file changed on disk since it was opened.',
+          ? _texts.text('conflict.deletedMessage.text')
+          : _texts.text('conflict.changedMessage.text'),
       actions: [
-        TextButton(
-          onPressed: () async {
-            final ok = await showDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text('Keep mine?'),
-                content: Text(
-                  deleted
-                      ? 'The file will be written again from this document.'
-                      : 'The changes made to the file on disk will be lost.',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Cancel'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Keep mine'),
-                  ),
-                ],
-              ),
-            );
-            if (ok ?? false) await _c.keepMine();
-          },
-          child: const Text('Keep mine'),
-        ),
-        TextButton(
-          onPressed: () => unawaited(_c.takeTheirs()),
-          child: const Text('Take theirs'),
-        ),
-        TextButton(
-          onPressed: () => unawaited(_c.saveAsCopy()),
-          child: const Text('Save as copy'),
-        ),
+        if (keepGrade.isVisible)
+          tomPdfLockedTip(
+            _lockTip(keepGrade),
+            TomTextButton(
+              tomId: 'conflict.keepMineButton',
+              onPressed: keepGrade.isInteractive
+                  ? () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (context) => scope.run(
+                          () => TomAlertDialog(
+                            tomId: 'conflict.keepMineDialog',
+                            content: deleted
+                                ? TomText(tomId: 'conflict.rewriteText')
+                                : TomText(tomId: 'conflict.loseChangesText'),
+                            actions: [
+                              TomTextButton(
+                                tomId: 'common.cancelButton',
+                                onPressed: () => Navigator.pop(context, false),
+                              ),
+                              tomPdfLockedTip(
+                                _lockTip(confirmGrade),
+                                TomFilledButton(
+                                  tomId: 'conflict.confirmKeepMineButton',
+                                  onPressed: confirmGrade.isInteractive
+                                      ? () => Navigator.pop(context, true)
+                                      : null,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                      if (ok ?? false) await _c.keepMine();
+                    }
+                  : null,
+            ),
+          ),
+        if (theirsGrade.isVisible)
+          tomPdfLockedTip(
+            _lockTip(theirsGrade),
+            TomTextButton(
+              tomId: 'conflict.takeTheirsButton',
+              onPressed: theirsGrade.isInteractive
+                  ? () => unawaited(_c.takeTheirs())
+                  : null,
+            ),
+          ),
+        _saveAsCopyButton(),
       ],
     );
   }
 
-  Widget _failed(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.error_outline, size: 32),
-        const SizedBox(height: 8),
-        Text(_c.failure ?? 'could not open', textAlign: TextAlign.center),
-        if (_c.content.isOpen) ...[
+  Widget _failed(BuildContext context) {
+    final reloadGrade = _texts.grade('failure.reloadButton');
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.error_outline, size: 32),
           const SizedBox(height: 8),
-          TextButton(
-            onPressed: () => unawaited(_c.reload()),
-            child: const Text('Reload'),
+          Text(
+            _c.failure ?? _texts.text('failure.couldNotOpenText.label'),
+            textAlign: TextAlign.center,
           ),
+          if (_c.content.isOpen && reloadGrade.isVisible) ...[
+            const SizedBox(height: 8),
+            tomPdfLockedTip(
+              _lockTip(reloadGrade),
+              TomTextButton(
+                tomId: 'failure.reloadButton',
+                onPressed: reloadGrade.isInteractive
+                    ? () => unawaited(_c.reload())
+                    : null,
+              ),
+            ),
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 /// The real channel: the webview's controller.

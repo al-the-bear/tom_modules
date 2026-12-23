@@ -23,6 +23,42 @@
       "deleteAllMenuItem": {},
       "editMenuItem": {},
       "deleteMenuItem": {}
+    },
+    "appointment": {
+      "tags": [
+        "edit"
+      ],
+      "titleField": {},
+      "allDayTile": {},
+      "startDateField": {},
+      "startTimeField": {},
+      "endDateField": {},
+      "lastDayField": {},
+      "endTimeField": {},
+      "locationField": {},
+      "descriptionField": {},
+      "saveButton": {},
+      "cancelButton": {}
+    },
+    "recurrence": {
+      "tags": [
+        "edit"
+      ],
+      "repeatField": {},
+      "intervalField": {},
+      "weekdayChip": {},
+      "onDayChip": {},
+      "onWeekdayChip": {},
+      "monthDayField": {},
+      "ordinalField": {},
+      "weekdayField": {},
+      "endsField": {},
+      "countField": {},
+      "untilField": {}
+    },
+    "fields": {
+      "pickDateIconButton": {},
+      "pickTimeIconButton": {}
     }
   }
 }

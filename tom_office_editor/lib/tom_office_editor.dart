@@ -9,7 +9,10 @@
 /// copy when it has no local path), the recovery copy and the host's
 /// passwords ([TomOfficeDeviceFiles], [TomOfficePasswords]); the tile cache; the
 /// LibreOffice tool descriptor ([TomLibreOfficeTool]) and the install help
-/// ([TomLibreOfficeInstallHelp]) any host shows. No
+/// ([TomLibreOfficeInstallHelp]) any host shows. Its words and grades are
+/// `lib/resources/tom_office_editor_en.json` and `_auth.json`, read under the
+/// scope a widget or the controller is constructed in
+/// ([TomOfficeEditorTexts]). No
 /// `dart:io`: detection and the process launcher are in `io.dart`, a fake
 /// helper in `testing.dart`.
 library;
@@ -34,6 +37,12 @@ export 'src/input/vcl_keys.dart';
 export 'src/ribbon/ribbon.dart';
 export 'src/ribbon/ribbon_model.dart';
 export 'src/storage/office_storage.dart';
+export 'src/office_editor_texts.dart'
+    show
+        TomOfficeEditorTexts,
+        TomOfficeText,
+        tomOfficeEditorScope,
+        tomOfficeEditorScopeFor;
 export 'src/office_editor_trail.dart'
     show kOfficeEditorDebug, officeTrail, officeReport;
 export 'src/tiles/tile_cache.dart';

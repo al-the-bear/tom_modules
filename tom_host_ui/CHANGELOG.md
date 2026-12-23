@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Where a print job went is a text (`lib/resources/tom_host_ui_en.json`), read under the scope the print call starts in (webwork 05d_woneb8). The package draws no interactive element, so it has no authorization file; both coverage tests state it.
+
 ## 0.1.1
 
 - `TomDesktopClipboardPort` places a protected value concealed on Windows

@@ -7,21 +7,32 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomAuthState, TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_office_editor/tom_office_editor.dart' show TomOfficeNotice;
 
 import 'controller.dart';
 import 'files.dart';
 import 'trail.dart';
+import 'zetaoffice_scope.dart';
 
 /// ZetaOffice — LibreOffice compiled to WebAssembly, with its full
 /// interface — in the webview, as the comparison route of the office
 /// prototype (`part-office-webview`): the download prompt before the files
 /// are cached, the start's progress (up to three minutes), the document,
 /// and the reports of a failed start or a killed content process.
-class TomZetaOfficeView extends StatefulWidget {
+///
+/// Its words are `tom_office_zetaoffice`'s texts (`lib/resources/`), read
+/// under the scope the view is constructed in when the package is mounted
+/// there (its id `tom_office_zetaoffice`), else under the package's scope at
+/// the root. Its buttons are graded by the elements
+/// `lib/resources/tom_office_zetaoffice_auth.json` declares: `none` leaves
+/// one out, below `full` it is inactive and says the user may not use it.
+class TomZetaOfficeView extends TomStatefulWidget {
   /// The view of [controller]. [channelForTesting] stands in for the
   /// webview.
-  const TomZetaOfficeView({
+  TomZetaOfficeView({
     super.key,
     required this.controller,
     this.channelForTesting,
@@ -34,10 +45,16 @@ class TomZetaOfficeView extends StatefulWidget {
   final TomZetaOfficeChannel? channelForTesting;
 
   @override
+  TomScope get constructionScope =>
+      tomOfficeZetaOfficeScopeFor(super.constructionScope);
+
+  @override
   State<TomZetaOfficeView> createState() => _TomZetaOfficeViewState();
 }
 
-class _TomZetaOfficeViewState extends State<TomZetaOfficeView> {
+class _TomZetaOfficeViewState extends TomState<TomZetaOfficeView> {
+  /// The texts and grades outside widgets, read under the view's scope.
+  late final TomTexts texts = TomTexts(widget.constructionScope);
   StreamSubscription<TomOfficeNotice>? _notices;
   Timer? _clock;
   Timer? _heartbeat;
@@ -109,10 +126,21 @@ class _TomZetaOfficeViewState extends State<TomZetaOfficeView> {
       s == TomZetaOfficeState.open ||
       s == TomZetaOfficeState.saving;
 
-  static String _mb(int bytes) => (bytes / 1e6).toStringAsFixed(1);
+  static double _mb(int bytes) => bytes / 1e6;
+
+  /// A button graded by [grade]: left out at `none`, inactive with the
+  /// not-permitted tooltip below `full`.
+  Widget? _graded(TomAuthState grade, Widget Function(bool enabled) button) {
+    if (!grade.isVisible) return null;
+    if (grade.isInteractive) return button(true);
+    return tomZetaLockedTip(
+      texts.text('common.notPermittedText.label'),
+      button(false),
+    );
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final s = _c.state;
     final showsPage = _showsPage(s);
     return Stack(
@@ -160,47 +188,60 @@ class _TomZetaOfficeViewState extends State<TomZetaOfficeView> {
         return centred([
           const Icon(Icons.cloud_download_outlined, size: 40),
           const SizedBox(height: 12),
-          Text(
-            browser
-                ? 'ZetaOffice runs LibreOffice in this browser. To open '
-                      '${_c.name} the browser loads it from '
-                      'cdn.zetaoffice.net, about ${_mb(_c.downloadSize)} MB, '
-                      'and keeps it in its cache. It needs about 3 GB of '
-                      'memory.'
-                : 'ZetaOffice runs LibreOffice in the browser engine. Its '
-                      'files are downloaded once from cdn.zetaoffice.net and '
-                      'kept on this machine: ${_mb(_c.downloadSize)} MB.',
-            key: const ValueKey('zeta-download-text'),
-            textAlign: TextAlign.center,
-          ),
+          if (browser)
+            TomText(
+              key: const ValueKey('zeta-download-text'),
+              tomId: 'download.browserText',
+              params: {'name': _c.name, 'size': _mb(_c.downloadSize)},
+              textAlign: TextAlign.center,
+            )
+          else
+            TomText(
+              key: const ValueKey('zeta-download-text'),
+              tomId: 'download.machineText',
+              params: {'size': _mb(_c.downloadSize)},
+              textAlign: TextAlign.center,
+            ),
           if (damaged) ...[
             const SizedBox(height: 8),
-            Text(
-              'The cached files are damaged (${_c.cacheStatus?.reason}); '
-              'they are downloaded again.',
+            TomText(
               key: const ValueKey('zeta-damaged'),
+              tomId: 'download.damagedText',
+              // The cache's own diagnostic (a file name and what is wrong
+              // with it): runtime content.
+              params: {'reason': _c.cacheStatus?.reason},
               style: TextStyle(color: theme.colorScheme.error),
               textAlign: TextAlign.center,
             ),
           ],
           const SizedBox(height: 16),
-          FilledButton(
-            key: const ValueKey('zeta-download'),
-            onPressed: () => unawaited(_c.download()),
-            child: Text(
-              browser
-                  ? 'Load ZetaOffice (${_mb(_c.downloadSize)} MB)'
-                  : 'Download ${_mb(_c.downloadSize)} MB',
-            ),
-          ),
+          ?(browser
+              ? _graded(
+                  texts.grade('download.loadButton'),
+                  (enabled) => TomFilledButton(
+                    key: const ValueKey('zeta-download'),
+                    tomId: 'download.loadButton',
+                    params: {'size': _mb(_c.downloadSize)},
+                    onPressed: enabled ? () => unawaited(_c.download()) : null,
+                  ),
+                )
+              : _graded(
+                  texts.grade('download.downloadButton'),
+                  (enabled) => TomFilledButton(
+                    key: const ValueKey('zeta-download'),
+                    tomId: 'download.downloadButton',
+                    params: {'size': _mb(_c.downloadSize)},
+                    onPressed: enabled ? () => unawaited(_c.download()) : null,
+                  ),
+                )),
           ..._fileDownload(instead: true),
         ]);
       case TomZetaOfficeState.downloading:
         final total = _c.downloadSize;
         return centred([
-          Text(
-            'Downloading ZetaOffice… ${_mb(_c.downloadReceived)} of '
-            '${_mb(total)} MB',
+          TomText(
+            tomId: 'download.progressText',
+            params: {'received': _mb(_c.downloadReceived), 'total': _mb(total)},
           ),
           const SizedBox(height: 12),
           LinearProgressIndicator(
@@ -210,39 +251,45 @@ class _TomZetaOfficeViewState extends State<TomZetaOfficeView> {
         ]);
       case TomZetaOfficeState.busy:
         return centred([
-          const Text(
-            'Another ZetaOffice tab is open. ZetaOffice runs in one tab at a '
-            'time: close the other one first.',
-            key: ValueKey('zeta-busy'),
+          TomText(
+            key: const ValueKey('zeta-busy'),
+            tomId: 'busy.busyText',
             textAlign: TextAlign.center,
           ),
         ]);
       case TomZetaOfficeState.processGone:
         return centred([
-          const Text(
-            'The system ended the web content process that showed this '
-            'document. Unsaved changes are lost.',
-            key: ValueKey('zeta-process-gone'),
+          TomText(
+            key: const ValueKey('zeta-process-gone'),
+            tomId: 'processGone.processGoneText',
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () => unawaited(_c.reload()),
-            child: const Text('Reopen'),
+          ?_graded(
+            texts.grade('processGone.reopenButton'),
+            (enabled) => TomFilledButton(
+              key: const ValueKey('zeta-reopen'),
+              tomId: 'processGone.reopenButton',
+              onPressed: enabled ? () => unawaited(_c.reload()) : null,
+            ),
           ),
           ..._fileDownload(),
         ]);
       case TomZetaOfficeState.failed:
         return centred([
           SelectableText(
-            _c.error ?? 'ZetaOffice failed.',
+            _c.error ?? texts.text('failed.failedText.label'),
             key: const ValueKey('zeta-failed'),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () => unawaited(_c.prepare()),
-            child: const Text('Try again'),
+          ?_graded(
+            texts.grade('failed.tryAgainButton'),
+            (enabled) => TomFilledButton(
+              key: const ValueKey('zeta-try-again'),
+              tomId: 'failed.tryAgainButton',
+              onPressed: enabled ? () => unawaited(_c.prepare()) : null,
+            ),
           ),
           ..._fileDownload(),
         ]);
@@ -255,19 +302,32 @@ class _TomZetaOfficeViewState extends State<TomZetaOfficeView> {
 
   /// The fallback: the file itself as a download, when the host offers one
   /// (a browser).
-  List<Widget> _fileDownload({bool instead = false}) => [
-    if (_c.offersDownload) ...[
-      const SizedBox(height: 8),
-      OutlinedButton.icon(
-        key: const ValueKey('zeta-file-download'),
-        icon: const Icon(Icons.download_outlined),
-        onPressed: () => unawaited(_c.downloadFile()),
-        label: Text(
-          instead ? 'Download ${_c.name} instead' : 'Download ${_c.name}',
-        ),
-      ),
-    ],
-  ];
+  List<Widget> _fileDownload({bool instead = false}) {
+    if (!_c.offersDownload) return const [];
+    final button = instead
+        ? _graded(
+            texts.grade('file.downloadInsteadButton'),
+            (enabled) => TomOutlinedButton(
+              key: const ValueKey('zeta-file-download'),
+              tomId: 'file.downloadInsteadButton',
+              params: {'name': _c.name},
+              icon: const Icon(Icons.download_outlined),
+              onPressed: enabled ? () => unawaited(_c.downloadFile()) : null,
+            ),
+          )
+        : _graded(
+            texts.grade('file.downloadButton'),
+            (enabled) => TomOutlinedButton(
+              key: const ValueKey('zeta-file-download'),
+              tomId: 'file.downloadButton',
+              params: {'name': _c.name},
+              icon: const Icon(Icons.download_outlined),
+              onPressed: enabled ? () => unawaited(_c.downloadFile()) : null,
+            ),
+          );
+    if (button == null) return const [];
+    return [const SizedBox(height: 8), button];
+  }
 
   Widget _starting(BuildContext context) {
     final started = _c.startedAt;
@@ -282,7 +342,10 @@ class _TomZetaOfficeViewState extends State<TomZetaOfficeView> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Starting ZetaOffice for ${_c.name}… $seconds s'),
+              TomText(
+                tomId: 'starting.startingText',
+                params: {'name': _c.name, 'seconds': seconds},
+              ),
               const SizedBox(height: 12),
               const LinearProgressIndicator(key: ValueKey('zeta-starting')),
               const SizedBox(height: 8),
@@ -293,9 +356,8 @@ class _TomZetaOfficeViewState extends State<TomZetaOfficeView> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
-              Text(
-                'The first start compiles 160 MB of WebAssembly; it can take '
-                'up to three minutes.',
+              TomText(
+                tomId: 'starting.firstStartText',
                 style: Theme.of(context).textTheme.bodySmall,
                 textAlign: TextAlign.center,
               ),

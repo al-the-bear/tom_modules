@@ -19,6 +19,7 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 import 'package:tom_host_ui/web.dart';
 
 import 'page_script.dart';
@@ -67,18 +68,43 @@ const _html =
     '<!DOCTYPE html><html><head><title>Plan</title></head>'
     '<body><h1>Quarterly plan</h1><p>Ünïcode — kept.</p></body></html>';
 
+/// The package's text the print answers with, under the package's name.
+/// Written out here because a browser test cannot read lib/resources from
+/// the disk; the coverage test holds the id to the file.
+const _texts = {
+  'tom_host_ui': {
+    'print': {
+      'browserDestinationText': {'label': 'your browser’s print dialog'},
+    },
+  },
+};
+
+/// [body] under the package's name, where an application mounts it.
+Future<T> _inScope<T>(Future<T> Function() body) =>
+    TomScope.withScope('tom_host_ui', body);
+
 void main() {
-  setUp(() => runPageScript(_recorder));
-  tearDown(() => runPageScript(_restore));
+  setUp(() {
+    TomTextResourceProvider.setAppResourceProvider(
+      TomTextResourceProvider.from(_texts),
+    );
+    runPageScript(_recorder);
+  });
+  tearDown(() {
+    runPageScript(_restore);
+    TomTextResourceProvider.clearAppResourceProvider();
+  });
 
   test('RUI-B1: one hidden frame holding the document is asked to print '
       'once, then removed', () async {
-    final label = await tomPrintHtmlInBrowser('Plan', _html);
+    final label = await _inScope(() => tomPrintHtmlInBrowser('Plan', _html));
 
     expect(
       label,
-      isNotNull,
-      reason: 'the stub answers null; this run must be the browser half',
+      'your browser’s print dialog',
+      reason:
+          'the stub answers null; this run must be the browser half, and it '
+          "answers where the job went in the package's words",
     );
     expect(_appended, hasLength(1), reason: 'exactly one frame was appended');
     expect(intOf(_record, 'printed'), 1);
@@ -107,8 +133,8 @@ void main() {
   });
 
   test('RUI-B2: two jobs leave no frame behind', () async {
-    await tomPrintHtmlInBrowser('One', _html);
-    await tomPrintHtmlInBrowser('Two', _html);
+    await _inScope(() => tomPrintHtmlInBrowser('One', _html));
+    await _inScope(() => tomPrintHtmlInBrowser('Two', _html));
 
     expect(_appended, hasLength(2));
     expect(intOf(_record, 'printed'), 2);

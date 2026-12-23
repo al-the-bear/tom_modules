@@ -162,6 +162,7 @@ void main() {
   testWidgets('OE-DIALOG-APP: the dialogs open, work and close as windows', (
     tester,
   ) async {
+    await installExampleTexts();
     await tester.pumpWidget(const OfficeEditorExampleApp());
     final page = tester.state<OfficeEditorExamplePageState>(
       find.byType(OfficeEditorExamplePage),
@@ -227,7 +228,7 @@ void main() {
       await _works(tester, w);
       await _close(tester, c, w);
     }
-    await _tap(tester, 'ribbon-tab-Layout');
+    await _tap(tester, 'ribbon-tab-layout');
     await _tap(tester, 'ribbon-pageStyle');
     var w = await _dialog(tester, c, 'Page Style');
     await _works(tester, w);
@@ -269,7 +270,7 @@ void main() {
     await _works(tester, picker);
     await _close(tester, c, picker);
     await _close(tester, c, cells);
-    await _tap(tester, 'ribbon-tab-Insert');
+    await _tap(tester, 'ribbon-tab-insert');
     await _tap(tester, 'ribbon-chart');
     w = await _dialog(tester, c, 'Chart');
     await _works(tester, w);
@@ -277,7 +278,7 @@ void main() {
 
     // ------------------------------------------------------------ slides
     c = await _open(tester, page, 'deck.pptx');
-    await _tap(tester, 'ribbon-tab-Insert');
+    await _tap(tester, 'ribbon-tab-insert');
     await _tap(tester, 'ribbon-table');
     w = await _dialog(tester, c, 'Insert Table');
     await _works(tester, w);

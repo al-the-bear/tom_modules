@@ -1,3 +1,8 @@
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
+
+import '../agentic_ui_scope.dart';
+
 /// The kind of mutation a [ChangeEntry] records (§9).
 ///
 /// These mirror the mutation tools exposed to the agent (§8): scalar/content
@@ -106,19 +111,25 @@ class ChangeEntry {
     }
   }
 
-  /// A one-line human summary for the change-log row.
-  String get summary {
+  /// A one-line human summary for the change-log row, in the words of
+  /// [texts] (default: `tom_agentic_ui`'s texts under the scope current now,
+  /// or the package's own when that is none of the package's).
+  String summary([TomTexts? texts]) {
+    final words = texts ?? TomTexts(tomAgenticUiScopeFor(TomScope.current));
+    final name = field;
     switch (kind) {
       case ChangeKind.content:
-        return 'Set content';
+        return words.text('changes.setContentText.label');
       case ChangeKind.formField:
-        return 'Set field ${field ?? ''}'.trimRight();
+        return name == null || name.isEmpty
+            ? words.text('changes.setAnyFieldText.label')
+            : words.text('changes.setFieldText.label', params: {'field': name});
       case ChangeKind.listAdd:
-        return 'Add list item';
+        return words.text('changes.addItemText.label');
       case ChangeKind.listRemove:
-        return 'Remove list item';
+        return words.text('changes.removeItemText.label');
       case ChangeKind.review:
-        return 'Review decision';
+        return words.text('changes.reviewText.label');
     }
   }
 }

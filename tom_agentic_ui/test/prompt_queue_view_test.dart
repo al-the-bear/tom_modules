@@ -36,8 +36,19 @@ PromptQueueController _queue() {
     ..addPrompt('second prompt');
 }
 
+/// Whether the Flutter button the Tom component keyed [key] draws is enabled.
 bool _enabled(WidgetTester tester, String key) {
-  final widget = tester.widget(find.byKey(Key(key)));
+  final widget = tester.widget(
+    find
+        .descendant(
+          of: find.byKey(Key(key)),
+          matching: find.byWidgetPredicate(
+            (w) => w is IconButton || w is ButtonStyleButton,
+          ),
+          matchRoot: true,
+        )
+        .first,
+  );
   return widget is IconButton
       ? widget.onPressed != null
       : (widget as ButtonStyleButton).onPressed != null;

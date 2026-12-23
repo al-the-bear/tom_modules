@@ -1,0 +1,79 @@
+{
+  "tom_file_editors": {
+    "common": {
+      "cancelButton": {}
+    },
+    "editor": {
+      "textFileEditor": {
+        "tags": ["edit"]
+      },
+      "envFileEditor": {
+        "tags": ["edit"]
+      }
+    },
+    "text": {
+      "findIconButton": {}
+    },
+    "find": {
+      "querySearchField": {},
+      "previousIconButton": {},
+      "nextIconButton": {},
+      "closeIconButton": {}
+    },
+    "env": {
+      "viewSelect": {},
+      "showValuesSwitch": {
+        "tags": ["secret"]
+      },
+      "addEntryButton": {
+        "tags": ["edit"]
+      },
+      "activeCheckbox": {
+        "tags": ["edit"]
+      },
+      "keyField": {
+        "tags": ["edit"]
+      },
+      "valueField": {
+        "tags": ["edit", "secret"]
+      },
+      "hiddenValueSelect": {},
+      "copyMenuItem": {
+        "tags": ["secret", "export"]
+      },
+      "showMenuItem": {
+        "tags": ["secret"]
+      },
+      "editMenuItem": {
+        "tags": ["edit"]
+      },
+      "copyIconButton": {
+        "tags": ["secret", "export"]
+      },
+      "deleteIconButton": {
+        "tags": ["edit", "destructive"]
+      }
+    },
+    "edit": {
+      "valueDialog": {},
+      "valueField": {
+        "tags": ["edit", "secret"]
+      },
+      "applyButton": {
+        "tags": ["edit"]
+      }
+    },
+    "add": {
+      "addEntryDialog": {},
+      "keyField": {
+        "tags": ["edit"]
+      },
+      "valueField": {
+        "tags": ["edit", "secret"]
+      },
+      "addButton": {
+        "tags": ["edit"]
+      }
+    }
+  }
+}

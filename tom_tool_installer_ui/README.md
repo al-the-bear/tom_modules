@@ -25,6 +25,26 @@ TomLibreOfficeInstallHelp(
 );
 ```
 
+## Words and grades
+
+The widgets' words are `lib/resources/tom_tool_installer_ui_en.json` and their
+protectable elements `lib/resources/tom_tool_installer_ui_auth.json` (the
+workspace guidelines `i18n.md` and `ui_authorization.md`). A widget reads them
+under the scope it is constructed in when that scope's id is
+`tom_tool_installer_ui` (an application mounts the package there, at the root
+or below its own scope), else under `tom_tool_installer_ui` at the root: a help
+embedded in another package's widget reads the package's own words.
+
+The help grades its buttons itself, so a host passes every callback:
+`installHelp.installButton` and `installHelp.downloadPageButton` (tagged
+`external`) and `installHelp.checkAgainButton` are left out at `none` and shown
+inactive under `common.notPermittedText` below `full`; the confirmation's
+`confirm.installDialog`, `confirm.readTermsButton` and `confirm.acceptButton`
+(`external`) and the run view's `run.stopButton` likewise. The reason line is
+worded from the detector's `LibreOfficeInstallation.reasonCode` and
+`reasonParams` (`reasons.<code>Message`; `libreOfficeReasonText` for other
+widgets), the developer's `reason` only when there is no code.
+
 ## Tests
 
 ```sh

@@ -5,6 +5,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
 import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_undo/tom_undo.dart';
 import 'package:uuid/uuid.dart';
@@ -12,6 +14,7 @@ import 'package:uuid/uuid.dart';
 import 'engine/engine.dart';
 import 'host.dart';
 import 'pdf_editor_trail.dart';
+import 'pdf_texts.dart';
 
 /// Where a [TomPdfEditorController] is.
 enum TomPdfEditorState {
@@ -45,12 +48,17 @@ enum TomPdfReadOnlyReason {
 
   /// The host asked for it.
   hostAsked,
+
+  /// The user's grade of the editor (the element `editor.pdfEditor`) is
+  /// below `full`.
+  notPermitted,
 }
 
 /// One edit of the document (annotations; form fields): it applies and
 /// reverts itself on the engine's pages.
 abstract interface class TomPdfEdit {
-  /// The history label.
+  /// The history label, in the words of the scope the controller was
+  /// constructed in.
   String get label;
 
   /// Applies the edit.
@@ -159,8 +167,17 @@ class TomPdfEditorController extends ChangeNotifier {
   /// other file's bytes are read through the file system and each save is
   /// written back with the revision read. Without it the document is
   /// [TomPdfViewHost.filePath] through [TomPdfViewHost.files].
+  ///
+  /// Its words (notices, history labels, why it failed) and the grade of the
+  /// editor are read under the scope it is constructed in
+  /// ([tomPdfEditorScopeFor]): a host constructs it where it constructs the
+  /// [TomPdfEditor] that shows it.
   TomPdfEditorController(this.host, {this.storage, bool hostReadOnly = false})
     : _hostReadOnly = hostReadOnly;
+
+  /// The words of the notices, history labels and failures, and the grade of
+  /// the editor, read under the scope the controller was constructed in.
+  final TomTexts texts = TomTexts(tomPdfEditorScopeFor(TomScope.current));
 
   /// The host.
   final TomPdfEditorHost host;
@@ -183,11 +200,23 @@ class TomPdfEditorController extends ChangeNotifier {
   bool get hostReadOnly => _hostReadOnly;
   bool _hostReadOnly;
 
-  /// What the views show on the controls the host's read-only request
-  /// disables (Forge: its not-permitted tooltip), or `null`: they are then
-  /// disabled as for a document that cannot be written.
-  String? get readOnlyTooltip => _hostReadOnly ? _readOnlyTooltip : null;
+  /// What the views show on the controls a read-only request disables: the
+  /// host's tooltip, else the package's not-permitted text (also while the
+  /// user's grade of the editor is below `full`), or `null` when neither
+  /// holds: they are then disabled as for a document that cannot be written.
+  String? get readOnlyTooltip {
+    if (_hostReadOnly) {
+      return _readOnlyTooltip ?? texts.text('common.notPermittedText.label');
+    }
+    return permitted ? null : texts.text('common.notPermittedText.label');
+  }
+
   String? _readOnlyTooltip;
+
+  /// Whether the user's grade of the editor (`editor.pdfEditor`) lets him
+  /// change the document (`full`); asked at every read, so a new grade
+  /// shows after a rebuild.
+  bool get permitted => texts.grade('editor.pdfEditor').isInteractive;
 
   bool _writable = true;
 
@@ -196,7 +225,7 @@ class TomPdfEditorController extends ChangeNotifier {
   PdfDocumentInfo? _info;
   TomFileRevision? _revision;
   String? _password; // only while the document is open; never logged
-  String? _failure;
+  TomPdfText? _failure;
   int _passwordAttempt = 0;
   bool _passwordWrong = false;
   TomPdfReadOnlyReason? _readOnly;
@@ -249,8 +278,11 @@ class TomPdfEditorController extends ChangeNotifier {
   bool isOpenDocument(int handle) =>
       _info?.handle == handle && _state != TomPdfEditorState.closed;
 
-  /// Why it could not open, or could not continue.
-  String? get failure => _failure;
+  /// Why it could not open, or could not continue, in the words of now.
+  String? get failure => _failure?.resolve(texts);
+
+  /// Why it could not open, or could not continue, as a text reference.
+  TomPdfText? get failureText => _failure;
 
   /// The password attempt asked for (1 to 3), while [state] is `password`.
   int get passwordAttempt => _passwordAttempt;
@@ -259,10 +291,12 @@ class TomPdfEditorController extends ChangeNotifier {
   bool get passwordWrong => _passwordWrong;
 
   /// Why the document is read-only, or `null`.
-  TomPdfReadOnlyReason? get readOnlyReason => _readOnly;
+  TomPdfReadOnlyReason? get readOnlyReason =>
+      _readOnly ??
+      (_info != null && !permitted ? TomPdfReadOnlyReason.notPermitted : null);
 
   /// Whether the document is read-only.
-  bool get isReadOnly => _readOnly != null;
+  bool get isReadOnly => readOnlyReason != null;
 
   /// Whether the annotation tools may be used: writable, not encrypted
   /// (DPPF-3), and the annotate permission set.
@@ -332,7 +366,7 @@ class TomPdfEditorController extends ChangeNotifier {
     final status = host.engineStatus;
     pdfTrail('engine: ${status.message}');
     if (!status.isUsable) {
-      _failure = status.message;
+      _failure = status.userMessage;
       _set(TomPdfEditorState.failed);
       return;
     }
@@ -344,7 +378,10 @@ class TomPdfEditorController extends ChangeNotifier {
       _engine ??= await host.startEngine(status);
     } catch (e, s) {
       pdfReport(e, s, 'starting the engine');
-      _failure = 'The PDF engine did not start: $e';
+      _failure = TomPdfText(
+        'failure.engineFailedMessage.text',
+        params: {'error': '$e'},
+      );
       _set(TomPdfEditorState.failed);
       return;
     }
@@ -356,7 +393,7 @@ class TomPdfEditorController extends ChangeNotifier {
     final files = this.files;
     _revision = await files.revisionOf(filePath);
     if (_revision == null) {
-      _failure = 'the file does not exist';
+      _failure = const TomPdfText('failure.notFoundMessage.text');
       _set(TomPdfEditorState.failed);
       return;
     }
@@ -367,7 +404,7 @@ class TomPdfEditorController extends ChangeNotifier {
       // engine reads the bytes.
       final bytes = await files.readBytes(filePath);
       if (bytes == null) {
-        _failure = 'the file does not exist';
+        _failure = const TomPdfText('failure.notFoundMessage.text');
         _set(TomPdfEditorState.failed);
         return;
       }
@@ -384,7 +421,7 @@ class TomPdfEditorController extends ChangeNotifier {
       if (result.error == PdfOpenError.password) {
         _passwordWrong = password != null;
         if (_passwordAttempt >= 3) {
-          _failure = 'could not open: the password was wrong three times';
+          _failure = const TomPdfText('failure.wrongPasswordMessage.text');
           _set(TomPdfEditorState.failed);
           return;
         }
@@ -393,7 +430,22 @@ class TomPdfEditorController extends ChangeNotifier {
         notifyListeners();
         return;
       }
-      _failure = 'could not open: ${result.message}';
+      pdfTrail('could not open: ${result.message}');
+      _failure = switch (result.error!) {
+        PdfOpenError.file => const TomPdfText('failure.fileErrorMessage.text'),
+        PdfOpenError.format => const TomPdfText(
+          'failure.formatErrorMessage.text',
+        ),
+        PdfOpenError.password => const TomPdfText(
+          'failure.passwordErrorMessage.text',
+        ),
+        PdfOpenError.security => const TomPdfText(
+          'failure.securityErrorMessage.text',
+        ),
+        PdfOpenError.unknown => const TomPdfText(
+          'failure.unknownErrorMessage.text',
+        ),
+      };
       _set(TomPdfEditorState.failed);
       return;
     }
@@ -401,7 +453,7 @@ class TomPdfEditorController extends ChangeNotifier {
     if (after == null || !after.sameContent(_revision!)) {
       await engine.close(info.handle);
       if (reopens < 2) return _load(password, reopens: reopens + 1);
-      _failure = 'the file keeps changing while it opens';
+      _failure = const TomPdfText('failure.keepsChangingMessage.text');
       _set(TomPdfEditorState.failed);
       return;
     }
@@ -447,19 +499,15 @@ class TomPdfEditorController extends ChangeNotifier {
     final info = _info!;
     if (info.formType == PdfFormType.xfaFull ||
         info.formType == PdfFormType.xfaForeground) {
-      _notice('info', 'This PDF uses XFA forms, which are not shown.');
+      _notice('info', texts.text('notice.xfaMessage.text'));
     }
     if (info.encrypted && info.canAnnotate && !isReadOnly) {
-      _notice(
-        'info',
-        'This PDF is encrypted: annotations and form filling are not '
-            'available.',
-      );
+      _notice('info', texts.text('notice.encryptedMessage.text'));
     } else if (!info.canAnnotate && !isReadOnly) {
-      _notice('info', 'This PDF does not allow annotations.');
+      _notice('info', texts.text('notice.noAnnotationsMessage.text'));
     }
     if (!info.canCopy) {
-      _notice('info', 'This PDF does not allow copying its text.');
+      _notice('info', texts.text('notice.noCopyMessage.text'));
     }
     unawaited(_checkTextLayer());
   }
@@ -475,11 +523,7 @@ class TomPdfEditorController extends ChangeNotifier {
       }
       _hasTextLayer = chars > 0;
       if (!_hasTextLayer!) {
-        _notice(
-          'info',
-          'This PDF has no text layer (scanned) — search and selection are '
-              'not available.',
-        );
+        _notice('info', texts.text('notice.noTextLayerMessage.text'));
       }
       notifyListeners();
     } catch (e, s) {
@@ -495,7 +539,7 @@ class TomPdfEditorController extends ChangeNotifier {
     if (_state != TomPdfEditorState.password) return;
     pdfTrail(password == null ? 'password cancelled' : 'password <redacted>');
     if (password == null) {
-      _failure = 'could not open: no password given';
+      _failure = const TomPdfText('failure.noPasswordMessage.text');
       _set(TomPdfEditorState.failed);
       return;
     }
@@ -574,7 +618,7 @@ class TomPdfEditorController extends ChangeNotifier {
   Future<void> save() async {
     if (_state != TomPdfEditorState.open || _info == null) return;
     if (isReadOnly) {
-      _notice('warning', 'This document is read-only: use Save as copy.');
+      _notice('warning', texts.text('notice.readOnlyMessage.text'));
       return;
     }
     // The focused field's text is committed (and recorded) before saving.
@@ -586,7 +630,10 @@ class TomPdfEditorController extends ChangeNotifier {
       pdfTrail('save → temporary target');
       final error = await _saveInto(temp);
       if (error != null) {
-        _notice('error', 'Could not save: $error');
+        _notice(
+          'error',
+          texts.text('notice.saveFailedMessage.text', params: {'error': error}),
+        );
         _set(TomPdfEditorState.open);
         return;
       }
@@ -610,7 +657,10 @@ class TomPdfEditorController extends ChangeNotifier {
       await reopen();
     } catch (e, s) {
       pdfReport(e, s, 'saving');
-      _notice('error', 'Could not save: $e');
+      _notice(
+        'error',
+        texts.text('notice.saveFailedMessage.text', params: {'error': '$e'}),
+      );
       _set(TomPdfEditorState.open);
     }
   }
@@ -638,7 +688,9 @@ class TomPdfEditorController extends ChangeNotifier {
         bytes,
         await files.revisionOf(temp),
       );
-      return written.replaced ? null : 'the temporary file changed';
+      return written.replaced
+          ? null
+          : texts.text('notice.temporaryChangedMessage.text');
     } catch (e) {
       return '$e';
     }
@@ -653,7 +705,10 @@ class TomPdfEditorController extends ChangeNotifier {
       temp = await files.temporaryTarget(filePath);
       final error = await _saveInto(temp);
       if (error != null) {
-        _notice('error', 'Could not save: $error');
+        _notice(
+          'error',
+          texts.text('notice.saveFailedMessage.text', params: {'error': error}),
+        );
         return;
       }
     }
@@ -681,13 +736,22 @@ class TomPdfEditorController extends ChangeNotifier {
       temp = await files.temporaryTarget(filePath);
       final error = await _saveInto(temp);
       if (error != null) {
-        _notice('error', 'Could not save a copy: $error');
+        _notice(
+          'error',
+          texts.text('notice.copyFailedMessage.text', params: {'error': error}),
+        );
         return null;
       }
     }
     final copy = await files.keepAsCopy(temp, filePath);
     _conflict = null;
-    _notice('info', 'Saved as ${copy.split('/').last}');
+    _notice(
+      'info',
+      texts.text(
+        'notice.savedAsMessage.text',
+        params: {'name': copy.split('/').last},
+      ),
+    );
     notifyListeners();
     return copy;
   }
@@ -703,7 +767,10 @@ class TomPdfEditorController extends ChangeNotifier {
     if (now == null) {
       if (!_deleted) {
         _deleted = true;
-        _notice('warning', '$name was deleted on disk.');
+        _notice(
+          'warning',
+          texts.text('notice.deletedMessage.text', params: {'name': name}),
+        );
         notifyListeners();
       }
       return;
@@ -714,7 +781,10 @@ class TomPdfEditorController extends ChangeNotifier {
       notifyListeners();
     } else {
       await reopen();
-      _notice('info', '$name changed on disk and was reloaded.');
+      _notice(
+        'info',
+        texts.text('notice.reloadedMessage.text', params: {'name': name}),
+      );
     }
   }
 
@@ -747,10 +817,7 @@ class TomPdfEditorController extends ChangeNotifier {
   /// Shows the find bar (the shell's Cmd+F through the host).
   void showFind() {
     if (_hasTextLayer == false) {
-      _notice(
-        'info',
-        'This PDF has no text layer (scanned) — search is not available.',
-      );
+      _notice('info', texts.text('notice.noSearchMessage.text'));
       return;
     }
     _findVisible = true;
@@ -1001,7 +1068,7 @@ class TomPdfEditorController extends ChangeNotifier {
     final info = _info;
     if (info == null || _selection.isEmpty) return null;
     if (!info.canCopy) {
-      _notice('warning', 'This PDF does not allow copying its text.');
+      _notice('warning', texts.text('notice.noCopyMessage.text'));
       return null;
     }
     final parts = <String>[];
@@ -1012,10 +1079,7 @@ class TomPdfEditorController extends ChangeNotifier {
       skipped += t.skipped;
     }
     if (skipped > 0) {
-      _notice(
-        'warning',
-        'Some text could not be copied ($skipped characters without a text mapping).',
-      );
+      _notice('warning', texts.count('notice.unmappedMessage', skipped));
     }
     pdfTrail('copy ${_selection.length} range(s)');
     return parts.join('\n');
@@ -1169,7 +1233,9 @@ class TomPdfEditorController extends ChangeNotifier {
     }
     if (changes.isEmpty) return false;
     clearSelection();
-    await _perform(_AnnotationEdit('Highlight', changes));
+    await _perform(
+      _AnnotationEdit(texts.text('history.highlightMessage.text'), changes),
+    );
     return true;
   }
 
@@ -1191,7 +1257,9 @@ class TomPdfEditorController extends ChangeNotifier {
       ),
     );
     await _perform(
-      _AnnotationEdit('Note', [_AnnotationChange(page, null, note)]),
+      _AnnotationEdit(texts.text('history.noteMessage.text'), [
+        _AnnotationChange(page, null, note),
+      ]),
     );
     selectAnnotation(page, note.id);
     return note;
@@ -1227,7 +1295,9 @@ class TomPdfEditorController extends ChangeNotifier {
       ),
     );
     await _perform(
-      _AnnotationEdit('Ink', [_AnnotationChange(page, null, ink)]),
+      _AnnotationEdit(texts.text('history.inkMessage.text'), [
+        _AnnotationChange(page, null, ink),
+      ]),
     );
     return ink;
   }
@@ -1255,11 +1325,21 @@ class TomPdfEditorController extends ChangeNotifier {
 
   /// Moves the annotation by ([dx], [dy]) points.
   Future<void> moveAnnotation(int page, String id, double dx, double dy) =>
-      changeAnnotation(page, id, (a) => a.moved(dx, dy), label: 'Move');
+      changeAnnotation(
+        page,
+        id,
+        (a) => a.moved(dx, dy),
+        label: texts.text('history.moveMessage.text'),
+      );
 
   /// Resizes an ink annotation into [rect].
   Future<void> resizeAnnotation(int page, String id, PdfRect rect) =>
-      changeAnnotation(page, id, (a) => a.resized(rect), label: 'Resize');
+      changeAnnotation(
+        page,
+        id,
+        (a) => a.resized(rect),
+        label: texts.text('history.resizeMessage.text'),
+      );
 
   /// Recolours the annotation.
   Future<void> recolorAnnotation(int page, String id, int color) =>
@@ -1267,7 +1347,7 @@ class TomPdfEditorController extends ChangeNotifier {
         page,
         id,
         (a) => a.copyWith(color: color),
-        label: 'Color',
+        label: texts.text('history.colorMessage.text'),
       );
 
   /// Sets a note's text.
@@ -1276,7 +1356,7 @@ class TomPdfEditorController extends ChangeNotifier {
         page,
         id,
         (a) => a.copyWith(contents: text),
-        label: 'Note text',
+        label: texts.text('history.noteTextMessage.text'),
       );
 
   /// Removes the annotation [id] of [page].
@@ -1286,7 +1366,9 @@ class TomPdfEditorController extends ChangeNotifier {
     if (current.isEmpty || !current.first.editable) return;
     if (_selectedAnnotation?.id == id) _selectedAnnotation = null;
     await _perform(
-      _AnnotationEdit('Delete', [_AnnotationChange(page, current.first, null)]),
+      _AnnotationEdit(texts.text('history.deleteMessage.text'), [
+        _AnnotationChange(page, current.first, null),
+      ]),
     );
   }
 
@@ -1399,7 +1481,7 @@ class TomPdfEditorController extends ChangeNotifier {
     }
     for (final change in r.changes) {
       pdfTrail('form: ${change.type.name} committed');
-      pushEdit(_FormEdit(change));
+      pushEdit(_FormEdit(change, texts));
     }
     if (r.focused != null) {
       _selectedAnnotation = null;
@@ -1417,11 +1499,20 @@ class TomPdfEditorController extends ChangeNotifier {
     pdfTrail('save unencrypted copy');
     final error = await _saveInto(temp, removeSecurity: true);
     if (error != null) {
-      _notice('error', 'Could not save a copy: $error');
+      _notice(
+        'error',
+        texts.text('notice.copyFailedMessage.text', params: {'error': error}),
+      );
       return null;
     }
     final copy = await files.keepAsCopy(temp, filePath);
-    _notice('info', 'Saved an unencrypted copy as ${copy.split('/').last}');
+    _notice(
+      'info',
+      texts.text(
+        'notice.savedUnencryptedMessage.text',
+        params: {'name': copy.split('/').last},
+      ),
+    );
     notifyListeners();
     return copy;
   }
@@ -1604,15 +1695,18 @@ final class _AnnotationEdit implements TomPdfEdit {
 
 /// One committed form field change as a history entry.
 final class _FormEdit implements TomPdfEdit {
-  _FormEdit(this.change);
+  _FormEdit(this.change, this.texts);
 
   final PdfFormChange change;
 
+  /// The controller's words.
+  final TomTexts texts;
+
   @override
   String get label => switch (change.type) {
-    PdfFieldType.checkbox => 'Checkbox',
-    PdfFieldType.radio => 'Radio button',
-    _ => 'Text field',
+    PdfFieldType.checkbox => texts.text('history.checkboxMessage.text'),
+    PdfFieldType.radio => texts.text('history.radioButtonMessage.text'),
+    _ => texts.text('history.textFieldMessage.text'),
   };
 
   Future<void> _set(TomPdfEditorController c, String value) async {
@@ -1635,11 +1729,7 @@ final class _FormEdit implements TomPdfEdit {
     if (change.type == PdfFieldType.radio && change.before.isEmpty) {
       // The engine turns a radio button on only by a click, so a group
       // cannot go back to no button on.
-      c._notice(
-        'info',
-        'The radio group stays on its choice: a PDF form cannot go back to no '
-            'choice.',
-      );
+      c._notice('info', texts.text('notice.radioStaysMessage.text'));
     }
   }
 }

@@ -78,7 +78,12 @@ Future<T?> runTomStorageStep<T>(
     try {
       Future<T?> tokenStep() => tokens == null
           ? action()
-          : withTomTokenFlow<T>(context, keeper: tokens, action: action);
+          // The token prompt is tom_credentials_ui's: made in that package's
+          // root-level scope, where an application mounts its texts.
+          : tomCredentialsUiScope.runInScope(
+              () =>
+                  withTomTokenFlow<T>(context, keeper: tokens, action: action),
+            );
       return await (around == null ? tokenStep() : around(tokenStep));
     } on Exception catch (e) {
       error = e;

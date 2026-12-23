@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0
+
+- **Texts.** The engine status's tab message is an entry of
+  `lib/resources/tom_pdf_pdfium_en.json` (`engine.*Message`):
+  `TomPdfiumLibrary.userMessage` is a text reference of the package
+  (`TomPdfText.library`), which the editor resolves under the package's
+  scope at the root wherever it shows it; an application mounts the
+  package's texts under its name. `message` stays the English developer
+  message for the trail. The worker's own error texts go only to the trail
+  (the editor words an open failure from its `PdfOpenError`).
+- `kTomPdfiumPackage`.
+- Tests: `i18n_coverage_test.dart`, `auth_coverage_test.dart` (no
+  interactive element, no declaration), `texts_test.dart`;
+  `flutter_test_config.dart` installs the package's and the editor's texts.
+- The example installs the texts `buildkit :tom-resources` assembles from
+  `tom_pdf_editor` and `tom_pdf_pdfium` (its `buildkit.yaml`), before its
+  first widget and in its integration tests.
+
 ## 0.3.0
 
 - **Android and iOS** (OR-13 (c)). The build hook (`hook/build.dart`)

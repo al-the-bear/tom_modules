@@ -28,6 +28,7 @@ import 'package:tom_annotations/tom_annotations.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 
 import 'annotation_host.dart';
+import 'backend_prose.dart';
 
 /// Builds the store for [scope] on [backend].
 ///
@@ -131,12 +132,21 @@ class TomAnnotationNotice {
   /// The finding, both halves of it.
   final TomDiagnosticNotice finding;
 
-  const TomAnnotationNotice({required this.scope, required this.finding});
+  const TomAnnotationNotice({
+    required this.scope,
+    required this.finding,
+    this.wording,
+  });
+
+  /// Words the finding for the user when it is shown, in the language of that
+  /// moment; the controller binds its own texts here. Null for a notice built
+  /// without texts, which shows the finding's own sentence.
+  final String Function(TomAnnotationNotice notice)? wording;
 
   /// What to show. The log half went to the sink when the finding arrived, not
   /// when it was displayed — which is what makes the record outlive the
   /// snack bar.
-  String get message => finding.message;
+  String get message => wording?.call(this) ?? finding.message;
 
   @override
   bool operator ==(Object other) =>
@@ -679,7 +689,13 @@ class TomAnnotationController extends ChangeNotifier {
     for (final finding in findings) {
       diagnostics.log(finding.event);
       if (display) {
-        _notices.add(TomAnnotationNotice(scope: scope, finding: finding));
+        _notices.add(
+          TomAnnotationNotice(
+            scope: scope,
+            finding: finding,
+            wording: (notice) => tomAnnotationNoticeMessage(_texts, notice),
+          ),
+        );
       }
     }
   }

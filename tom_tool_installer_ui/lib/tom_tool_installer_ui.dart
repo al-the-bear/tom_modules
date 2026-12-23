@@ -5,11 +5,18 @@
 /// confirmation every install needs (publisher, terms, what goes where), and
 /// the run's progress and result. [TomLibreOfficeInstallHelp] is LibreOffice's
 /// help; the route card, the confirmation and the run view serve any
-/// installable.
+/// installable. Their words are `lib/resources/tom_tool_installer_ui_en.json`
+/// and their protectable elements `lib/resources/tom_tool_installer_ui_auth.json`,
+/// read under the scope a widget is constructed in
+/// ([tomToolInstallerUiScopeFor]); [libreOfficeReasonText] words a detection
+/// result's reason code.
 library;
 
 export 'src/install_confirmation.dart';
 export 'src/install_route_card.dart';
 export 'src/install_run_view.dart';
+export 'src/install_texts.dart' show libreOfficeReasonText;
 export 'src/libreoffice_install_help.dart';
 export 'src/tool_installer_trail.dart';
+export 'src/tool_installer_ui_scope.dart'
+    show tomToolInstallerUiScope, tomToolInstallerUiScopeFor;

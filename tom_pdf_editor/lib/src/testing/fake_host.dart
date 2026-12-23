@@ -6,6 +6,7 @@ import 'package:tom_file_session/tom_file_session.dart';
 
 import '../engine/engine.dart';
 import '../host.dart';
+import '../pdf_texts.dart';
 
 /// A [TomPdfEngineStatus] for tests: usable, or not with the message the tab
 /// shows.
@@ -22,6 +23,10 @@ final class FakePdfEngineStatus implements TomPdfEngineStatus {
 
   @override
   final String message;
+
+  /// [message] as it is: a test's own words, nothing to look up.
+  @override
+  TomPdfText get userMessage => TomPdfText.literal(message);
 
   @override
   String toString() => 'FakePdfEngineStatus($message)';

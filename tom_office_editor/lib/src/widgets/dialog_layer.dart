@@ -12,96 +12,106 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_office_protocol/tom_office_protocol.dart';
 
 import '../controller.dart';
 import '../input/vcl_keys.dart';
+import '../office_editor_texts.dart';
 import '../office_editor_trail.dart';
 
 /// The open windows over the document: a dialog modal (a barrier under it),
 /// centred and draggable by its title bar; a child window (a combo box's
-/// list) at its position in its parent.
-class TomOfficeDialogLayer extends StatefulWidget {
+/// list) at its position in its parent. Its words (a dialog's close button)
+/// are `tom_office_editor`'s texts under the scope it is constructed in.
+class TomOfficeDialogLayer extends TomStatefulWidget {
   /// The windows of [controller].
-  const TomOfficeDialogLayer({super.key, required this.controller});
+  TomOfficeDialogLayer({super.key, required this.controller});
 
   /// The document.
   final TomOfficeEditorController controller;
 
   @override
+  TomScope get constructionScope =>
+      tomOfficeEditorScopeFor(super.constructionScope);
+
+  @override
   State<TomOfficeDialogLayer> createState() => _TomOfficeDialogLayerState();
 }
 
-class _TomOfficeDialogLayerState extends State<TomOfficeDialogLayer> {
+class _TomOfficeDialogLayerState extends TomState<TomOfficeDialogLayer> {
   /// Where the user dragged each dialog, from its centred place.
   final _moved = <int, Offset>{};
 
   static const _titleHeight = 28.0;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+  Widget buildContent(BuildContext context) => ValueListenableBuilder<int>(
     valueListenable: widget.controller.windowRevision,
     builder: (context, _, _) => LayoutBuilder(
-      builder: (context, constraints) {
-        final windows = widget.controller.windows
-            .where((w) => w.visible && !w.native)
-            .toList();
-        if (windows.isEmpty) return const SizedBox.shrink();
-        final area = constraints.biggest;
-        // Where each window's pixels start, on screen.
-        final origins = <int, Offset>{};
-        final children = <Widget>[];
-        final modal = windows.any((w) => w.isDialog);
-        if (modal) {
-          children.add(
-            const Positioned.fill(
-              child: ModalBarrier(
-                key: ValueKey('office-dialog-barrier'),
-                color: Color(0x33000000),
-                dismissible: false,
-              ),
-            ),
-          );
-        }
-        for (final w in windows) {
-          final parent = w.parentId == null ? null : origins[w.parentId];
-          final Offset origin;
-          if (parent != null && !w.isDialog) {
-            origin = parent + Offset(w.x.toDouble(), w.y.toDouble());
-          } else {
-            final centred = Offset(
-              math.max(0, (area.width - w.width) / 2),
-              math.max(_titleHeight, (area.height - w.height) / 2),
-            );
-            origin = centred + (_moved[w.id] ?? Offset.zero);
-          }
-          origins[w.id] = origin;
-          children.add(
-            Positioned(
-              left: origin.dx,
-              top: origin.dy - (w.isDialog ? _titleHeight : 0),
-              child: _WindowFrame(
-                key: ValueKey('office-window-${w.id}'),
-                window: w,
-                controller: widget.controller,
-                titleHeight: w.isDialog ? _titleHeight : 0,
-                // The newest window has the keyboard.
-                autofocus: identical(w, windows.last),
-                onDrag: (delta) => setState(
-                  () => _moved[w.id] = (_moved[w.id] ?? Offset.zero) + delta,
-                ),
-              ),
-            ),
-          );
-        }
-        return Stack(children: children);
-      },
+      builder: (context, constraints) =>
+          widget.constructionScope.runInScope(() => _windows(constraints)),
     ),
   );
+
+  Widget _windows(BoxConstraints constraints) {
+    final windows = widget.controller.windows
+        .where((w) => w.visible && !w.native)
+        .toList();
+    if (windows.isEmpty) return const SizedBox.shrink();
+    final area = constraints.biggest;
+    // Where each window's pixels start, on screen.
+    final origins = <int, Offset>{};
+    final children = <Widget>[];
+    final modal = windows.any((w) => w.isDialog);
+    if (modal) {
+      children.add(
+        const Positioned.fill(
+          child: ModalBarrier(
+            key: ValueKey('office-dialog-barrier'),
+            color: Color(0x33000000),
+            dismissible: false,
+          ),
+        ),
+      );
+    }
+    for (final w in windows) {
+      final parent = w.parentId == null ? null : origins[w.parentId];
+      final Offset origin;
+      if (parent != null && !w.isDialog) {
+        origin = parent + Offset(w.x.toDouble(), w.y.toDouble());
+      } else {
+        final centred = Offset(
+          math.max(0, (area.width - w.width) / 2),
+          math.max(_titleHeight, (area.height - w.height) / 2),
+        );
+        origin = centred + (_moved[w.id] ?? Offset.zero);
+      }
+      origins[w.id] = origin;
+      children.add(
+        Positioned(
+          left: origin.dx,
+          top: origin.dy - (w.isDialog ? _titleHeight : 0),
+          child: _WindowFrame(
+            key: ValueKey('office-window-${w.id}'),
+            window: w,
+            controller: widget.controller,
+            titleHeight: w.isDialog ? _titleHeight : 0,
+            // The newest window has the keyboard.
+            autofocus: identical(w, windows.last),
+            onDrag: (delta) => setState(
+              () => _moved[w.id] = (_moved[w.id] ?? Offset.zero) + delta,
+            ),
+          ),
+        ),
+      );
+    }
+    return Stack(children: children);
+  }
 }
 
-class _WindowFrame extends StatefulWidget {
-  const _WindowFrame({
+class _WindowFrame extends TomStatefulWidget {
+  _WindowFrame({
     super.key,
     required this.window,
     required this.controller,
@@ -120,7 +130,7 @@ class _WindowFrame extends StatefulWidget {
   State<_WindowFrame> createState() => _WindowFrameState();
 }
 
-class _WindowFrameState extends State<_WindowFrame> {
+class _WindowFrameState extends TomState<_WindowFrame> {
   final _focus = FocusNode(debugLabel: 'office window');
   int _buttons = 0;
   int _count = 1;
@@ -232,7 +242,7 @@ class _WindowFrameState extends State<_WindowFrame> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final theme = Theme.of(context);
     final w = _w;
     final body = SizedBox(
@@ -294,9 +304,9 @@ class _WindowFrameState extends State<_WindowFrame> {
                       style: theme.textTheme.titleSmall,
                     ),
                   ),
-                  IconButton(
+                  TomIconButton(
                     key: ValueKey('office-window-close-${w.id}'),
-                    tooltip: 'Close',
+                    tomId: 'window.closeIconButton',
                     iconSize: 16,
                     visualDensity: VisualDensity.compact,
                     onPressed: () => _c.closeWindow(w.id),

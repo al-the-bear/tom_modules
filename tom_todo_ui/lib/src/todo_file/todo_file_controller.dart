@@ -12,13 +12,20 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
 import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
+import '../todo/todo_agent.dart';
+import '../todo/todo_badges.dart';
 import 'todo_relocation.dart';
 import 'todo_validation.dart';
 
 /// The todo-file editor's state over one session.
+///
+/// Its history labels are read under the scope it is constructed in (the
+/// package's own, [tomTodoUiScope], when that is none).
 class TomTodoFileController extends ChangeNotifier {
   TomTodoFileController({
     required this.session,
@@ -46,6 +53,9 @@ class TomTodoFileController extends ChangeNotifier {
   /// the next one. A todo added here records it as `author`, one completed
   /// here as `completed_by`.
   final String? Function() author;
+
+  /// The history labels, under the scope captured at construction.
+  final TomTexts texts = TomTexts(tomTodoUiScopeFor(TomScope.current));
 
   static String? _noAuthor() => null;
 
@@ -140,13 +150,27 @@ class TomTodoFileController extends ChangeNotifier {
         on: today,
         by: author(),
       );
-    write(index, todo, 'Set status of `${todo.id}` to ${todo.status.wire}');
+    write(
+      index,
+      todo,
+      texts.text(
+        'history.setStatusMessage.text',
+        params: {
+          'id': todo.id,
+          'status': tomTodoStatusText(texts, todo.status),
+        },
+      ),
+    );
   }
 
   /// Retitles todo [index].
   void retitle(int index, String title) {
     final todo = _file!.entries[index].item!.copy()..headline = title.trim();
-    write(index, todo, 'Retitle `${todo.id}`');
+    write(
+      index,
+      todo,
+      texts.text('history.retitleMessage.text', params: {'id': todo.id}),
+    );
   }
 
   /// Appends [todo]. Its id must be new to the file.
@@ -163,7 +187,10 @@ class TomTodoFileController extends ChangeNotifier {
         on: todo.created ?? today,
         author: todo.author ?? author(),
       );
-    session.edit(file.withInserted(created), 'Add `${todo.id}`');
+    session.edit(
+      file.withInserted(created),
+      texts.text('history.addIdMessage.text', params: {'id': todo.id}),
+    );
   }
 
   /// Inserts [todos] after the todo [after] (the end when null or absent),
@@ -209,7 +236,13 @@ class TomTodoFileController extends ChangeNotifier {
   void move(int from, int to) {
     final file = _file!;
     if (readOnly || from == to) return;
-    session.edit(file.withMoved(from, to), 'Move `${file.entries[from].id}`');
+    session.edit(
+      file.withMoved(from, to),
+      texts.text(
+        'history.moveIdMessage.text',
+        params: {'id': file.entries[from].id},
+      ),
+    );
   }
 
   /// Sets or clears a file-level key.
@@ -218,7 +251,12 @@ class TomTodoFileController extends ChangeNotifier {
     final file = _file!;
     final text = file.withFileKey(key, value);
     if (text == session.text) return;
-    session.edit(text, value == null ? 'Clear $key' : 'Set $key');
+    session.edit(
+      text,
+      value == null
+          ? texts.text('history.clearKeyMessage.text', params: {'key': key})
+          : texts.text('history.setKeyMessage.text', params: {'key': key}),
+    );
   }
 
   /// Why todo [index] cannot be relocated by [kind], or null.

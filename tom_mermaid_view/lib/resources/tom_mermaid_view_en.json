@@ -1,0 +1,18 @@
+{
+  "tom_mermaid_view": {
+    "fallback": {
+      "linuxTitleText": {
+        "label": "Mermaid preview unavailable on Linux"
+      },
+      "linuxSubtitleText": {
+        "label": "WebView is not supported on Linux desktop"
+      },
+      "renderFailedText": {
+        "label": "Diagram render failed"
+      },
+      "unavailableText": {
+        "label": "WebView unavailable"
+      }
+    }
+  }
+}

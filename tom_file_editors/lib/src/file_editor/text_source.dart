@@ -18,6 +18,10 @@
 /// of its own leaves the text field's undo on ([TomTextSource.hostOwnsUndo]);
 /// a host that routes the history keys itself turns the source's own
 /// handling of them off ([TomTextSource.handleHistoryKeys]).
+///
+/// The find bar's words are `tom_file_editors`' texts (`find.*`), read under
+/// the scope the source is constructed in; its field and buttons are graded
+/// there, a button below `full` disabled under the not-permitted text.
 library;
 
 import 'dart:math' as math;
@@ -26,8 +30,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart' show TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_text_highlight/tom_text_highlight.dart';
 
+import 'editor_grades.dart';
 import 'line_edits.dart';
 import 'text_marker.dart';
 
@@ -76,8 +83,12 @@ class TomTextSourceStyle {
 }
 
 /// A source editor.
-class TomTextSource extends StatefulWidget {
-  const TomTextSource({
+///
+/// Constructed under the scope its find bar's words are read in: the scope
+/// `tom_file_editors` is mounted at (the editors of this package construct it
+/// in their own).
+class TomTextSource extends TomStatefulWidget {
+  TomTextSource({
     super.key,
     required this.text,
     this.onChanged,
@@ -167,7 +178,13 @@ class TomTextSource extends StatefulWidget {
 }
 
 /// The source editor's state: what an outline, a tree or the shell reach.
-class TomTextSourceState extends State<TomTextSource> {
+class TomTextSourceState extends TomState<TomTextSource> {
+  /// The find bar's texts outside widgets, read under the source's scope.
+  late final TomTexts _texts = TomTexts(widget.constructionScope);
+
+  /// What a control below `full` says instead of its own tooltip.
+  String get _notPermitted => _texts.text('common.notPermittedText.label');
+
   late final _HighlightController _text = _HighlightController(
     text: widget.text,
   );
@@ -470,7 +487,7 @@ class TomTextSourceState extends State<TomTextSource> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final look = widget.style;
@@ -519,46 +536,75 @@ class TomTextSourceState extends State<TomTextSource> {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: Row(
                 children: [
-                  const Icon(Icons.search, size: 18),
+                  TomIcon(
+                    tomId: 'find.searchIcon',
+                    icon: Icons.search,
+                    size: 18,
+                  ),
                   const SizedBox(width: 6),
                   SizedBox(
                     width: 240,
-                    child: TextField(
+                    child: TomTextField(
                       key: const Key('tom-text-search'),
+                      tomId: 'find.querySearchField',
                       controller: _query,
                       focusNode: _queryFocus,
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        hintText: 'Find in file',
-                      ),
+                      decoration: const InputDecoration(isDense: true),
                       onChanged: (_) => setState(() => _match = -1),
                       onSubmitted: (_) => _step(1),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    _query.text.isEmpty
-                        ? ''
-                        : matches.isEmpty
-                        ? 'No matches'
-                        : '${_match < 0 ? 0 : _match + 1} of ${matches.length}',
-                    key: const Key('tom-text-search-count'),
-                    style: theme.textTheme.labelSmall,
-                  ),
-                  IconButton(
-                    tooltip: 'Previous',
-                    onPressed: () => _step(-1),
+                  if (_query.text.isEmpty)
+                    const SizedBox.shrink(key: Key('tom-text-search-count'))
+                  else if (matches.isEmpty)
+                    TomText(
+                      key: const Key('tom-text-search-count'),
+                      tomId: 'find.noMatchesText',
+                      style: theme.textTheme.labelSmall,
+                    )
+                  else
+                    TomText(
+                      key: const Key('tom-text-search-count'),
+                      tomId: 'find.matchCountText',
+                      params: {
+                        'current': _match < 0 ? 0 : _match + 1,
+                        'total': matches.length,
+                      },
+                      style: theme.textTheme.labelSmall,
+                    ),
+                  TomIconButton(
+                    tomId: 'find.previousIconButton',
+                    tooltip:
+                        _texts.grade('find.previousIconButton').isInteractive
+                        ? null
+                        : _notPermitted,
+                    onPressed:
+                        _texts.grade('find.previousIconButton').isInteractive
+                        ? () => _step(-1)
+                        : null,
                     icon: const Icon(Icons.keyboard_arrow_up, size: 18),
                   ),
-                  IconButton(
+                  TomIconButton(
                     key: const Key('tom-text-search-next'),
-                    tooltip: 'Next',
-                    onPressed: () => _step(1),
+                    tomId: 'find.nextIconButton',
+                    tooltip: _texts.grade('find.nextIconButton').isInteractive
+                        ? null
+                        : _notPermitted,
+                    onPressed: _texts.grade('find.nextIconButton').isInteractive
+                        ? () => _step(1)
+                        : null,
                     icon: const Icon(Icons.keyboard_arrow_down, size: 18),
                   ),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: () => setState(() => _searching = false),
+                  TomIconButton(
+                    tomId: 'find.closeIconButton',
+                    tooltip: _texts.grade('find.closeIconButton').isInteractive
+                        ? null
+                        : _notPermitted,
+                    onPressed:
+                        _texts.grade('find.closeIconButton').isInteractive
+                        ? () => setState(() => _searching = false)
+                        : null,
                     icon: const Icon(Icons.close, size: 18),
                   ),
                 ],

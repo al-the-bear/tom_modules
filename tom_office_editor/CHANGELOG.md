@@ -1,7 +1,46 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
+- The detection view words a damaged copy's failing check from `LibreOfficeInstallation.reasonCode` with the install help's texts (`libreOfficeReasonText` of `tom_tool_installer_ui`, a new dependency); the detector's `reason` stays the developer message for logs.
+
+- **Texts and grades through resource files** (the workspace guidelines
+  `i18n.md` and `ui_authorization.md`): every user-visible text is an entry
+  of `lib/resources/tom_office_editor_en.json`, every interactive element is
+  declared in `lib/resources/tom_office_editor_auth.json`. The widgets are
+  Tom widgets (`TomStatefulWidget`; their constructors are no longer
+  `const`) that read their words and grades under the scope they are
+  constructed in; one constructed outside a scope named `tom_office_editor`
+  reads the package's own at the root (`tomOfficeEditorScope`,
+  `tomOfficeEditorScopeFor`; `TomOfficeEditorTexts.inPackageScope` and
+  `atRoot` construct in it). The controller captures its scope the same way
+  (`TomOfficeEditorController.texts`): `error`, `untestedNotice` and
+  `stopDescription` are resolved when read, notices when they are handed
+  out, and LibreOffice's own messages stay as they are (`TomOfficeText`, the
+  controller's text reference).
+- **The editor's grade** (`editor.officeEditor`): `none` draws nothing;
+  below `full` the document is held read-only
+  (`TomOfficeEditorController.setAuthorizationReadOnly`,
+  `authorizationReadOnly`, the reason `TomOfficeReadOnlyReason.notPermitted`
+  saying "You may not change this"), and the ribbon's changing controls and
+  the bars' changing buttons are inactive with that tooltip; viewing,
+  selecting, copying, finding and saving a copy keep working.
+- **Every control grades itself**: a ribbon tab, control or colour arrow,
+  a bar's button, the find bar's buttons, the status line's selects, the
+  password panel's field and buttons, and the detection view's buttons —
+  `none` leaves it out, below `full` it is inactive under the not-permitted
+  tooltip. *Choose LibreOffice…* is `detection.chooseLibreOfficeButton`: a
+  host passes `onChooseLibreOffice` and need not withhold it.
+- The detection view words detection's states itself (its own texts, not
+  `libreOfficeStateMessage`); a damaged copy's reason is the failing check's
+  output, shown as it is. The *untested version* notice is the package's own
+  text (`untested.untestedVersionText`).
+- The ribbon model names elements: `RibbonControl.tomId` replaces `label`,
+  `RibbonColour.menuTomId` the arrow's tooltip, `RibbonGroup.tomId` and
+  `RibbonTab.tomId` their captions, and `RibbonTab.id` is the tab's stable
+  key (`ribbon-tab-home`, lower case); a choice's fixed entries are
+  `RibbonEntry` (`kLineSpacings`, `kSlideLayouts`).
+- `officeReadOnlyMessage` takes the `texts` to word it in.
 - The storage hook is `tom_file_session`'s `TomDocumentStorage`, shared
   with the PDF editors: `TomOfficeStorage` and `tomOfficeStorageOf` are
   gone (`tomDocumentStorageOf`, re-exported from `io.dart`, gives a local

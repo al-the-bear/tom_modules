@@ -13,13 +13,25 @@
 /// is added, deleted, commented out or activated, and with a
 /// [TomEnvFileEditor.readOnlyTooltip] those controls stay greyed out under
 /// it. Selecting, copying, showing values and scrolling keep working.
+///
+/// Its words are `tom_file_editors`' texts (`lib/resources/`), read under the
+/// scope the editor is constructed in, and its elements are graded there:
+/// `editor.envFileEditor` below `full` makes the file read-only (the changing
+/// controls greyed out under the not-permitted text), `none` draws nothing;
+/// each control graded `none` is left out, below `full` disabled under the
+/// not-permitted text. The values switch (`env.showValuesSwitch`), *Show*
+/// and *Copy* reveal secrets and are graded on their own.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomAuthState, TomTexts;
 import 'package:tom_file_session/tom_file_session.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
+import '../file_editor/editor_grades.dart';
 import '../file_editor/file_editor_host.dart';
 import '../file_editor/session_listenable.dart';
 import '../file_editor/text_source.dart';
@@ -28,8 +40,8 @@ import '../file_editor/text_source.dart';
 const String tomEnvMask = '•••';
 
 /// A `.env` file's editor, inside its file tab.
-class TomEnvFileEditor extends StatefulWidget {
-  const TomEnvFileEditor({
+class TomEnvFileEditor extends TomStatefulWidget {
+  TomEnvFileEditor({
     super.key,
     required this.host,
     this.readOnly = false,
@@ -42,20 +54,28 @@ class TomEnvFileEditor extends StatefulWidget {
   /// say), whatever the session allows: no key, value or entry changes while
   /// it is true, and the undo and redo keys do not reach the host. False
   /// (the default): the session decides ([ForgeFileSession.readOnlyReason]).
+  /// A grade below `full` of `editor.envFileEditor` makes the file read-only
+  /// too.
   final bool readOnly;
 
   /// While the file is read-only, the tooltip of the controls that would
   /// change it (add, delete, comment out, edit a value): they are shown
   /// greyed out under it instead of with their own tooltip, or left out
   /// where a menu would offer them. Null (the default): they are disabled
-  /// with their own tooltip, and a menu leaves them out.
+  /// with their own tooltip, and a menu leaves them out — unless the file is
+  /// read-only by its grade, which greys them out under the not-permitted
+  /// text.
   final String? readOnlyTooltip;
 
   @override
   State<TomEnvFileEditor> createState() => _EnvEditorState();
 }
 
-class _EnvEditorState extends State<TomEnvFileEditor> {
+class _EnvEditorState extends TomState<TomEnvFileEditor> {
+  /// The texts outside widgets (history labels, notices, tooltips), read
+  /// under the scope the editor was constructed in.
+  late final TomTexts texts = TomTexts(widget.constructionScope);
+
   /// off on every open — this state is new per opened tab.
   bool _showValues = false;
   bool _raw = false;
@@ -67,6 +87,11 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
   ForgeEnvFile? _env;
 
   ForgeFileSession get _session => widget.host.session;
+
+  /// Whether the user may change the file: the host's flag and the editor's
+  /// grade.
+  bool get _mayEdit =>
+      !widget.readOnly && texts.grade('editor.envFileEditor').isInteractive;
 
   ForgeEnvFile _parse(String text) {
     if (_parsedText != text) {
@@ -83,7 +108,7 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
 
   void _edit(String text, String label) {
     // A dialog opened before the file became read-only changes nothing.
-    if (widget.readOnly) return;
+    if (!_mayEdit) return;
     try {
       _session.edit(text, label);
     } on StateError catch (e) {
@@ -95,32 +120,50 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
 
   Future<void> _copy(ForgeEnvLine line) async {
     await widget.host.copyProtected(line.value);
-    if (mounted) _say('Copied the value of ${line.key}.');
+    if (mounted) {
+      _say(texts.text('env.copiedMessage.text', params: {'key': line.key}));
+    }
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget buildContent(BuildContext context) => ListenableBuilder(
     listenable: TomFileSessionListenable(_session),
-    builder: (context, _) => _build(context),
+    builder: (context, _) =>
+        widget.constructionScope.runInScope(() => _build(context)),
   );
 
   Widget _build(BuildContext context) {
+    final grade = texts.grade('editor.envFileEditor');
+    if (!grade.isVisible) return const SizedBox.shrink();
     final session = _session;
     final env = _parse(session.text);
-    final readOnly = session.readOnlyReason != null || widget.readOnly;
+    final readOnly =
+        session.readOnlyReason != null ||
+        widget.readOnly ||
+        !grade.isInteractive;
+    final notPermitted = texts.text('common.notPermittedText.label');
+    final locks = _Locks(
+      texts: texts,
+      readOnly: readOnly,
+      lockedTip: readOnly
+          ? widget.readOnlyTooltip ??
+                (grade.isInteractive ? null : notPermitted)
+          : null,
+      notPermitted: notPermitted,
+    );
     return Column(
       key: const Key('tom-env-editor'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _header(context, readOnly),
+        _header(context, locks),
         if (env.unreadableLines.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-            child: Text(
-              // Line numbers only: a line's text may be a value.
-              'Not readable as an entry: line '
-              '${env.unreadableLines.join(', ')}.',
+            child: TomText(
               key: const Key('tom-env-unreadable'),
+              tomId: 'env.unreadableText',
+              // Line numbers only: a line's text may be a value.
+              params: {'lines': env.unreadableLines.join(', ')},
               style: TextStyle(
                 color: Theme.of(context).colorScheme.error,
                 fontSize: 12,
@@ -129,9 +172,7 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
           ),
         const Divider(height: 1),
         Expanded(
-          child: _raw
-              ? _rawView(env, readOnly)
-              : _table(context, env, readOnly),
+          child: _raw ? _rawView(env, readOnly) : _table(context, env, locks),
         ),
       ],
     );
@@ -139,47 +180,73 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
 
   // A Wrap, not a Row: in a narrow pane the switch and the button go to the
   // next line instead of off the edge.
-  Widget _header(BuildContext context, bool readOnly) => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-    child: Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 8,
-      runSpacing: 4,
-      children: [
-        SegmentedButton<bool>(
-          key: const Key('tom-env-view'),
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: false, label: Text('Table')),
-            ButtonSegment(value: true, label: Text('Raw')),
-          ],
-          selected: {_raw},
-          onSelectionChanged: (v) => setState(() => _raw = v.first),
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Show values'),
-            Switch(
-              key: const Key('tom-env-show-values'),
-              value: _showValues,
-              onChanged: _setShowValues,
+  Widget _header(BuildContext context, _Locks locks) {
+    final view = texts.grade('env.viewSelect');
+    final showValues = texts.grade('env.showValuesSwitch');
+    final add = texts.grade('env.addEntryButton');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          if (view.isVisible)
+            tomLockedTip(
+              view.isInteractive ? null : locks.notPermitted,
+              TomSegmentedButton<bool>(
+                key: const Key('tom-env-view'),
+                tomId: 'env.viewSelect',
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    label: TomText(tomId: 'env.tableOption'),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    label: TomText(tomId: 'env.rawOption'),
+                  ),
+                ],
+                selected: {_raw},
+                onSelectionChanged: view.isInteractive
+                    ? (v) => setState(() => _raw = v.first)
+                    : null,
+              ),
             ),
-          ],
-        ),
-        if (!_raw)
-          _lockedTip(
-            readOnly ? widget.readOnlyTooltip : null,
-            FilledButton.tonalIcon(
-              key: const Key('tom-env-add'),
-              onPressed: readOnly ? null : () => unawaited(_add(context)),
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('Add entry'),
+          if (showValues.isVisible)
+            tomLockedTip(
+              showValues.isInteractive ? null : locks.notPermitted,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TomText(tomId: 'env.showValuesText'),
+                  TomSwitch(
+                    key: const Key('tom-env-show-values'),
+                    tomId: 'env.showValuesSwitch',
+                    value: _showValues,
+                    onChanged: showValues.isInteractive ? _setShowValues : null,
+                  ),
+                ],
+              ),
             ),
-          ),
-      ],
-    ),
-  );
+          if (!_raw && add.isVisible)
+            tomLockedTip(
+              locks.tipFor(add, edits: true),
+              TomFilledButton(
+                key: const Key('tom-env-add'),
+                tomId: 'env.addEntryButton',
+                tonal: true,
+                onPressed: locks.allows(add, edits: true)
+                    ? () => unawaited(_add(context))
+                    : null,
+                icon: const Icon(Icons.add, size: 16),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget _rawView(ForgeEnvFile env, bool readOnly) {
     if (!_showValues) {
@@ -195,20 +262,23 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
       text: env.text,
       readOnly: readOnly,
       onChanged: (text) {
-        if (widget.readOnly) return;
-        _session.edit(text, 'Edit ${widget.host.name}', group: 'typing');
+        if (!_mayEdit) return;
+        _session.edit(
+          text,
+          texts.text(
+            'history.editFileMessage.text',
+            params: {'name': widget.host.name},
+          ),
+          group: 'typing',
+        );
       },
-      onUndo: widget.readOnly
-          ? null
-          : () => unawaited(widget.host.undo(context)),
-      onRedo: widget.readOnly
-          ? null
-          : () => unawaited(widget.host.redo(context)),
+      onUndo: _mayEdit ? () => unawaited(widget.host.undo(context)) : null,
+      onRedo: _mayEdit ? () => unawaited(widget.host.redo(context)) : null,
       onSelectionMoved: _session.endGesture,
     );
   }
 
-  Widget _table(BuildContext context, ForgeEnvFile env, bool readOnly) {
+  Widget _table(BuildContext context, ForgeEnvFile env, _Locks locks) {
     final theme = Theme.of(context);
     final rows = <Widget>[];
     for (final line in env.lines) {
@@ -232,8 +302,9 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
           rows.add(
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: Text(
-                'Line ${line.index + 1} is not an entry.',
+              child: TomText(
+                tomId: 'env.notEntryText',
+                params: {'line': line.index + 1},
                 style: TextStyle(color: theme.colorScheme.error),
               ),
             ),
@@ -244,37 +315,55 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
               key: ValueKey('tom-env-row-${line.index}'),
               line: line,
               reveal: _showValues || _shown.contains(line.key),
-              readOnly: readOnly,
-              readOnlyTooltip: widget.readOnlyTooltip,
+              locks: locks,
               onShow: () => setState(() => _shown.add(line.key)),
               onCopy: () => unawaited(_copy(line)),
               onEditValue: () => unawaited(_editValue(context, env, line)),
               onValue: (value) => _edit(
                 env.withValue(line.index, value),
-                'Edit the value of ${line.key}',
+                texts.text(
+                  'history.editValueMessage.text',
+                  params: {'key': line.key},
+                ),
               ),
               onKey: (key) {
                 try {
                   _edit(
                     env.withKey(line.index, key),
-                    'Rename ${line.key} to $key',
+                    texts.text(
+                      'history.renameKeyMessage.text',
+                      params: {'from': line.key, 'to': key},
+                    ),
                   );
                 } on ArgumentError {
                   // Not echoed: what was typed may be a pasted value.
                   _say(
-                    'A key is letters, digits, "_", "." and "-", and does '
-                    'not start with a digit; ${line.key} was kept.',
+                    texts.text(
+                      'env.invalidKeyMessage.text',
+                      params: {'key': line.key},
+                    ),
                   );
                 }
               },
               onToggle: () => _edit(
                 env.withToggled(line.index),
                 line.kind == ForgeEnvLineKind.entry
-                    ? 'Comment out ${line.key}'
-                    : 'Activate ${line.key}',
+                    ? texts.text(
+                        'history.commentOutMessage.text',
+                        params: {'key': line.key},
+                      )
+                    : texts.text(
+                        'history.activateMessage.text',
+                        params: {'key': line.key},
+                      ),
               ),
-              onDelete: () =>
-                  _edit(env.withoutLine(line.index), 'Delete ${line.key}'),
+              onDelete: () => _edit(
+                env.withoutLine(line.index),
+                texts.text(
+                  'history.deleteEntryMessage.text',
+                  params: {'key': line.key},
+                ),
+              ),
             ),
           );
       }
@@ -291,10 +380,10 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
     ForgeEnvFile env,
     ForgeEnvLine line,
   ) async {
-    final value = await showDialog<String>(
+    final value = await TomDialogs.showDialog<String>(
       context: context,
       builder: (context) => _ValueDialog(
-        title: 'Value of ${line.key}',
+        entryKey: line.key,
         initial: line.value,
         masked: !_showValues && !_shown.contains(line.key),
       ),
@@ -305,37 +394,73 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
     if (now.isEmpty) return;
     _edit(
       current.withValue(now.first.index, value),
-      'Edit the value of ${line.key}',
+      texts.text('history.editValueMessage.text', params: {'key': line.key}),
     );
   }
 
   Future<void> _add(BuildContext context) async {
-    final result = await showDialog<(String, String)>(
+    final result = await TomDialogs.showDialog<(String, String)>(
       context: context,
       builder: (context) => _AddDialog(masked: !_showValues),
     );
     if (result == null || !mounted) return;
     final env = _parse(_session.text);
     if (env.entries.any((e) => e.key == result.$1)) {
-      _say('${result.$1} is already in this file.');
+      _say(
+        texts.text('env.duplicateKeyMessage.text', params: {'key': result.$1}),
+      );
       return;
     }
-    _edit(env.withAdded(result.$1, result.$2), 'Add ${result.$1}');
+    _edit(
+      env.withAdded(result.$1, result.$2),
+      texts.text('history.addEntryMessage.text', params: {'key': result.$1}),
+    );
   }
 }
 
-/// [child] under the read-only [tooltip], when there is one.
-Widget _lockedTip(String? tooltip, Widget child) =>
-    tooltip == null ? child : Tooltip(message: tooltip, child: child);
+/// How the table's controls are locked: by the file being read-only (for the
+/// controls that change it) and by each control's own grade.
+class _Locks {
+  const _Locks({
+    required this.texts,
+    required this.readOnly,
+    required this.lockedTip,
+    required this.notPermitted,
+  });
+
+  final TomTexts texts;
+
+  /// Whether the file is read-only (the session, the host or the grade).
+  final bool readOnly;
+
+  /// The tooltip of a changing control while the file is read-only; null:
+  /// its own.
+  final String? lockedTip;
+
+  /// What a control below `full` says.
+  final String notPermitted;
+
+  /// Whether a control with [grade] acts; one that [edits] the file only
+  /// while it is not read-only.
+  bool allows(TomAuthState grade, {bool edits = false}) =>
+      grade.isInteractive && !(edits && readOnly);
+
+  /// The tooltip a control with [grade] shows instead of its own, or null.
+  String? tipFor(TomAuthState grade, {bool edits = false}) =>
+      !grade.isInteractive
+      ? notPermitted
+      : edits && readOnly
+      ? lockedTip
+      : null;
+}
 
 /// One entry: its key, its value (or the three-dot link), and its actions.
-class _EnvRow extends StatelessWidget {
-  const _EnvRow({
+class _EnvRow extends TomStatelessWidget {
+  _EnvRow({
     super.key,
     required this.line,
     required this.reveal,
-    required this.readOnly,
-    required this.readOnlyTooltip,
+    required this.locks,
     required this.onShow,
     required this.onCopy,
     required this.onEditValue,
@@ -347,8 +472,7 @@ class _EnvRow extends StatelessWidget {
 
   final ForgeEnvLine line;
   final bool reveal;
-  final bool readOnly;
-  final String? readOnlyTooltip;
+  final _Locks locks;
   final VoidCallback onShow;
   final VoidCallback onCopy;
   final VoidCallback onEditValue;
@@ -358,10 +482,19 @@ class _EnvRow extends StatelessWidget {
   final VoidCallback onDelete;
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
+    final texts = locks.texts;
     final theme = Theme.of(context);
     final active = line.kind == ForgeEnvLineKind.entry;
-    final lockedTip = readOnly ? readOnlyTooltip : null;
+    final toggle = texts.grade('env.activeCheckbox');
+    final keyGrade = texts.grade('env.keyField');
+    final valueGrade = texts.grade('env.valueField');
+    final hidden = texts.grade('env.hiddenValueSelect');
+    final copyItem = texts.grade('env.copyMenuItem');
+    final showItem = texts.grade('env.showMenuItem');
+    final editItem = texts.grade('env.editMenuItem');
+    final copyButton = texts.grade('env.copyIconButton');
+    final delete = texts.grade('env.deleteIconButton');
     final mono = TextStyle(
       fontFamily: 'monospace',
       fontSize: 13,
@@ -370,73 +503,99 @@ class _EnvRow extends StatelessWidget {
           : theme.colorScheme.onSurfaceVariant,
       fontStyle: active ? null : FontStyle.italic,
     );
+    // Edit… while values are hidden: offered while the file may change,
+    // greyed out under a locked tooltip, else left out.
+    final editTip = locks.tipFor(editItem, edits: true);
+    final offerEdit =
+        editItem.isVisible &&
+        (locks.allows(editItem, edits: true) || editTip != null);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       child: Row(
         children: [
-          Tooltip(
-            message: lockedTip ?? (active ? 'Comment out' : 'Activate'),
-            child: Checkbox(
-              key: Key('tom-env-active-${line.key}'),
-              value: active,
-              onChanged: readOnly ? null : (_) => onToggle(),
+          if (toggle.isVisible)
+            Tooltip(
+              message:
+                  locks.tipFor(toggle, edits: true) ??
+                  (active
+                      ? texts.text('env.commentOutTooltip.tooltip')
+                      : texts.text('env.activateTooltip.tooltip')),
+              child: TomCheckbox(
+                key: Key('tom-env-active-${line.key}'),
+                tomId: 'env.activeCheckbox',
+                value: active,
+                onChanged: locks.allows(toggle, edits: true)
+                    ? (_) => onToggle()
+                    : null,
+              ),
             ),
-          ),
           SizedBox(
             width: 220,
-            child: _CommitText(
-              key: Key('tom-env-key-${line.key}'),
-              value: line.key,
-              style: mono.copyWith(fontWeight: FontWeight.w600),
-              readOnly: readOnly,
-              onCommit: onKey,
-            ),
+            child: keyGrade.isVisible
+                ? _CommitText(
+                    key: Key('tom-env-key-${line.key}'),
+                    value: line.key,
+                    style: mono.copyWith(fontWeight: FontWeight.w600),
+                    readOnly: !locks.allows(keyGrade, edits: true),
+                    onCommit: onKey,
+                  )
+                : null,
           ),
           const Text(' = '),
           Expanded(
             child: reveal
-                ? _CommitText(
-                    key: Key('tom-env-value-${line.key}'),
-                    value: line.value,
-                    style: mono,
-                    readOnly: readOnly,
-                    onCommit: onValue,
-                  )
+                ? (valueGrade.isVisible
+                      ? _CommitText(
+                          key: Key('tom-env-value-${line.key}'),
+                          value: line.value,
+                          style: mono,
+                          readOnly: !locks.allows(valueGrade, edits: true),
+                          onCommit: onValue,
+                        )
+                      : const SizedBox.shrink())
                 : Align(
                     alignment: Alignment.centerLeft,
-                    child: PopupMenuButton<int>(
+                    child: TomPopupMenuButton<int>(
                       key: Key('tom-env-hidden-${line.key}'),
-                      tooltip: 'Value hidden',
+                      tomId: 'env.hiddenValueSelect',
+                      enabled: hidden.isInteractive,
                       onSelected: (choice) => switch (choice) {
                         0 => onCopy(),
                         1 => onShow(),
                         _ => onEditValue(),
                       },
                       itemBuilder: (context) => [
-                        PopupMenuItem(
-                          key: Key('tom-env-copy-${line.key}'),
-                          value: 0,
-                          child: const Text('Copy'),
-                        ),
-                        PopupMenuItem(
-                          key: Key('tom-env-show-${line.key}'),
-                          value: 1,
-                          child: const Text('Show'),
-                        ),
-                        if (!readOnly)
-                          PopupMenuItem(
+                        if (copyItem.isVisible)
+                          TomPopupMenuItem(
+                            key: Key('tom-env-copy-${line.key}'),
+                            tomId: 'env.copyMenuItem',
+                            value: 0,
+                            enabled: copyItem.isInteractive,
+                            child: tomLockedTip(
+                              locks.tipFor(copyItem),
+                              TomText(tomId: 'env.copyMenuItem'),
+                            ),
+                          ),
+                        if (showItem.isVisible)
+                          TomPopupMenuItem(
+                            key: Key('tom-env-show-${line.key}'),
+                            tomId: 'env.showMenuItem',
+                            value: 1,
+                            enabled: showItem.isInteractive,
+                            child: tomLockedTip(
+                              locks.tipFor(showItem),
+                              TomText(tomId: 'env.showMenuItem'),
+                            ),
+                          ),
+                        if (offerEdit)
+                          TomPopupMenuItem(
                             key: Key('tom-env-edit-${line.key}'),
+                            tomId: 'env.editMenuItem',
                             value: 2,
-                            child: const Text('Edit…'),
-                          )
-                        else if (lockedTip != null)
-                          PopupMenuItem(
-                            key: Key('tom-env-edit-${line.key}'),
-                            value: 2,
-                            enabled: false,
-                            child: Tooltip(
-                              message: lockedTip,
-                              child: const Text('Edit…'),
+                            enabled: locks.allows(editItem, edits: true),
+                            child: tomLockedTip(
+                              editTip,
+                              TomText(tomId: 'env.editMenuItem'),
                             ),
                           ),
                       ],
@@ -445,13 +604,21 @@ class _EnvRow extends StatelessWidget {
                           horizontal: 8,
                           vertical: 6,
                         ),
-                        child: Text(
-                          line.value.isEmpty ? '(empty)' : tomEnvMask,
-                          style: mono.copyWith(
-                            color: theme.colorScheme.primary,
-                            decoration: TextDecoration.underline,
-                          ),
-                        ),
+                        child: line.value.isEmpty
+                            ? TomText(
+                                tomId: 'env.emptyValueText',
+                                style: mono.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              )
+                            : Text(
+                                tomEnvMask,
+                                style: mono.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
                       ),
                     ),
                   ),
@@ -473,15 +640,17 @@ class _EnvRow extends StatelessWidget {
                   ),
           ),
           if (reveal)
-            IconButton(
-              tooltip: 'Copy',
-              onPressed: onCopy,
+            TomIconButton(
+              tomId: 'env.copyIconButton',
+              tooltip: locks.tipFor(copyButton),
+              onPressed: locks.allows(copyButton) ? onCopy : null,
               icon: const Icon(Icons.copy, size: 16),
             ),
-          IconButton(
+          TomIconButton(
             key: Key('tom-env-delete-${line.key}'),
-            tooltip: lockedTip ?? 'Delete',
-            onPressed: readOnly ? null : onDelete,
+            tomId: 'env.deleteIconButton',
+            tooltip: locks.tipFor(delete, edits: true),
+            onPressed: locks.allows(delete, edits: true) ? onDelete : null,
             icon: const Icon(Icons.delete_outline, size: 18),
           ),
         ],
@@ -561,14 +730,15 @@ class _CommitTextState extends State<_CommitText> {
 }
 
 /// A value edited in a field that is masked while values are hidden.
-class _ValueDialog extends StatefulWidget {
-  const _ValueDialog({
-    required this.title,
+class _ValueDialog extends TomStatefulWidget {
+  _ValueDialog({
+    required this.entryKey,
     required this.initial,
     required this.masked,
   });
 
-  final String title;
+  /// The entry's key, named in the title.
+  final String entryKey;
   final String initial;
   final bool masked;
 
@@ -576,7 +746,9 @@ class _ValueDialog extends StatefulWidget {
   State<_ValueDialog> createState() => _ValueDialogState();
 }
 
-class _ValueDialogState extends State<_ValueDialog> {
+class _ValueDialogState extends TomState<_ValueDialog> {
+  late final TomTexts _texts = TomTexts(widget.constructionScope);
+
   late final TextEditingController _value = TextEditingController(
     text: widget.initial,
   );
@@ -588,36 +760,48 @@ class _ValueDialogState extends State<_ValueDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    key: const Key('tom-env-value-dialog'),
-    title: Text(widget.title),
-    content: SizedBox(
-      width: 420,
-      child: TextField(
-        key: const Key('tom-env-value-field'),
-        controller: _value,
-        obscureText: widget.masked,
-        autofocus: true,
+  Widget buildContent(BuildContext context) {
+    final apply = _texts.grade('edit.applyButton');
+    return TomAlertDialog(
+      key: const Key('tom-env-value-dialog'),
+      tomId: 'edit.valueDialog',
+      params: {'key': widget.entryKey},
+      content: SizedBox(
+        width: 420,
+        child: TomTextField(
+          key: const Key('tom-env-value-field'),
+          tomId: 'edit.valueField',
+          controller: _value,
+          obscureText: widget.masked,
+          autofocus: true,
+        ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        key: const Key('tom-env-value-save'),
-        onPressed: () => Navigator.pop(context, _value.text),
-        child: const Text('Apply'),
-      ),
-    ],
-  );
+      actions: [
+        TomTextButton(
+          tomId: 'common.cancelButton',
+          onPressed: () => Navigator.pop(context),
+        ),
+        tomLockedTip(
+          apply.isInteractive
+              ? null
+              : _texts.text('common.notPermittedText.label'),
+          TomFilledButton(
+            key: const Key('tom-env-value-save'),
+            tomId: 'edit.applyButton',
+            onPressed: apply.isInteractive
+                ? () => Navigator.pop(context, _value.text)
+                : null,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// A new entry: its key, and its value in a masked field while values are
 /// hidden.
-class _AddDialog extends StatefulWidget {
-  const _AddDialog({required this.masked});
+class _AddDialog extends TomStatefulWidget {
+  _AddDialog({required this.masked});
 
   final bool masked;
 
@@ -625,7 +809,9 @@ class _AddDialog extends StatefulWidget {
   State<_AddDialog> createState() => _AddDialogState();
 }
 
-class _AddDialogState extends State<_AddDialog> {
+class _AddDialogState extends TomState<_AddDialog> {
+  late final TomTexts _texts = TomTexts(widget.constructionScope);
+
   final TextEditingController _key = TextEditingController();
   final TextEditingController _value = TextEditingController();
 
@@ -637,43 +823,49 @@ class _AddDialogState extends State<_AddDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final valid = forgeIsEnvKey(_key.text.trim());
-    return AlertDialog(
+    final add = _texts.grade('add.addButton');
+    return TomAlertDialog(
       key: const Key('tom-env-add-dialog'),
-      title: const Text('Add entry'),
+      tomId: 'add.addEntryDialog',
       content: SizedBox(
         width: 420,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
+            TomTextField(
               key: const Key('tom-env-add-key'),
+              tomId: 'add.keyField',
               controller: _key,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Key'),
               onChanged: (_) => setState(() {}),
             ),
-            TextField(
+            TomTextField(
               key: const Key('tom-env-add-value'),
+              tomId: 'add.valueField',
               controller: _value,
               obscureText: widget.masked,
-              decoration: const InputDecoration(labelText: 'Value'),
             ),
           ],
         ),
       ),
       actions: [
-        TextButton(
+        TomTextButton(
+          tomId: 'common.cancelButton',
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
-          key: const Key('tom-env-add-confirm'),
-          onPressed: valid
-              ? () => Navigator.pop(context, (_key.text.trim(), _value.text))
-              : null,
-          child: const Text('Add'),
+        tomLockedTip(
+          add.isInteractive
+              ? null
+              : _texts.text('common.notPermittedText.label'),
+          TomFilledButton(
+            key: const Key('tom-env-add-confirm'),
+            tomId: 'add.addButton',
+            onPressed: valid && add.isInteractive
+                ? () => Navigator.pop(context, (_key.text.trim(), _value.text))
+                : null,
+          ),
         ),
       ],
     );

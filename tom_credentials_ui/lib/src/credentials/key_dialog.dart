@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 import 'key_fields.dart';
 
@@ -11,20 +12,29 @@ import 'key_fields.dart';
 ///
 /// [keyFiles] is the host's key-file picker; without one the key-file row is
 /// not shown. Answers what was entered, or null when the user cancelled.
+///
+/// The dialog reads its texts under the scope it is shown from (the
+/// workspace guideline `i18n.md`): the scope the application mounts the
+/// package under.
 Future<TomKeyRequest?> showTomKeyDialog(
   BuildContext context, {
   required String locator,
   required String reason,
   TomKeyFilePicker? keyFiles,
-}) => showDialog<TomKeyRequest>(
-  context: context,
-  builder: (_) => _KeyDialog(
-    locator: locator,
-    reason: reason,
-    keyFiles: keyFiles,
-    pickerContext: context,
-  ),
-);
+}) {
+  final scope = TomScope.current;
+  return showDialog<TomKeyRequest>(
+    context: context,
+    builder: (_) => scope.runInScope(
+      () => _KeyDialog(
+        locator: locator,
+        reason: reason,
+        keyFiles: keyFiles,
+        pickerContext: context,
+      ),
+    ),
+  );
+}
 
 /// The last path segment of [locator] — the file a key prompt names.
 String tomLocatorFileName(String locator) {
@@ -36,13 +46,13 @@ String tomLocatorFileName(String locator) {
   return cut < 0 ? path : path.substring(cut + 1);
 }
 
-class _KeyDialog extends StatefulWidget {
+class _KeyDialog extends TomStatefulWidget {
   final String locator;
   final String reason;
   final TomKeyFilePicker? keyFiles;
   final BuildContext pickerContext;
 
-  const _KeyDialog({
+  _KeyDialog({
     required this.locator,
     required this.reason,
     required this.keyFiles,
@@ -53,7 +63,7 @@ class _KeyDialog extends StatefulWidget {
   State<_KeyDialog> createState() => _KeyDialogState();
 }
 
-class _KeyDialogState extends State<_KeyDialog> {
+class _KeyDialogState extends TomState<_KeyDialog> {
   final _key = TomKeyStepController();
 
   @override
@@ -71,13 +81,13 @@ class _KeyDialogState extends State<_KeyDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final theme = Theme.of(context);
     final small = theme.textTheme.bodySmall;
-    return AlertDialog(
+    return TomAlertDialog(
       key: const Key('tom-key-dialog'),
+      tomId: 'key.keyDialog',
       scrollable: true,
-      title: const Text('Key required'),
       content: SizedBox(
         width: 440,
         child: Column(
@@ -124,17 +134,17 @@ class _KeyDialogState extends State<_KeyDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        TomTextButton(
           key: const Key('tom-key-cancel'),
+          tomId: 'common.cancelButton',
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
+        TomFilledButton(
           key: const Key('tom-key-confirm'),
+          tomId: 'key.unlockButton',
           // Always pressable, as Enter in the passphrase field is: nothing
           // incomplete is submitted, and a disabled button would say less.
           onPressed: () => _submit(context),
-          child: const Text('Unlock'),
         ),
       ],
     );

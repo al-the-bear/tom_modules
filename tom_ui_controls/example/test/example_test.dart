@@ -8,6 +8,8 @@ void main() {
       'its marker', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1000, 600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    // The texts the example assembled, installed as main installs them.
+    await tester.runAsync(installExampleTexts);
     await tester.pumpWidget(const ControlsExampleApp());
     expect(find.byType(SplitPanel), findsOneWidget);
     expect(find.text('docs'), findsOneWidget);

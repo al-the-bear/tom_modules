@@ -4,26 +4,63 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
 import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_office_editor/tom_office_editor.dart'
     show TomOfficeEditorHost, TomOfficeNotice, TomOfficeSaveOutcome;
 
 import 'files.dart';
 import 'trail.dart';
+import 'zetaoffice_scope.dart';
+
+/// A text of the package by its id and parameters, resolved where it is
+/// handed to the user; a parameter may be a reference itself. The literal
+/// form carries a runtime text (ZetaOffice's own status line) nothing looks
+/// up.
+@immutable
+final class _ZText {
+  const _ZText(this.id, {this.params = const {}}) : literal = null;
+
+  const _ZText.literal(String text)
+    : id = '',
+      params = const {},
+      literal = text;
+
+  final String id;
+  final Map<String, Object?> params;
+  final String? literal;
+
+  String resolve(TomTexts texts) =>
+      literal ??
+      texts.text(
+        id,
+        params: {
+          for (final MapEntry(:key, :value) in params.entries)
+            key: value is _ZText ? value.resolve(texts) : value,
+        },
+      );
+}
 
 /// ZetaOffice's error [message] in words a user understands: the known
 /// failures named, anything else as ZetaOffice said it.
-String zetaOfficeReason(String message) {
+_ZText _reasonText(String message) {
   if (message.contains('Maximum call stack size exceeded')) {
-    return 'ZetaOffice ran out of stack space on this document, a limit of '
-        'the web engine it runs in. The LibreOffice editor (Open With) '
-        'handles it.';
+    return const _ZText('reasons.stackMessage.text');
   }
   final text = message.trim();
   return text.isEmpty
-      ? 'ZetaOffice gave no reason.'
-      : 'ZetaOffice reported: ${text.endsWith('.') ? text : '$text.'}';
+      ? const _ZText('reasons.noReasonMessage.text')
+      : _ZText(
+          'reasons.reportedMessage.text',
+          params: {'message': text.endsWith('.') ? text : '$text.'},
+        );
 }
+
+/// ZetaOffice's error [message] in words a user understands, read in
+/// [texts] (default: the package's scope at the root).
+String zetaOfficeReason(String message, [TomTexts? texts]) =>
+    _reasonText(message).resolve(texts ?? TomTexts(tomOfficeZetaOfficeScope));
 
 /// Where a ZetaOffice tab is.
 enum TomZetaOfficeState {
@@ -81,7 +118,12 @@ class TomZetaOfficeController extends ChangeNotifier {
     this.fileDownload,
     this.startTimeout = const Duration(minutes: 3),
     this.saveTimeout = const Duration(minutes: 2),
-  });
+  }) : texts = TomTexts(tomOfficeZetaOfficeScopeFor(TomScope.current));
+
+  /// The texts of the tab (its errors, notices and status line), read under
+  /// the scope the controller was constructed in when the package is mounted
+  /// there, else under its scope at the root.
+  final TomTexts texts;
 
   /// The application.
   final TomOfficeEditorHost host;
@@ -141,16 +183,16 @@ class TomZetaOfficeController extends ChangeNotifier {
   int _received = 0;
 
   /// The page's last status line (Emscripten's progress, the start's steps).
-  String get statusText => _status;
-  String _status = '';
+  String get statusText => _status.resolve(texts);
+  _ZText _status = const _ZText.literal('');
 
   /// When the start began.
   DateTime? get startedAt => _startedAt;
   DateTime? _startedAt;
 
   /// What went wrong ([TomZetaOfficeState.failed]).
-  String? get error => _error;
-  String? _error;
+  String? get error => _error?.resolve(texts);
+  _ZText? _error;
 
   /// `text`, `spreadsheet` or `presentation`, once loaded.
   String? get kind => _kind;
@@ -222,11 +264,14 @@ class TomZetaOfficeController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _notice(String message, {String kind = 'info'}) {
-    if (!_notices.isClosed) _notices.add(TomOfficeNotice(message, kind: kind));
+  /// Hands [message] to the view, resolved now: the view shows it at once.
+  void _notice(_ZText message, {String kind = 'info'}) {
+    if (!_notices.isClosed) {
+      _notices.add(TomOfficeNotice(message.resolve(texts), kind: kind));
+    }
   }
 
-  void _fail(String message) {
+  void _fail(_ZText message) {
     _error = message;
     _startTimer?.cancel();
     _set(TomZetaOfficeState.failed);
@@ -257,7 +302,7 @@ class TomZetaOfficeController extends ChangeNotifier {
       _set(TomZetaOfficeState.needsDownload);
     } catch (e, s) {
       zetaReport(e, s, 'checking the ZetaOffice cache');
-      _fail('The ZetaOffice files could not be checked: $e');
+      _fail(_ZText('errors.checkFailedMessage.text', params: {'error': '$e'}));
     }
   }
 
@@ -276,13 +321,20 @@ class TomZetaOfficeController extends ChangeNotifier {
       );
       _cache = await files.status();
       if (_cache!.state != TomZetaOfficeCacheState.ready) {
-        _fail('The download is incomplete: ${_cache!.reason}');
+        _fail(
+          _ZText(
+            'errors.incompleteMessage.text',
+            params: {'reason': _cache!.reason},
+          ),
+        );
         return;
       }
       await start();
     } catch (e, s) {
       zetaReport(e, s, 'downloading ZetaOffice');
-      _fail('ZetaOffice could not be downloaded: $e');
+      _fail(
+        _ZText('errors.downloadFailedMessage.text', params: {'error': '$e'}),
+      );
     }
   }
 
@@ -300,7 +352,7 @@ class TomZetaOfficeController extends ChangeNotifier {
     }
     _active = this;
     _error = null;
-    _status = '';
+    _status = const _ZText.literal('');
     _conflict = false;
     _unsaved = false;
     _dirty = _canUndo = _canRedo = false;
@@ -310,7 +362,7 @@ class TomZetaOfficeController extends ChangeNotifier {
     try {
       _revision = await documentFiles.revisionOf(filePath);
       if (_revision == null) {
-        _fail('$name does not exist.');
+        _fail(_ZText('errors.missingFileMessage.text', params: {'name': name}));
         return;
       }
       _page = await serving.start(
@@ -332,8 +384,10 @@ class TomZetaOfficeController extends ChangeNotifier {
       _startTimer = Timer(startTimeout, () {
         if (_state == TomZetaOfficeState.starting) {
           _fail(
-            'ZetaOffice did not show the document in '
-            '${startTimeout.inMinutes} minutes.',
+            _ZText(
+              'errors.startTimeoutMessage.text',
+              params: {'minutes': startTimeout.inMinutes},
+            ),
           );
         }
       });
@@ -342,7 +396,7 @@ class TomZetaOfficeController extends ChangeNotifier {
       if (channel != null) await channel.load(_page!);
     } catch (e, s) {
       zetaReport(e, s, 'starting ZetaOffice');
-      _fail('ZetaOffice could not be started: $e');
+      _fail(_ZText('errors.startFailedMessage.text', params: {'error': '$e'}));
     }
   }
 
@@ -373,12 +427,12 @@ class TomZetaOfficeController extends ChangeNotifier {
     if (type != 'trail' && type != 'status') zetaTrail('<- $type');
     switch (type) {
       case 'status':
-        _status = '${m['text'] ?? ''}';
+        _status = _ZText.literal('${m['text'] ?? ''}');
         notifyListeners();
       case 'trail':
         zetaTrail('page: ${m['text']}');
       case 'ready':
-        _status = 'ZetaOffice is running';
+        _status = const _ZText('status.runningMessage.text');
         notifyListeners();
       case 'loaded':
         _kind = m['kind'] as String?;
@@ -430,29 +484,47 @@ class TomZetaOfficeController extends ChangeNotifier {
           // read-only request.
           _switchingTo = null;
           _notice(
-            '$name could not be switched '
-            '${_readOnly ? 'to read-only' : 'back to editing'}: $message',
+            _readOnly
+                ? _ZText(
+                    'notices.readOnlySwitchFailedMessage.text',
+                    params: {'name': name, 'error': message},
+                  )
+                : _ZText(
+                    'notices.editingSwitchFailedMessage.text',
+                    params: {'name': name, 'error': message},
+                  ),
             kind: 'error',
           );
           notifyListeners();
         } else if (_state == TomZetaOfficeState.starting) {
           _fail(switch (code) {
-            'notIsolated' =>
-              'ZetaOffice needs a cross-origin isolated page (the server '
-                  'must send Cross-Origin-Opener-Policy: same-origin and '
-                  'Cross-Origin-Embedder-Policy: require-corp): $message',
-            'scriptFailed' =>
-              'ZetaOffice could not be loaded from ${files.folder}: $message',
+            'notIsolated' => _ZText(
+              'errors.notIsolatedMessage.text',
+              params: {'error': message},
+            ),
+            'scriptFailed' => _ZText(
+              'errors.scriptFailedMessage.text',
+              params: {'folder': files.folder, 'error': message},
+            ),
             // The document itself: as the LibreOfficeKit route says it.
             // The page's own reasons are readable; ZetaOffice's stack
             // failure is put in words.
-            'loadFailed' =>
-              '$name could not be opened: '
-                  '${message.contains('Maximum call stack size exceeded') ? zetaOfficeReason(message) : message}',
-            _ => 'ZetaOffice could not start: $message',
+            'loadFailed' => _ZText(
+              'errors.openFailedMessage.text',
+              params: {
+                'name': name,
+                'reason': message.contains('Maximum call stack size exceeded')
+                    ? _reasonText(message)
+                    : message,
+              },
+            ),
+            _ => _ZText(
+              'errors.couldNotStartMessage.text',
+              params: {'error': message},
+            ),
           });
         } else {
-          _notice(message, kind: 'error');
+          _notice(_ZText.literal(message), kind: 'error');
         }
     }
   }
@@ -474,12 +546,14 @@ class TomZetaOfficeController extends ChangeNotifier {
       saving.complete(TomOfficeSaveOutcome.failed);
     }
     _fail(switch (code) {
-      'outOfMemory' =>
-        'ZetaOffice ran out of memory on $name (it needs about 3 GB). '
-            'Unsaved changes are lost.',
-      _ =>
-        'ZetaOffice stopped while showing $name: ${zetaOfficeReason(message)} '
-            'Unsaved changes are lost.',
+      'outOfMemory' => _ZText(
+        'errors.outOfMemoryMessage.text',
+        params: {'name': name},
+      ),
+      _ => _ZText(
+        'errors.stoppedMessage.text',
+        params: {'name': name, 'reason': _reasonText(message)},
+      ),
     });
     if (wasDirty) host.historyChanged();
   }
@@ -498,7 +572,10 @@ class TomZetaOfficeController extends ChangeNotifier {
     try {
       final bytes = await access.readBytes(filePath);
       if (bytes == null) {
-        _notice('$name does not exist.', kind: 'error');
+        _notice(
+          _ZText('errors.missingFileMessage.text', params: {'name': name}),
+          kind: 'error',
+        );
         return false;
       }
       zetaTrail('download offered: ${bytes.length} bytes');
@@ -506,7 +583,13 @@ class TomZetaOfficeController extends ChangeNotifier {
       return true;
     } catch (e, s) {
       zetaReport(e, s, 'downloading the file');
-      _notice('$name could not be downloaded: $e', kind: 'error');
+      _notice(
+        _ZText(
+          'notices.fileDownloadFailedMessage.text',
+          params: {'name': name, 'error': '$e'},
+        ),
+        kind: 'error',
+      );
       return false;
     }
   }
@@ -556,8 +639,15 @@ class TomZetaOfficeController extends ChangeNotifier {
     if (asked != null && asked != _loadedReadOnly) {
       zetaTrail('the page could not switch the document');
       _notice(
-        '$name could not be switched '
-        '${asked ? 'to read-only' : 'back to editing'}.',
+        asked
+            ? _ZText(
+                'notices.readOnlyNotSwitchedMessage.text',
+                params: {'name': name},
+              )
+            : _ZText(
+                'notices.editingNotSwitchedMessage.text',
+                params: {'name': name},
+              ),
         kind: 'error',
       );
       // Not asked again: the request stays held by the guards.
@@ -609,8 +699,10 @@ class TomZetaOfficeController extends ChangeNotifier {
       onTimeout: () {
         zetaTrail('save timed out');
         _notice(
-          '$name could not be saved: ZetaOffice did not answer in '
-          '${saveTimeout.inSeconds} s.',
+          _ZText(
+            'notices.saveTimeoutMessage.text',
+            params: {'name': name, 'seconds': saveTimeout.inSeconds},
+          ),
           kind: 'error',
         );
         return TomOfficeSaveOutcome.failed;
@@ -662,8 +754,10 @@ class TomZetaOfficeController extends ChangeNotifier {
       _copying = null;
       if (!ok) {
         _notice(
-          'The copy could not be written: '
-          '${zetaOfficeReason('${m['error']}')}',
+          _ZText(
+            'notices.copyFailedMessage.text',
+            params: {'reason': _reasonText('${m['error']}')},
+          ),
           kind: 'error',
         );
       }
@@ -675,9 +769,10 @@ class TomZetaOfficeController extends ChangeNotifier {
     if (!ok) {
       zetaTrail('save failed in ZetaOffice');
       _notice(
-        '$name could not be saved: '
-        '${zetaOfficeReason('${m['error']}')} The file on disk is unchanged '
-        'and your changes are still in this tab.',
+        _ZText(
+          'notices.saveFailedMessage.text',
+          params: {'name': name, 'reason': _reasonText('${m['error']}')},
+        ),
         kind: 'error',
       );
       waiting.complete(TomOfficeSaveOutcome.failed);
@@ -689,8 +784,7 @@ class TomZetaOfficeController extends ChangeNotifier {
       zetaTrail('save: written');
     } else if (written == TomOfficeSaveOutcome.conflict) {
       _notice(
-        '$name changed on disk since it was opened; it was not '
-        'overwritten.',
+        _ZText('notices.conflictMessage.text', params: {'name': name}),
         kind: 'warning',
       );
     }
@@ -720,7 +814,10 @@ class TomZetaOfficeController extends ChangeNotifier {
     return done.future.timeout(
       saveTimeout,
       onTimeout: () {
-        _notice('The copy could not be written: no answer.', kind: 'error');
+        _notice(
+          const _ZText('notices.copyNoAnswerMessage.text'),
+          kind: 'error',
+        );
         return null;
       },
     );
@@ -775,7 +872,7 @@ class TomZetaOfficeController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    _notice('$name changed on disk and was reloaded.');
+    _notice(_ZText('notices.reloadedMessage.text', params: {'name': name}));
     await reload();
   }
 
@@ -799,8 +896,7 @@ class TomZetaOfficeController extends ChangeNotifier {
     _switchingTo = null;
     _set(TomZetaOfficeState.processGone);
     _notice(
-      'The web content process showing $name was ended by the '
-      'system; unsaved changes are lost.',
+      _ZText('notices.processGoneMessage.text', params: {'name': name}),
       kind: 'warning',
     );
     if (wasDirty) host.historyChanged();

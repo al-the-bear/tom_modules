@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
 import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_office_protocol/tom_office_protocol.dart';
 import 'package:tom_tool_installer/tom_tool_installer.dart';
@@ -13,6 +15,7 @@ import 'package:tom_tool_installer/tom_tool_installer.dart';
 import 'callbacks.dart';
 import 'helper/helper_channel.dart';
 import 'host.dart';
+import 'office_editor_texts.dart';
 import 'office_editor_trail.dart';
 import 'storage/office_storage.dart';
 import 'tiles/tile_cache.dart';
@@ -52,6 +55,10 @@ enum TomOfficeEditorState {
 enum TomOfficeReadOnlyReason {
   /// The host asked for it.
   host,
+
+  /// The user's authorization grades the editor below `full`
+  /// ([TomOfficeEditorController.setAuthorizationReadOnly]).
+  notPermitted,
 
   /// The file cannot be written (permissions, a read-only volume).
   notWritable,
@@ -120,7 +127,8 @@ final class TomOfficeNotice {
   /// A notice from its parts.
   const TomOfficeNotice(this.message, {this.kind = 'info'});
 
-  /// The text.
+  /// The text, in the words of the controller's scope (resolved when the
+  /// notice is handed out).
   final String message;
 
   /// `info`, `warning` or `error`.
@@ -205,6 +213,11 @@ class TomOfficeEditorController extends ChangeNotifier {
        _decoder = decoder ?? decodeOfficeTile,
        tiles = cache ?? TileCache();
 
+  /// The controller's words: `tom_office_editor`'s texts under the scope it
+  /// was constructed in (the package's own at the root when that is no
+  /// scope the package is mounted under).
+  final TomTexts texts = TomTexts(tomOfficeEditorScopeFor(TomScope.current));
+
   /// The application.
   final TomOfficeEditorHost host;
 
@@ -270,9 +283,10 @@ class TomOfficeEditorController extends ChangeNotifier {
   LibreOfficeInstallation? get installation => _installation;
   LibreOfficeInstallation? _installation;
 
-  /// Why the document could not be opened ([TomOfficeEditorState.failed]).
-  String? get error => _error;
-  String? _error;
+  /// Why the document could not be opened ([TomOfficeEditorState.failed]),
+  /// in the words of [texts].
+  String? get error => _error?.resolve(texts);
+  TomOfficeText? _error;
 
   /// Why the helper stopped ([TomOfficeEditorState.stopped]).
   String? get stopReason => _stopReason;
@@ -317,8 +331,11 @@ class TomOfficeEditorController extends ChangeNotifier {
 
   /// Whether the document is read-only, and why: the host's request first,
   /// else the document's own reason.
-  TomOfficeReadOnlyReason? get readOnlyReason =>
-      _hostReadOnly ? TomOfficeReadOnlyReason.host : _readOnlyReason;
+  TomOfficeReadOnlyReason? get readOnlyReason => _hostReadOnly
+      ? TomOfficeReadOnlyReason.host
+      : _authorizationReadOnly
+      ? TomOfficeReadOnlyReason.notPermitted
+      : _readOnlyReason;
 
   /// The document's own reason, found when it opened.
   TomOfficeReadOnlyReason? _readOnlyReason;
@@ -368,6 +385,31 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// Whether the host asks for the document read-only.
   bool get readOnlyRequested => _hostReadOnly;
 
+  /// Whether the user's authorization holds the document read-only
+  /// ([setAuthorizationReadOnly]).
+  bool get authorizationReadOnly => _authorizationReadOnly;
+  bool _authorizationReadOnly = false;
+
+  /// Whether the document is to be loaded read-only: the host asks for it
+  /// or the user's authorization does.
+  bool get _requestedReadOnly => _hostReadOnly || _authorizationReadOnly;
+
+  /// The user's authorization grades the editor (`editor.officeEditor`)
+  /// below `full`, or no longer does: [TomOfficeEditor] calls it from its
+  /// grade. The document is held as with [setReadOnly], beside the host's
+  /// request; its reason is [TomOfficeReadOnlyReason.notPermitted] unless
+  /// the host asks too.
+  void setAuthorizationReadOnly(bool readOnly) {
+    if (readOnly == _authorizationReadOnly) return;
+    officeTrail('authorization read-only: $readOnly');
+    _authorizationReadOnly = readOnly;
+    _heldPress = null;
+    _closeWindowsWhileGuarded();
+    notifyListeners();
+    _loadInRequestedMode();
+    _syncViewReadOnly();
+  }
+
   /// The host asks for the document read-only, or no longer does (Forge:
   /// the user's authorization grades the editor `read`). The edit guards
   /// follow at once. An open document without unsaved changes is loaded
@@ -393,11 +435,13 @@ class TomOfficeEditorController extends ChangeNotifier {
   void _loadInRequestedMode() {
     if (_state != TomOfficeEditorState.open ||
         _channel == null ||
-        _loadedReadOnly == _hostReadOnly ||
+        _loadedReadOnly == _requestedReadOnly ||
         _dirty) {
       return;
     }
-    officeTrail('reloading ${_hostReadOnly ? 'read-only' : 'for editing'}');
+    officeTrail(
+      'reloading ${_requestedReadOnly ? 'read-only' : 'for editing'}',
+    );
     _reopenPart = _currentPart;
     unawaited(_restart());
   }
@@ -483,10 +527,10 @@ class TomOfficeEditorController extends ChangeNotifier {
   bool _recoveryWriting = false;
 
   /// The *untested version* notice of the LibreOffice in use, shown in the
-  /// first editor that opens with that version; `null` once dismissed or
-  /// when the version is the tested one.
-  String? get untestedNotice => _untestedNotice;
-  String? _untestedNotice;
+  /// first editor that opens with that version, in the words of [texts];
+  /// `null` once dismissed or when the version is the tested one.
+  String? get untestedNotice => _untestedNotice?.resolve(texts);
+  TomOfficeText? _untestedNotice;
 
   /// The LibreOffice versions whose notice was shown in this process.
   static final _untestedNoticesShown = <String>{};
@@ -565,9 +609,11 @@ class TomOfficeEditorController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _notice(String message, {String kind = 'info'}) {
+  void _notice(TomOfficeText message, {String kind = 'info'}) {
     officeTrail('notice $kind');
-    if (!_notices.isClosed) _notices.add(TomOfficeNotice(message, kind: kind));
+    if (!_notices.isClosed) {
+      _notices.add(TomOfficeNotice(message.resolve(texts), kind: kind));
+    }
   }
 
   // -------------------------------------------------------------- opening
@@ -635,7 +681,12 @@ class TomOfficeEditorController extends ChangeNotifier {
       unawaited(channel.exit.then(_onExit));
     } catch (e, s) {
       officeReport(e, s, 'starting the helper');
-      _fail('LibreOffice could not be started: $e');
+      _fail(
+        TomOfficeText(
+          'errors.startFailedMessage.text',
+          params: {'error': '$e'},
+        ),
+      );
     }
   }
 
@@ -651,13 +702,16 @@ class TomOfficeEditorController extends ChangeNotifier {
       _ => null,
     };
     if (platform == null) return;
-    final notice = TomLibreOfficeTool.standard.untestedNotice(
-      version,
-      platform,
-    );
-    if (notice == null) return;
+    final tool = TomLibreOfficeTool.standard;
+    if (tool.versionStatus(version, platform) !=
+        TomVersionStatus.newerUntested) {
+      return;
+    }
     _untestedNoticesShown.add(version);
-    _untestedNotice = notice;
+    _untestedNotice = TomOfficeText(
+      'untested.untestedVersionText.label',
+      params: {'version': version, 'tested': tool.minimumVersion(platform)},
+    );
   }
 
   /// Forgets which versions' notice was shown (tests).
@@ -675,7 +729,12 @@ class TomOfficeEditorController extends ChangeNotifier {
       _helperPath = _path;
       _revision = await _files.revisionOf(_path);
       if (_revision == null) {
-        _fail('${host.name} does not exist');
+        _fail(
+          TomOfficeText(
+            'errors.missingFileMessage.text',
+            params: {'name': host.name},
+          ),
+        );
         return false;
       }
       _writable = await _files.isWritable(_path);
@@ -684,15 +743,22 @@ class TomOfficeEditorController extends ChangeNotifier {
     final device = deviceFiles;
     if (device == null) {
       _fail(
-        '${host.name} has no path on this machine, and the editor has no '
-        'folder for a working copy.',
+        TomOfficeText(
+          'errors.noWorkingCopyMessage.text',
+          params: {'name': host.name},
+        ),
       );
       return false;
     }
     _path = storage.path;
     _files = TomFileSystemBinaryFiles(storage.fileSystem);
     if (!await storage.fileSystem.exists(storage.uri)) {
-      _fail('${host.name} does not exist');
+      _fail(
+        TomOfficeText(
+          'errors.missingFileMessage.text',
+          params: {'name': host.name},
+        ),
+      );
       return false;
     }
     final content = await storage.fileSystem.read(storage.uri);
@@ -738,7 +804,7 @@ class TomOfficeEditorController extends ChangeNotifier {
     _viewReadOnly = false;
   }
 
-  void _fail(String message) {
+  void _fail(TomOfficeText message) {
     _error = message;
     _setState(TomOfficeEditorState.failed);
   }
@@ -836,12 +902,14 @@ class TomOfficeEditorController extends ChangeNotifier {
     try {
       OfficeProtocolCodec.checkHello(hello);
     } on OfficeProtocolVersionMismatch catch (e) {
-      _fail('The helper speaks another protocol: $e');
+      _fail(
+        TomOfficeText('errors.protocolMessage.text', params: {'error': '$e'}),
+      );
       unawaited(_channel?.close());
       return;
     }
     _hello = hello;
-    _loadedReadOnly = _hostReadOnly;
+    _loadedReadOnly = _requestedReadOnly;
     _send(
       OfficeOpen(
         path: _helperPath!,
@@ -929,7 +997,7 @@ class TomOfficeEditorController extends ChangeNotifier {
         _dialogMode = TomOfficeDialogMode.window;
         officeTrail('JSON dialogs refused: windows');
         _notice(
-          'This LibreOffice shows its dialogs only as windows.',
+          const TomOfficeText('notices.windowDialogsMessage.text'),
           kind: 'warning',
         );
         notifyListeners();
@@ -938,14 +1006,30 @@ class TomOfficeEditorController extends ChangeNotifier {
         _viewReadOnlyAvailable = false;
         officeTrail('setViewReadOnly refused: the guards hold alone');
       case 'passwordCancelled':
-        _fail('${host.name} could not be opened: no password was given.');
+        _fail(
+          TomOfficeText(
+            'errors.noPasswordMessage.text',
+            params: {'name': host.name},
+          ),
+        );
       case 'loadFailed':
-        _fail('${host.name} could not be opened: $message');
+        _fail(
+          TomOfficeText(
+            'errors.openFailedMessage.text',
+            params: {'name': host.name, 'error': message},
+          ),
+        );
       default:
         if (_state == TomOfficeEditorState.opening) {
-          _fail('${host.name} could not be opened: $message');
+          _fail(
+            TomOfficeText(
+              'errors.openFailedMessage.text',
+              params: {'name': host.name, 'error': message},
+            ),
+          );
         } else if (id == null) {
-          _notice(message, kind: 'error');
+          // LibreOffice's own message.
+          _notice(TomOfficeText.literal(message), kind: 'error');
         }
     }
   }
@@ -1072,21 +1156,22 @@ class TomOfficeEditorController extends ChangeNotifier {
       unawaited(s.cancel());
     }
     _subscriptions.clear();
+    // The save's error is shown in the save's notice.
     final failedSave = OfficeSaved(
       id: -1,
       ok: false,
-      error: 'LibreOffice stopped',
+      error: texts.text('notices.helperStoppedMessage.text'),
     );
     for (final w in _saveWaiters.values) {
       w.complete(failedSave);
     }
     _saveWaiters.clear();
     for (final w in _clipboardWaiters.values) {
-      w.completeError('LibreOffice stopped');
+      w.completeError(StateError('LibreOffice stopped'));
     }
     _clipboardWaiters.clear();
     for (final w in _valueWaiters.values) {
-      w.completeError('LibreOffice stopped');
+      w.completeError(StateError('LibreOffice stopped'));
     }
     _valueWaiters.clear();
     for (final w in _windows.values) {
@@ -1105,7 +1190,12 @@ class TomOfficeEditorController extends ChangeNotifier {
         return;
       case TomOfficeEditorState.opening:
       case TomOfficeEditorState.password:
-        _fail('LibreOffice stopped while opening ${host.name} ($exit).');
+        _fail(
+          TomOfficeText(
+            'errors.stoppedOpeningMessage.text',
+            params: {'name': host.name, 'exit': '$exit'},
+          ),
+        );
         return;
       default:
         _stopReason = exit.reason ?? 'exit ${exit.code}';
@@ -1242,7 +1332,10 @@ class TomOfficeEditorController extends ChangeNotifier {
       _pingTicks++;
       if (pingInterval * _pingTicks >= hangTimeout) {
         officeTrail('hang: no pong in ${hangTimeout.inSeconds} s');
-        _hangReason = 'hang (no pong in ${hangTimeout.inSeconds} s)';
+        _hangReason = TomOfficeText(
+          'stopped.hangText.label',
+          params: {'seconds': hangTimeout.inSeconds},
+        );
         _channel?.kill();
       }
       return;
@@ -1253,7 +1346,7 @@ class TomOfficeEditorController extends ChangeNotifier {
     _send(OfficePing(id: _pingId));
   }
 
-  String? _hangReason;
+  TomOfficeText? _hangReason;
 
   // ----------------------------------------------------------- callbacks
 
@@ -1897,7 +1990,10 @@ class TomOfficeEditorController extends ChangeNotifier {
     Timer(const Duration(milliseconds: 300), () {
       if (pending.stateSeen) return;
       _notice(
-        'LibreOffice could not run ${command.substring(5)}.',
+        TomOfficeText(
+          'notices.commandFailedMessage.text',
+          params: {'command': command.substring(5)},
+        ),
         kind: 'warning',
       );
     });
@@ -1938,7 +2034,7 @@ class TomOfficeEditorController extends ChangeNotifier {
 
   /// `getCommandValues(command)` as JSON.
   Future<String> commandValues(String command) {
-    if (!_live) return Future.error('not open');
+    if (!_live) return Future.error(StateError('not open'));
     final id = _nextId++;
     final completer = Completer<String>();
     _valueWaiters[id] = completer;
@@ -2125,7 +2221,10 @@ class TomOfficeEditorController extends ChangeNotifier {
   }
 
   void _noticeWindowsClosed() => _notice(
-    "LibreOffice's dialogs are closed while ${host.name} is read-only.",
+    TomOfficeText(
+      'notices.windowsClosedMessage.text',
+      params: {'name': host.name},
+    ),
   );
 
   /// A mouse event at [x], [y] pixels in window [windowId]. Dropped while
@@ -2390,7 +2489,13 @@ class TomOfficeEditorController extends ChangeNotifier {
       return TomOfficeSaveOutcome.refused;
     }
     if (isReadOnly) {
-      _notice('${host.name} is read-only. Use Save as copy.', kind: 'warning');
+      _notice(
+        TomOfficeText(
+          'notices.readOnlySaveMessage.text',
+          params: {'name': host.name},
+        ),
+        kind: 'warning',
+      );
       return TomOfficeSaveOutcome.refused;
     }
     _setState(TomOfficeEditorState.saving);
@@ -2407,7 +2512,14 @@ class TomOfficeEditorController extends ChangeNotifier {
         officeTrail('save failed');
         _backToOpen();
         _notice(
-          '${host.name} could not be saved: ${saved.error ?? 'unknown error'}',
+          TomOfficeText(
+            'notices.saveFailedMessage.text',
+            params: {
+              'name': host.name,
+              'error':
+                  saved.error ?? texts.text('notices.unknownErrorMessage.text'),
+            },
+          ),
           kind: 'error',
         );
         return TomOfficeSaveOutcome.failed;
@@ -2442,7 +2554,13 @@ class TomOfficeEditorController extends ChangeNotifier {
     } catch (e, s) {
       officeReport(e, s, 'saving');
       _backToOpen();
-      _notice('${host.name} could not be saved: $e', kind: 'error');
+      _notice(
+        TomOfficeText(
+          'notices.saveFailedMessage.text',
+          params: {'name': host.name, 'error': '$e'},
+        ),
+        kind: 'error',
+      );
       return TomOfficeSaveOutcome.failed;
     }
   }
@@ -2478,7 +2596,13 @@ class TomOfficeEditorController extends ChangeNotifier {
       return TomOfficeSaveOutcome.saved;
     } catch (e, s) {
       officeReport(e, s, 'keep mine');
-      _notice('${host.name} could not be saved: $e', kind: 'error');
+      _notice(
+        TomOfficeText(
+          'notices.saveFailedMessage.text',
+          params: {'name': host.name, 'error': '$e'},
+        ),
+        kind: 'error',
+      );
       return TomOfficeSaveOutcome.failed;
     }
   }
@@ -2510,7 +2634,14 @@ class TomOfficeEditorController extends ChangeNotifier {
         final saved = await _saveTo(temporary, keepPassword: keepPassword);
         if (!saved.ok) {
           _notice(
-            'The copy could not be written: ${saved.error ?? 'unknown error'}',
+            TomOfficeText(
+              'notices.copyFailedMessage.text',
+              params: {
+                'error':
+                    saved.error ??
+                    texts.text('notices.unknownErrorMessage.text'),
+              },
+            ),
             kind: 'error',
           );
           return null;
@@ -2522,11 +2653,22 @@ class TomOfficeEditorController extends ChangeNotifier {
         _conflict = TomOfficeConflict(deleted: _conflict!.deleted);
       }
       notifyListeners();
-      _notice('Saved a copy as ${copy.split('/').last}.');
+      _notice(
+        TomOfficeText(
+          'notices.copySavedMessage.text',
+          params: {'name': copy.split('/').last},
+        ),
+      );
       return copy;
     } catch (e, s) {
       officeReport(e, s, 'save as copy');
-      _notice('The copy could not be written: $e', kind: 'error');
+      _notice(
+        TomOfficeText(
+          'notices.copyFailedMessage.text',
+          params: {'error': '$e'},
+        ),
+        kind: 'error',
+      );
       return null;
     }
   }
@@ -2561,7 +2703,12 @@ class TomOfficeEditorController extends ChangeNotifier {
       return;
     }
     officeTrail('external: changed, reopening');
-    _notice('${host.name} changed on disk and was reloaded.');
+    _notice(
+      TomOfficeText(
+        'notices.reloadedMessage.text',
+        params: {'name': host.name},
+      ),
+    );
     await _restart();
   }
 
@@ -2622,11 +2769,12 @@ class TomOfficeEditorController extends ChangeNotifier {
     super.dispose();
   }
 
-  /// The reason the helper stopped as the view words it.
+  /// The reason the helper stopped as the view words it: a hang in the
+  /// words of [texts], else the launcher's reason (its exit).
   String get stopDescription {
     final hang = _hangReason;
-    if (hang != null) return hang;
-    return _stopReason ?? 'unknown';
+    if (hang != null) return hang.resolve(texts);
+    return _stopReason ?? texts.text('stopped.unknownText.label');
   }
 }
 

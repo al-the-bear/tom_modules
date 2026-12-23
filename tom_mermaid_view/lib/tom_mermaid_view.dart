@@ -6,4 +6,5 @@
 /// only an application that renders diagrams depends on it.
 library;
 
+export 'src/mermaid_scope.dart';
 export 'src/mermaid_webview.dart';

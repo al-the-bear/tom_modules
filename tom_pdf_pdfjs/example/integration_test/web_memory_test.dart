@@ -18,6 +18,7 @@ import 'package:tom_pdf_pdfjs_example/main.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(installExampleTexts);
 
   late TomPdfJsController c;
   String state() => '${c.state.name}, ${c.failure}';

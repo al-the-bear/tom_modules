@@ -5,7 +5,7 @@ description: >-
   place in each, the open, save and save-as flows with the access-token step
   and the report of a refused step — parameterised by the kinds of file an
   application offers. License: BSD-3-Clause.
-version: 0.1.0
+version: 0.1.1
 publish_to: none
 repository: https://github.com/al-the-bear/tom_modules
 
