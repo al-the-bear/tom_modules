@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ui_controls_texts.dart';
 
 /// A small action button for tree node inline actions.
 ///
@@ -51,7 +52,8 @@ class _ActionButtonState extends State<ActionButton> {
   @override
   Widget build(BuildContext context) {
     Widget button = Semantics(
-      label: widget.tooltip ?? 'Action',
+      label:
+          widget.tooltip ?? tomUiControlsTexts.word('action.actionText.label'),
       button: true,
       enabled: widget.onPressed != null,
       child: MouseRegion(
@@ -81,10 +83,7 @@ class _ActionButtonState extends State<ActionButton> {
     );
 
     if (widget.tooltip != null) {
-      button = Tooltip(
-        message: widget.tooltip!,
-        child: button,
-      );
+      button = Tooltip(message: widget.tooltip!, child: button);
     }
 
     return button;

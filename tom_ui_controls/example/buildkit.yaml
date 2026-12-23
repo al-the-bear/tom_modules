@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=../../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
+# The example of tom_ui_controls.
+#
+# `tom-resources` assembles the example's text resources
+# (assets/resources/tom_ui_controls_example_en.json) and authorization file
+# from the package's, mounted under its name at the root, where the controls
+# read their words; lib/main.dart installs them before the first widget.
+project_id: UICTLEX
+tom-resources:
+  languages: [en]
+  mounts:
+    - scope: tom_ui_controls
+      package: tom_ui_controls
