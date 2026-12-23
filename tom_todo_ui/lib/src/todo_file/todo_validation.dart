@@ -12,10 +12,24 @@ import 'package:tom_file_editors/tom_file_editors.dart';
 
 /// One finding: on todo [index], or on the file when [index] is null.
 class TomTodoFileIssue {
-  const TomTodoFileIssue(this.message, {this.index, this.path = ''});
+  const TomTodoFileIssue(
+    this.message, {
+    this.index,
+    this.path = '',
+    this.duplicateId,
+    this.duplicateOf,
+  });
 
+  /// What is wrong, as the validator or the schema words it. A finding the
+  /// package words itself ([duplicateOf]) carries its English developer
+  /// message here and is shown in the editor's words.
   final String message;
   final int? index;
+
+  /// For a todo whose id an earlier todo of the file has: that id, and the
+  /// index of the earlier todo; null for any other finding.
+  final String? duplicateId;
+  final int? duplicateOf;
 
   /// Where in the item, as a JSON pointer below it (`/status`), or `''`.
   final String path;
@@ -73,6 +87,8 @@ class TomTodoFileValidator {
           TomTodoFileIssue(
             'The id "${e.id}" is also todo ${first + 1}.',
             index: e.index,
+            duplicateId: e.id,
+            duplicateOf: first,
           ),
         );
       } else {

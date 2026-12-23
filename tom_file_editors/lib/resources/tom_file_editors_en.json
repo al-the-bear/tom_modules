@@ -1,0 +1,192 @@
+{
+  "tom_file_editors": {
+    "common": {
+      "notPermittedText": {
+        "label": "You may not change this"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      }
+    },
+    "text": {
+      "formatText": {
+        "label": "${encoding} · ${lineEndings}"
+      },
+      "findIconButton": {
+        "tooltip": "Find in file"
+      }
+    },
+    "format": {
+      "utf8Text": {
+        "label": "UTF-8"
+      },
+      "utf8BomText": {
+        "label": "UTF-8 with BOM"
+      },
+      "utf16leText": {
+        "label": "UTF-16 LE"
+      },
+      "utf16beText": {
+        "label": "UTF-16 BE"
+      },
+      "latin1Text": {
+        "label": "Latin-1 (read-only)"
+      },
+      "noLineBreaksText": {
+        "label": "No line breaks"
+      },
+      "lfText": {
+        "label": "LF"
+      },
+      "crlfText": {
+        "label": "CRLF"
+      },
+      "mixedText": {
+        "label": "Mixed LF and CRLF"
+      }
+    },
+    "find": {
+      "searchIcon": {
+        "semanticLabel": "Find"
+      },
+      "querySearchField": {
+        "hint": "Find in file"
+      },
+      "noMatchesText": {
+        "label": "No matches"
+      },
+      "matchCountText": {
+        "label": "${current} of ${total}"
+      },
+      "previousIconButton": {
+        "tooltip": "Previous"
+      },
+      "nextIconButton": {
+        "tooltip": "Next"
+      },
+      "closeIconButton": {
+        "tooltip": "Close"
+      }
+    },
+    "env": {
+      "tableOption": {
+        "label": "Table"
+      },
+      "rawOption": {
+        "label": "Raw"
+      },
+      "showValuesText": {
+        "label": "Show values"
+      },
+      "addEntryButton": {
+        "label": "Add entry"
+      },
+      "unreadableText": {
+        "label": "Not readable as an entry: line ${lines}."
+      },
+      "notEntryText": {
+        "label": "Line ${line} is not an entry."
+      },
+      "commentOutTooltip": {
+        "tooltip": "Comment out"
+      },
+      "activateTooltip": {
+        "tooltip": "Activate"
+      },
+      "hiddenValueSelect": {
+        "tooltip": "Value hidden"
+      },
+      "copyMenuItem": {
+        "label": "Copy"
+      },
+      "showMenuItem": {
+        "label": "Show"
+      },
+      "editMenuItem": {
+        "label": "Edit…"
+      },
+      "emptyValueText": {
+        "label": "(empty)"
+      },
+      "copyIconButton": {
+        "tooltip": "Copy"
+      },
+      "deleteIconButton": {
+        "tooltip": "Delete"
+      },
+      "copiedMessage": {
+        "text": "Copied the value of ${key}."
+      },
+      "invalidKeyMessage": {
+        "text": "A key is letters, digits, \"_\", \".\" and \"-\", and does not start with a digit; ${key} was kept."
+      },
+      "duplicateKeyMessage": {
+        "text": "${key} is already in this file."
+      }
+    },
+    "edit": {
+      "valueDialog": {
+        "title": "Value of ${key}"
+      },
+      "valueField": {
+        "label": "Value"
+      },
+      "applyButton": {
+        "label": "Apply"
+      }
+    },
+    "add": {
+      "addEntryDialog": {
+        "title": "Add entry"
+      },
+      "keyField": {
+        "label": "Key"
+      },
+      "valueField": {
+        "label": "Value"
+      },
+      "addButton": {
+        "label": "Add"
+      }
+    },
+    "history": {
+      "editFileMessage": {
+        "text": "Edit ${name}"
+      },
+      "editValueMessage": {
+        "text": "Edit the value of ${key}"
+      },
+      "renameKeyMessage": {
+        "text": "Rename ${from} to ${to}"
+      },
+      "commentOutMessage": {
+        "text": "Comment out ${key}"
+      },
+      "activateMessage": {
+        "text": "Activate ${key}"
+      },
+      "deleteEntryMessage": {
+        "text": "Delete ${key}"
+      },
+      "addEntryMessage": {
+        "text": "Add ${key}"
+      }
+    },
+    "schema": {
+      "remoteSchemaMessage": {
+        "text": "The schema ${ref} is not a local file; ${instead} applied instead."
+      },
+      "missingSchemaMessage": {
+        "text": "The schema the file names, ${path}, was not found; ${instead} applied instead."
+      },
+      "unreadableSchemaMessage": {
+        "text": "The schema ${path} could not be read (${error}); ${instead} applied instead."
+      }
+    },
+    "markdown": {
+      "imageText": {
+        "label": "[image: ${alt}]"
+      }
+    }
+  }
+}

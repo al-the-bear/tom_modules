@@ -15,11 +15,15 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
 import 'package:tom_file_editors/tom_file_editors.dart';
 
 import 'todo_agent.dart';
+import 'todo_badges.dart';
 
 /// A todo the dependency picker can offer: its id, its title, and where it
 /// lives, so two todos with the same title can be told apart.
@@ -155,6 +159,11 @@ class _ReferenceFields {
 /// may only read the file: every field can be selected and copied but takes
 /// no input, nothing is added or removed, there is no Save, and the dialog
 /// always returns null.
+///
+/// [scope] is the scope the editor reads its words and grades under (the
+/// `details.*` elements); default the scope current now, and the package's
+/// own ([tomTodoUiScope]) when that is the root. A field graded `none` is
+/// left out, one below `full` takes no input.
 Future<TomItem?> showTomTodoDetails(
   BuildContext context, {
   required TomItem todo,
@@ -162,31 +171,38 @@ Future<TomItem?> showTomTodoDetails(
   String? author,
   Future<TomTodoAgentOffers?>? agentOffers,
   bool readOnly = false,
-}) => showDialog<TomItem>(
-  context: context,
-  builder: (context) {
-    final editor = _TodoDetailsEditor(
-      todo: todo,
-      candidates: candidates,
-      author: author,
-      agentOffers: agentOffers,
-      readOnly: readOnly,
-    );
-    // A phone gets the whole screen: a form this long in a centred dialog
-    // leaves a strip of fields between two margins.
-    return MediaQuery.sizeOf(context).width < 600
-        ? Dialog.fullscreen(child: editor)
-        : Dialog(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640, maxHeight: 720),
-              child: editor,
-            ),
-          );
-  },
-);
+  TomScope? scope,
+}) {
+  final uiScope = tomTodoUiScopeFor(scope ?? TomScope.current);
+  return showDialog<TomItem>(
+    context: context,
+    builder: (context) => uiScope.runInScope(() {
+      final editor = _TodoDetailsEditor(
+        todo: todo,
+        candidates: candidates,
+        author: author,
+        agentOffers: agentOffers,
+        readOnly: readOnly,
+      );
+      // A phone gets the whole screen: a form this long in a centred dialog
+      // leaves a strip of fields between two margins.
+      return MediaQuery.sizeOf(context).width < 600
+          ? Dialog.fullscreen(child: editor)
+          : Dialog(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: 640,
+                  maxHeight: 720,
+                ),
+                child: editor,
+              ),
+            );
+    }),
+  );
+}
 
-class _TodoDetailsEditor extends StatefulWidget {
-  const _TodoDetailsEditor({
+class _TodoDetailsEditor extends TomStatefulWidget {
+  _TodoDetailsEditor({
     required this.todo,
     required this.candidates,
     required this.author,
@@ -204,7 +220,19 @@ class _TodoDetailsEditor extends StatefulWidget {
   State<_TodoDetailsEditor> createState() => _TodoDetailsEditorState();
 }
 
-class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
+class _TodoDetailsEditorState extends TomState<_TodoDetailsEditor> {
+  /// The texts outside widgets: the status and priority words, a missing
+  /// dependency's name.
+  late final TomTexts texts = TomTexts(widget.constructionScope);
+  late final String _estimatePath = TomCtr.resolvePath(
+    'details.estimateField',
+    widget.constructionScope,
+  )!;
+  late final String _blockedUntilPath = TomCtr.resolvePath(
+    'details.blockedUntilField',
+    widget.constructionScope,
+  )!;
+
   late final TomItem _draft = widget.todo.copy();
   late final TextEditingController _title = TextEditingController(
     text: _draft.headline,
@@ -251,17 +279,21 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
     if (mounted) setState(() {});
   }
 
-  /// The *Agent* section, constructed under the package's own scope: the
-  /// dialog may have been opened from any host's.
-  late final TomTodoAgentSection _agentSection = tomTodoUiScope.runInScope(
-    () => TomTodoAgentSection(
-      draft: _agent,
-      offers: widget.agentOffers,
-      readOnly: widget.readOnly,
-    ),
-  );
-  String? _estimateError;
-  String? _blockedUntilError;
+  /// The *Agent* section, constructed under the editor's scope.
+  late final TomTodoAgentSection _agentSection = widget.constructionScope
+      .runInScope(
+        () => TomTodoAgentSection(
+          draft: _agent,
+          offers: widget.agentOffers,
+          readOnly: widget.readOnly,
+        ),
+      );
+
+  /// Whether the estimate is no duration the model stores.
+  bool _estimateInvalid = false;
+
+  /// The first `blocked_until` line the model refuses, or null.
+  String? _blockedUntilRefused;
 
   @override
   void dispose() {
@@ -295,37 +327,37 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
       if (line.trim().isNotEmpty) line.trim(),
   ];
 
-  /// The `blocked_until` lines, validated as the model validates them.
+  /// The first `blocked_until` line the model refuses, validated as the
+  /// model validates them; null when every line is a condition.
   String? _checkBlockedUntil(String text) {
     for (final line in _lines(text)) {
       try {
         TomItem.checkBlockedUntil(line);
       } on FormatException {
-        return '"$line" — one condition per line, like '
-            '"tom_basics >= 1.2.0"';
+        return line;
       }
     }
     return null;
   }
 
-  /// The estimate as the model would store it, or the reason it would not.
+  /// Whether the estimate is refused by the model.
   ///
   /// Validated by the model's own constructor rather than a pattern of this
   /// dialog's, so the dialog cannot accept a value the codec would refuse.
-  String? _checkEstimate(String text) {
-    if (text.trim().isEmpty) return null;
+  bool _checkEstimate(String text) {
+    if (text.trim().isEmpty) return false;
     try {
       TomItem(id: 'check', headline: 'check', estimate: text.trim());
-      return null;
+      return false;
     } on Object {
-      return 'An ISO-8601 duration, such as PT2H, PT30M or P1D';
+      return true;
     }
   }
 
   bool get _canSave =>
       _title.text.trim().isNotEmpty &&
-      _estimateError == null &&
-      _blockedUntilError == null &&
+      !_estimateInvalid &&
+      _blockedUntilRefused == null &&
       _decisions.every((d) => d.summary.text.trim().isNotEmpty) &&
       _agent.roleIsValid &&
       _references.every((r) => r.isBlank || r.toReference() != null);
@@ -401,9 +433,14 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final theme = Theme.of(context);
     final readOnly = widget.readOnly;
+    // The tag field draws a hint, not a component's label: its grade is
+    // asked by its path.
+    final tagGrade = TomAuthorization.resolveAuth(
+      texts.path('details.tagField'),
+    );
     final offered = [
       if (!readOnly)
         for (final c in widget.candidates)
@@ -415,7 +452,10 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-          child: Text('Todo details', style: theme.textTheme.titleLarge),
+          child: TomText(
+            tomId: 'details.headingText',
+            style: theme.textTheme.titleLarge,
+          ),
         ),
         Flexible(
           child: SingleChildScrollView(
@@ -423,11 +463,11 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextField(
+                TomTextField(
                   key: const Key('tom-todo-details-title'),
+                  tomId: 'details.titleField',
                   controller: _title,
                   readOnly: readOnly,
-                  decoration: const InputDecoration(labelText: 'Title'),
                   onChanged: (_) => setState(() {}),
                 ),
                 const SizedBox(height: 12),
@@ -436,72 +476,78 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                   runSpacing: 12,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    DropdownMenu<TomTodoStatus>(
+                    TomDropdownMenu<TomTodoStatus>(
                       key: const Key('tom-todo-details-status'),
+                      tomId: 'details.statusSelect',
                       enabled: !readOnly,
-                      label: const Text('Status'),
                       initialSelection: _draft.status,
                       onSelected: (s) {
                         if (s != null) setState(() => _draft.status = s);
                       },
                       dropdownMenuEntries: [
                         for (final s in TomTodoStatus.values)
-                          DropdownMenuEntry(value: s, label: s.wire),
+                          DropdownMenuEntry(
+                            value: s,
+                            label: tomTodoStatusText(texts, s),
+                          ),
                       ],
                     ),
-                    DropdownMenu<TomTodoPriority?>(
+                    TomDropdownMenu<TomTodoPriority?>(
                       key: const Key('tom-todo-details-priority'),
+                      tomId: 'details.prioritySelect',
                       enabled: !readOnly,
-                      label: const Text('Priority'),
                       initialSelection: _draft.priority,
                       onSelected: (p) => setState(() => _draft.priority = p),
                       dropdownMenuEntries: [
-                        const DropdownMenuEntry(value: null, label: 'none'),
+                        DropdownMenuEntry(
+                          value: null,
+                          label: tomTodoPriorityText(texts, null),
+                        ),
                         for (final p in TomTodoPriority.values)
-                          DropdownMenuEntry(value: p, label: p.wire),
+                          DropdownMenuEntry(
+                            value: p,
+                            label: tomTodoPriorityText(texts, p),
+                          ),
                       ],
                     ),
-                    InputChip(
+                    TomInputChip(
                       key: const Key('tom-todo-details-due'),
+                      tomId: 'details.dueChip',
+                      params: {
+                        'due': _draft.due == null
+                            ? null
+                            : TomItem.encodeDate(_draft.due!),
+                      },
                       avatar: const Icon(Icons.event, size: 18),
-                      label: Text(
-                        _draft.due == null
-                            ? 'No due date'
-                            : 'Due ${TomItem.encodeDate(_draft.due!)}',
-                      ),
                       onPressed: readOnly ? null : _pickDue,
                       onDeleted: readOnly || _draft.due == null
                           ? null
                           : () => setState(() => _draft.due = null),
-                      deleteButtonTooltipMessage: 'Clear due date',
                     ),
                     SizedBox(
                       width: 200,
-                      child: TextField(
+                      child: TomTextField(
                         key: const Key('tom-todo-details-estimate'),
+                        tomId: 'details.estimateField',
                         controller: _estimate,
                         readOnly: readOnly,
                         decoration: InputDecoration(
-                          labelText: 'Estimate',
-                          hintText: 'PT2H',
-                          errorText: _estimateError,
+                          errorText: _estimateInvalid
+                              ? TomCtr.text(_estimatePath, 'error.duration')
+                              : null,
                           errorMaxLines: 2,
                         ),
                         onChanged: (text) => setState(
-                          () => _estimateError = _checkEstimate(text),
+                          () => _estimateInvalid = _checkEstimate(text),
                         ),
                       ),
                     ),
                   ],
                 ),
-                SwitchListTile(
+                TomSwitchListTile(
                   key: const Key('tom-todo-details-user-action'),
+                  tomId: 'details.userActionSwitch',
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('👤 Yours to do'),
-                  subtitle: const Text(
-                    'An agent only prepares and reports; a queue walk passes '
-                    'it by',
-                  ),
                   value: _draft.workflow?.userAction ?? false,
                   onChanged: readOnly
                       ? null
@@ -513,7 +559,10 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                         ),
                 ),
                 const SizedBox(height: 8),
-                Text('Tags', style: theme.textTheme.labelLarge),
+                TomText(
+                  tomId: 'details.tagsText',
+                  style: theme.textTheme.labelLarge,
+                ),
                 const SizedBox(height: 4),
                 Wrap(
                   spacing: 6,
@@ -521,6 +570,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     for (final tag in _draft.tags)
+                      // A tag is data, not a text of this package.
                       InputChip(
                         key: Key('tom-todo-details-tag-$tag'),
                         label: Text('#$tag'),
@@ -528,15 +578,20 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                             ? null
                             : () => setState(() => _draft.tags.remove(tag)),
                       ),
-                    if (!readOnly)
+                    if (!readOnly && tagGrade.isVisible)
                       SizedBox(
                         width: 160,
+                        // A hint and no label: a label, even one that never
+                        // floats, takes room above the field and moves it off
+                        // the chips' line. The field is graded as
+                        // `details.tagField`, its hint is `details.tagHintText`.
                         child: TextField(
                           key: const Key('tom-todo-details-tag-input'),
                           controller: _tag,
-                          decoration: const InputDecoration(
+                          readOnly: !tagGrade.isInteractive,
+                          decoration: InputDecoration(
                             isDense: true,
-                            hintText: 'Add tag',
+                            hintText: texts.text('details.tagHintText.label'),
                           ),
                           onSubmitted: (_) => _addTag(),
                         ),
@@ -544,21 +599,24 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                TextField(
+                TomTextField(
                   key: const Key('tom-todo-details-description'),
+                  tomId: 'details.descriptionField',
                   controller: _description,
                   readOnly: readOnly,
                   minLines: 4,
                   maxLines: 12,
                   keyboardType: TextInputType.multiline,
                   decoration: const InputDecoration(
-                    labelText: 'Description',
                     alignLabelWithHint: true,
                     border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text('Depends on', style: theme.textTheme.labelLarge),
+                TomText(
+                  tomId: 'details.dependsOnText',
+                  style: theme.textTheme.labelLarge,
+                ),
                 const SizedBox(height: 4),
                 Wrap(
                   spacing: 6,
@@ -574,7 +632,13 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                         // A target that cannot be found is named, not dropped:
                         // it may be in a document that is not open, or come
                         // back with an undo.
-                        label: Text(_candidate(id)?.title ?? 'Missing: $id'),
+                        label: Text(
+                          _candidate(id)?.title ??
+                              texts.text(
+                                'details.missingDependencyText.label',
+                                params: {'id': id},
+                              ),
+                        ),
                         tooltip: _candidate(id)?.where,
                         onDeleted: readOnly
                             ? null
@@ -583,9 +647,9 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                               ),
                       ),
                     if (offered.isNotEmpty)
-                      PopupMenuButton<String>(
+                      TomPopupMenuButton<String>(
                         key: const Key('tom-todo-details-add-dependency'),
-                        tooltip: 'Add a dependency',
+                        tomId: 'details.addDependencySelect',
                         onSelected: (id) =>
                             setState(() => _draft.dependencies.add(id)),
                         itemBuilder: (context) => [
@@ -595,9 +659,9 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                               child: Text('${c.title} — ${c.where}'),
                             ),
                         ],
-                        child: const Chip(
-                          avatar: Icon(Icons.add, size: 18),
-                          label: Text('Add dependency'),
+                        child: Chip(
+                          avatar: const Icon(Icons.add, size: 18),
+                          label: TomText(tomId: 'details.addDependencyText'),
                         ),
                       ),
                   ],
@@ -612,15 +676,15 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                 const SizedBox(height: 16),
                 ..._decisionFields(theme),
                 const SizedBox(height: 16),
-                TextField(
+                TomTextField(
                   key: const Key('tom-todo-details-notes'),
+                  tomId: 'details.notesField',
                   controller: _notes,
                   readOnly: readOnly,
                   minLines: 2,
                   maxLines: 8,
                   keyboardType: TextInputType.multiline,
                   decoration: const InputDecoration(
-                    labelText: 'Notes',
                     alignLabelWithHint: true,
                     border: OutlineInputBorder(),
                   ),
@@ -644,17 +708,24 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              TextButton(
-                key: const Key('tom-todo-details-cancel'),
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(readOnly ? 'Close' : 'Cancel'),
-              ),
+              if (readOnly)
+                TomTextButton(
+                  key: const Key('tom-todo-details-cancel'),
+                  tomId: 'details.closeButton',
+                  onPressed: () => Navigator.of(context).pop(),
+                )
+              else
+                TomTextButton(
+                  key: const Key('tom-todo-details-cancel'),
+                  tomId: 'common.cancelButton',
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
               if (!readOnly) ...[
                 const SizedBox(width: 8),
-                FilledButton(
+                TomFilledButton(
                   key: const Key('tom-todo-details-save'),
+                  tomId: 'details.saveButton',
                   onPressed: _canSave ? _save : null,
-                  child: const Text('Save'),
                 ),
               ],
             ],
@@ -671,8 +742,12 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
         for (final c in widget.candidates)
           if (c.id != _draft.id && !_draft.blockedBy.contains(c.id)) c,
     ];
+    final refused = _blockedUntilRefused;
     return [
-      Text('Blocked by', style: theme.textTheme.labelLarge),
+      TomText(
+        tomId: 'details.blockedByText',
+        style: theme.textTheme.labelLarge,
+      ),
       const SizedBox(height: 4),
       Wrap(
         spacing: 6,
@@ -689,9 +764,9 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                   : () => setState(() => _draft.blockedBy.remove(id)),
             ),
           if (offered.isNotEmpty)
-            PopupMenuButton<String>(
+            TomPopupMenuButton<String>(
               key: const Key('tom-todo-details-add-blocker'),
-              tooltip: 'Add a blocking todo',
+              tomId: 'details.addBlockerSelect',
               onSelected: (id) => setState(() => _draft.blockedBy.add(id)),
               itemBuilder: (context) => [
                 for (final c in offered)
@@ -700,29 +775,31 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                     child: Text('${c.title} — ${c.where}'),
                   ),
               ],
-              child: const Chip(
-                avatar: Icon(Icons.add, size: 18),
-                label: Text('Add blocker'),
+              child: Chip(
+                avatar: const Icon(Icons.add, size: 18),
+                label: TomText(tomId: 'details.addBlockerText'),
               ),
             ),
         ],
       ),
       const SizedBox(height: 8),
-      TextField(
+      TomTextField(
         key: const Key('tom-todo-details-blocked-until'),
+        tomId: 'details.blockedUntilField',
         controller: _blockedUntil,
         readOnly: readOnly,
         minLines: 1,
         maxLines: 4,
         decoration: InputDecoration(
-          labelText: 'Blocked until a release',
-          hintText: 'tom_basics >= 1.2.0',
-          helperText: 'One condition per line',
-          errorText: _blockedUntilError,
+          errorText: refused == null
+              ? null
+              : TomCtr.text(_blockedUntilPath, 'error.condition', {
+                  'line': refused,
+                }),
           errorMaxLines: 2,
         ),
         onChanged: (text) =>
-            setState(() => _blockedUntilError = _checkBlockedUntil(text)),
+            setState(() => _blockedUntilRefused = _checkBlockedUntil(text)),
       ),
     ];
   }
@@ -731,7 +808,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
   /// the todo writers, so shown here and never edited. A todo the candidates
   /// know is named by its title, one in another quest by its reference.
   List<Widget> _blockingList(ThemeData theme) => [
-    Text('Blocks', style: theme.textTheme.labelLarge),
+    TomText(tomId: 'details.blocksText', style: theme.textTheme.labelLarge),
     const SizedBox(height: 4),
     Wrap(
       spacing: 6,
@@ -759,9 +836,15 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Answer', style: theme.textTheme.labelLarge),
+        TomText(tomId: 'details.answerText', style: theme.textTheme.labelLarge),
         const SizedBox(height: 4),
-        SelectionArea(child: TomMarkdownBody(markdown: answer, compact: true)),
+        // tom_file_editors' renderer, made in its package's scope, where the hosts
+        // mount its words.
+        SelectionArea(
+          child: TomFileEditorTexts.atRoot(
+            () => TomMarkdownBody(markdown: answer, compact: true),
+          ),
+        ),
       ],
     ),
   );
@@ -770,15 +853,16 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
     Row(
       children: [
         Expanded(
-          child: Text(
-            'Decisions',
+          child: TomText(
+            tomId: 'details.decisionsText',
             style: theme.textTheme.labelLarge,
             overflow: TextOverflow.ellipsis,
           ),
         ),
         if (!widget.readOnly)
-          TextButton.icon(
+          TomTextButton(
             key: const Key('tom-todo-details-add-decision'),
+            tomId: 'details.addDecisionButton',
             onPressed: () => setState(
               () => _decisions.add(
                 _DecisionFields(
@@ -787,7 +871,6 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
               ),
             ),
             icon: const Icon(Icons.add),
-            label: const Text('Add decision'),
           ),
       ],
     ),
@@ -802,19 +885,17 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
               Row(
                 children: [
                   Expanded(
-                    child: TextField(
+                    child: TomTextField(
                       key: Key('tom-todo-details-decision-$i-summary'),
+                      tomId: 'details.decision.summaryField',
                       controller: d.summary,
                       readOnly: widget.readOnly,
-                      decoration: const InputDecoration(
-                        labelText: 'What has to be decided',
-                      ),
                       onChanged: (_) => setState(() {}),
                     ),
                   ),
                   if (!widget.readOnly)
-                    IconButton(
-                      tooltip: 'Remove decision',
+                    TomIconButton(
+                      tomId: 'details.decision.removeIconButton',
                       icon: const Icon(Icons.close),
                       onPressed: () => setState(() {
                         _decisions.removeAt(i).dispose();
@@ -822,25 +903,21 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                     ),
                 ],
               ),
-              TextField(
+              TomTextField(
                 key: Key('tom-todo-details-decision-$i-question'),
+                tomId: 'details.decision.questionField',
                 controller: d.question,
                 readOnly: widget.readOnly,
                 minLines: 1,
                 maxLines: 6,
-                decoration: const InputDecoration(
-                  labelText: 'The question, its context and the options',
-                ),
               ),
-              TextField(
+              TomTextField(
                 key: Key('tom-todo-details-decision-$i-answer'),
+                tomId: 'details.decision.answerField',
                 controller: d.answer,
                 readOnly: widget.readOnly,
                 minLines: 1,
                 maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'Decision (empty while open)',
-                ),
                 onChanged: (_) => setState(() {}),
               ),
             ],
@@ -849,33 +926,46 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
       ),
   ];
 
-  Widget _scopeTile() {
-    Widget field(String label, TextEditingController c, {int lines = 1}) =>
-        TextField(
-          controller: c,
-          readOnly: widget.readOnly,
-          minLines: 1,
-          maxLines: lines,
-          decoration: InputDecoration(labelText: label),
-        );
-    return ExpansionTile(
-      key: const Key('tom-todo-details-scope'),
-      title: const Text('Scope'),
-      tilePadding: EdgeInsets.zero,
-      initiallyExpanded: !(_draft.workflow?.scope?.isEmpty ?? true),
-      children: [
-        field('Projects (comma-separated)', _scopeProjects),
-        field('Module', _scopeModule),
-        field('Area', _scopeArea),
-        field('Path', _scopePath),
-        field('Files (one per line)', _scopeFiles, lines: 6),
-      ],
-    );
-  }
+  Widget _scopeTile() => TomExpansionTile(
+    key: const Key('tom-todo-details-scope'),
+    tomId: 'details.scopeTile',
+    tilePadding: EdgeInsets.zero,
+    initiallyExpanded: !(_draft.workflow?.scope?.isEmpty ?? true),
+    children: [
+      TomTextField(
+        tomId: 'details.scope.projectsField',
+        controller: _scopeProjects,
+        readOnly: widget.readOnly,
+      ),
+      TomTextField(
+        tomId: 'details.scope.moduleField',
+        controller: _scopeModule,
+        readOnly: widget.readOnly,
+      ),
+      TomTextField(
+        tomId: 'details.scope.areaField',
+        controller: _scopeArea,
+        readOnly: widget.readOnly,
+      ),
+      TomTextField(
+        tomId: 'details.scope.pathField',
+        controller: _scopePath,
+        readOnly: widget.readOnly,
+      ),
+      TomTextField(
+        tomId: 'details.scope.filesField',
+        controller: _scopeFiles,
+        readOnly: widget.readOnly,
+        minLines: 1,
+        maxLines: 6,
+      ),
+    ],
+  );
 
-  Widget _referencesTile() => ExpansionTile(
+  Widget _referencesTile() => TomExpansionTile(
     key: const Key('tom-todo-details-references'),
-    title: Text('References (${_references.length})'),
+    tomId: 'details.referencesTile',
+    params: {'count': _references.length},
     tilePadding: EdgeInsets.zero,
     initiallyExpanded: _references.isNotEmpty,
     children: [
@@ -889,17 +979,17 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                 Row(
                   children: [
                     Expanded(
-                      child: TextField(
+                      child: TomTextField(
                         key: Key('tom-todo-details-reference-$i-path'),
+                        tomId: 'details.reference.pathField',
                         controller: r.path,
                         readOnly: widget.readOnly,
-                        decoration: const InputDecoration(labelText: 'Path'),
                         onChanged: (_) => setState(() {}),
                       ),
                     ),
                     if (!widget.readOnly)
-                      IconButton(
-                        tooltip: 'Remove reference',
+                      TomIconButton(
+                        tomId: 'details.reference.removeIconButton',
                         icon: const Icon(Icons.close),
                         onPressed: () => setState(() {
                           _references.removeAt(i).dispose();
@@ -907,33 +997,33 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                       ),
                   ],
                 ),
-                TextField(
+                TomTextField(
+                  tomId: 'details.reference.urlField',
                   controller: r.url,
                   readOnly: widget.readOnly,
-                  decoration: const InputDecoration(labelText: 'URL'),
                   onChanged: (_) => setState(() {}),
                 ),
-                TextField(
+                TomTextField(
+                  tomId: 'details.reference.descriptionField',
                   controller: r.description,
                   readOnly: widget.readOnly,
-                  decoration: const InputDecoration(labelText: 'Description'),
                   onChanged: (_) => setState(() {}),
                 ),
                 Row(
                   children: [
                     Expanded(
-                      child: TextField(
+                      child: TomTextField(
+                        tomId: 'details.reference.typeField',
                         controller: r.type,
                         readOnly: widget.readOnly,
-                        decoration: const InputDecoration(labelText: 'Type'),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: TextField(
+                      child: TomTextField(
+                        tomId: 'details.reference.linesField',
                         controller: r.lines,
                         readOnly: widget.readOnly,
-                        decoration: const InputDecoration(labelText: 'Lines'),
                       ),
                     ),
                   ],
@@ -945,13 +1035,13 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
       if (!widget.readOnly)
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton.icon(
+          child: TomTextButton(
             key: const Key('tom-todo-details-add-reference'),
+            tomId: 'details.addReferenceButton',
             onPressed: () => setState(
               () => _references.add(_ReferenceFields(const TomTodoReference())),
             ),
             icon: const Icon(Icons.add),
-            label: const Text('Add reference'),
           ),
         ),
     ],
@@ -962,13 +1052,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
   /// completes it.
   Widget _record(ThemeData theme) {
     String date(DateTime? d) => d == null ? '—' : TomItem.encodeDate(d);
-    final rows = <(String, String)>[
-      ('Author', _draft.author ?? '—'),
-      ('Created', date(_draft.created)),
-      ('Updated', date(_draft.updated)),
-      ('Completed', date(_draft.completedDate)),
-      ('Completed by', _draft.completedBy ?? '—'),
-    ];
+    final style = theme.textTheme.bodySmall;
     return Padding(
       key: const Key('tom-todo-details-record'),
       padding: const EdgeInsets.only(top: 8),
@@ -976,8 +1060,31 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
         spacing: 16,
         runSpacing: 4,
         children: [
-          for (final (label, value) in rows)
-            Text('$label: $value', style: theme.textTheme.bodySmall),
+          TomText(
+            tomId: 'details.record.authorText',
+            params: {'value': _draft.author ?? '—'},
+            style: style,
+          ),
+          TomText(
+            tomId: 'details.record.createdText',
+            params: {'value': date(_draft.created)},
+            style: style,
+          ),
+          TomText(
+            tomId: 'details.record.updatedText',
+            params: {'value': date(_draft.updated)},
+            style: style,
+          ),
+          TomText(
+            tomId: 'details.record.completedText',
+            params: {'value': date(_draft.completedDate)},
+            style: style,
+          ),
+          TomText(
+            tomId: 'details.record.completedByText',
+            params: {'value': _draft.completedBy ?? '—'},
+            style: style,
+          ),
         ],
       ),
     );

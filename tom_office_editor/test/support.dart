@@ -151,3 +151,16 @@ Future<void> closeEditor(
   controller.dispose();
   await tester.pump(const Duration(seconds: 1));
 }
+
+/// The Flutter [T] the widget [finder] finds draws: itself when it is one,
+/// else the [T] below it (a Tom component wraps the Flutter widget).
+T innerWidget<T extends Widget>(WidgetTester tester, Finder finder) =>
+    tester.widget<T>(
+      find
+          .descendant(
+            of: finder,
+            matching: find.byWidgetPredicate((w) => w is T),
+            matchRoot: true,
+          )
+          .first,
+    );

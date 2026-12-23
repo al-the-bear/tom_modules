@@ -1,0 +1,21 @@
+{
+  "tom_pdf_pdfium": {
+    "engine": {
+      "foundMessage": {
+        "text": "PDFium ${tag} at ${path}"
+      },
+      "notFoundMessage": {
+        "text": "PDFium not found"
+      },
+      "notFoundAtMessage": {
+        "text": "PDFium not found at ${path}"
+      },
+      "versionMismatchMessage": {
+        "text": "PDFium version mismatch: ${path} is ${tag}, this editor was built for ${expected}"
+      },
+      "unknownReleaseMessage": {
+        "text": "PDFium version mismatch: ${path} is of an unknown release, this editor was built for ${expected}"
+      }
+    }
+  }
+}

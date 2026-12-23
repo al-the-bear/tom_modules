@@ -1,0 +1,15 @@
+{
+  "catalogue": {
+    "tom_ui_controls": {
+      "search": {
+        "previousIconButton": {},
+        "nextIconButton": {},
+        "replaceIconButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -143,6 +143,16 @@ class _Rig {
   }
 }
 
+/// The [IconButton] the Tom component keyed [key] draws.
+IconButton _iconButton(WidgetTester tester, String key) =>
+    tester.widget<IconButton>(
+      find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byWidgetPredicate((w) => w is IconButton),
+        matchRoot: true,
+      ),
+    );
+
 void main() {
   // flutter_test answers every HttpClient request with 400; these tests talk
   // to the real local server.
@@ -255,12 +265,7 @@ void main() {
       expect(rig.channel.calls.last.$1, 'setTool');
       expect(rig.channel.calls.last.$2, [TomPdfJsTool.ink]);
       // History enables undo; the tap calls the page's undo.
-      expect(
-        tester
-            .widget<IconButton>(find.byKey(const ValueKey('pdfjs-undo')))
-            .onPressed,
-        isNull,
-      );
+      expect(_iconButton(tester, 'pdfjs-undo').onPressed, isNull);
       rig.channel.send({'type': 'history', 'canUndo': true, 'canRedo': false});
       rig.channel.send({'type': 'modified', 'value': true});
       await rig.settle(tester);
@@ -320,12 +325,7 @@ void main() {
       // start leaves form fields editable).
       expect(rig.channel.calls.last.$1, 'setReadOnly');
       expect(rig.channel.calls.last.$2, [true, null]);
-      expect(
-        tester
-            .widget<IconButton>(find.byKey(const ValueKey('pdfjs-tool-ink')))
-            .onPressed,
-        isNull,
-      );
+      expect(_iconButton(tester, 'pdfjs-tool-ink').onPressed, isNull);
       await tester.runAsync(rig.controller.save);
       expect(rig.channel.callNames, isNot(contains('save')));
       await tester.tap(find.text('Save as copy'));
@@ -378,7 +378,7 @@ void main() {
         'pdfjs-undo',
         'pdfjs-redo',
       ]) {
-        final b = tester.widget<IconButton>(find.byKey(ValueKey(key)));
+        final b = _iconButton(tester, key);
         expect(b.onPressed, isNull, reason: key);
         expect(b.tooltip, 'Not yours', reason: key);
       }
@@ -394,12 +394,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('pdfjs-undo')));
       await rig.settle(tester);
       expect(rig.channel.callNames.last, 'undo');
-      expect(
-        tester
-            .widget<IconButton>(find.byKey(const ValueKey('pdfjs-undo')))
-            .tooltip,
-        'Undo',
-      );
+      expect(_iconButton(tester, 'pdfjs-undo').tooltip, 'Undo');
     });
 
     testWidgets('PDFJS-RO-2: asked before the start, the page loads '

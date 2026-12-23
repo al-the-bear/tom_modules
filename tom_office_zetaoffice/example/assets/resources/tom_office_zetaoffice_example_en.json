@@ -1,0 +1,158 @@
+{
+  "tom_office_zetaoffice": {
+    "common": {
+      "notPermittedText": {
+        "label": "You may not change this"
+      }
+    },
+    "download": {
+      "browserText": {
+        "label": "ZetaOffice runs LibreOffice in this browser. To open ${name} the browser loads it from cdn.zetaoffice.net, about ${size|number:'0.0'} MB, and keeps it in its cache. It needs about 3 GB of memory."
+      },
+      "machineText": {
+        "label": "ZetaOffice runs LibreOffice in the browser engine. Its files are downloaded once from cdn.zetaoffice.net and kept on this machine: ${size|number:'0.0'} MB."
+      },
+      "damagedText": {
+        "label": "The cached files are damaged (${reason}); they are downloaded again."
+      },
+      "loadButton": {
+        "label": "Load ZetaOffice (${size|number:'0.0'} MB)"
+      },
+      "downloadButton": {
+        "label": "Download ${size|number:'0.0'} MB"
+      },
+      "progressText": {
+        "label": "Downloading ZetaOffice… ${received|number:'0.0'} of ${total|number:'0.0'} MB"
+      }
+    },
+    "file": {
+      "downloadInsteadButton": {
+        "label": "Download ${name} instead"
+      },
+      "downloadButton": {
+        "label": "Download ${name}"
+      }
+    },
+    "busy": {
+      "busyText": {
+        "label": "Another ZetaOffice tab is open. ZetaOffice runs in one tab at a time: close the other one first."
+      }
+    },
+    "processGone": {
+      "processGoneText": {
+        "label": "The system ended the web content process that showed this document. Unsaved changes are lost."
+      },
+      "reopenButton": {
+        "label": "Reopen"
+      }
+    },
+    "failed": {
+      "failedText": {
+        "label": "ZetaOffice failed."
+      },
+      "tryAgainButton": {
+        "label": "Try again"
+      }
+    },
+    "starting": {
+      "startingText": {
+        "label": "Starting ZetaOffice for ${name}… ${seconds} s"
+      },
+      "firstStartText": {
+        "label": "The first start compiles 160 MB of WebAssembly; it can take up to three minutes."
+      }
+    },
+    "status": {
+      "runningMessage": {
+        "text": "ZetaOffice is running"
+      }
+    },
+    "reasons": {
+      "stackMessage": {
+        "text": "ZetaOffice ran out of stack space on this document, a limit of the web engine it runs in. The LibreOffice editor (Open With) handles it."
+      },
+      "noReasonMessage": {
+        "text": "ZetaOffice gave no reason."
+      },
+      "reportedMessage": {
+        "text": "ZetaOffice reported: ${message}"
+      }
+    },
+    "errors": {
+      "checkFailedMessage": {
+        "text": "The ZetaOffice files could not be checked: ${error}"
+      },
+      "incompleteMessage": {
+        "text": "The download is incomplete: ${reason}"
+      },
+      "downloadFailedMessage": {
+        "text": "ZetaOffice could not be downloaded: ${error}"
+      },
+      "missingFileMessage": {
+        "text": "${name} does not exist."
+      },
+      "startTimeoutMessage": {
+        "text": "ZetaOffice did not show the document in ${minutes} minutes."
+      },
+      "startFailedMessage": {
+        "text": "ZetaOffice could not be started: ${error}"
+      },
+      "notIsolatedMessage": {
+        "text": "ZetaOffice needs a cross-origin isolated page (the server must send Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp): ${error}"
+      },
+      "scriptFailedMessage": {
+        "text": "ZetaOffice could not be loaded from ${folder}: ${error}"
+      },
+      "openFailedMessage": {
+        "text": "${name} could not be opened: ${reason}"
+      },
+      "couldNotStartMessage": {
+        "text": "ZetaOffice could not start: ${error}"
+      },
+      "outOfMemoryMessage": {
+        "text": "ZetaOffice ran out of memory on ${name} (it needs about 3 GB). Unsaved changes are lost."
+      },
+      "stoppedMessage": {
+        "text": "ZetaOffice stopped while showing ${name}: ${reason} Unsaved changes are lost."
+      }
+    },
+    "notices": {
+      "readOnlySwitchFailedMessage": {
+        "text": "${name} could not be switched to read-only: ${error}"
+      },
+      "editingSwitchFailedMessage": {
+        "text": "${name} could not be switched back to editing: ${error}"
+      },
+      "readOnlyNotSwitchedMessage": {
+        "text": "${name} could not be switched to read-only."
+      },
+      "editingNotSwitchedMessage": {
+        "text": "${name} could not be switched back to editing."
+      },
+      "fileDownloadFailedMessage": {
+        "text": "${name} could not be downloaded: ${error}"
+      },
+      "saveTimeoutMessage": {
+        "text": "${name} could not be saved: ZetaOffice did not answer in ${seconds} s."
+      },
+      "copyFailedMessage": {
+        "text": "The copy could not be written: ${reason}"
+      },
+      "saveFailedMessage": {
+        "text": "${name} could not be saved: ${reason} The file on disk is unchanged and your changes are still in this tab."
+      },
+      "conflictMessage": {
+        "text": "${name} changed on disk since it was opened; it was not overwritten."
+      },
+      "copyNoAnswerMessage": {
+        "text": "The copy could not be written: no answer."
+      },
+      "reloadedMessage": {
+        "text": "${name} changed on disk and was reloaded."
+      },
+      "processGoneMessage": {
+        "text": "The web content process showing ${name} was ended by the system; unsaved changes are lost."
+      }
+    }
+  }
+}

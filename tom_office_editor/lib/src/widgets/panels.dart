@@ -7,14 +7,41 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_tool_installer_ui/tom_tool_installer_ui.dart'
+    show libreOfficeReasonText;
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomAuthState, TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_tool_installer/tom_tool_installer.dart';
 
 import '../controller.dart';
+import '../office_editor_texts.dart';
+
+/// [button] made with [action] when [grade] lets the user see it, `null`
+/// when it is `none`; below `full` inactive under [notPermitted].
+Widget? tomOfficeGradedButton(
+  TomAuthState grade,
+  String notPermitted,
+  VoidCallback? action,
+  Widget Function(VoidCallback? onPressed) button,
+) {
+  if (!grade.isVisible) return null;
+  final allowed = grade.isInteractive;
+  return tomOfficeLockedTip(
+    allowed ? null : notPermitted,
+    button(allowed ? action : null),
+  );
+}
 
 /// The view of a tab whose detection did not answer `found`.
-class TomOfficeDetectionView extends StatelessWidget {
+///
+/// Its words are `tom_office_editor`'s texts under the scope it is
+/// constructed in; each button is graded by its own element: `none` leaves
+/// it out, below `full` it is shown inactive and says the user may not use
+/// it (*Choose LibreOffice…* is `detection.chooseLibreOfficeButton`).
+class TomOfficeDetectionView extends TomStatefulWidget {
   /// The view for [installation]. Each callback adds its button when given.
-  const TomOfficeDetectionView({
+  TomOfficeDetectionView({
     super.key,
     required this.installation,
     this.onCheckAgain,
@@ -39,10 +66,64 @@ class TomOfficeDetectionView extends StatelessWidget {
   final VoidCallback? onOpenLibreOffice;
 
   @override
-  Widget build(BuildContext context) {
+  TomScope get constructionScope =>
+      tomOfficeEditorScopeFor(super.constructionScope);
+
+  @override
+  State<TomOfficeDetectionView> createState() => _DetectionViewState();
+}
+
+class _DetectionViewState extends TomState<TomOfficeDetectionView> {
+  late final TomTexts texts = TomTexts(widget.constructionScope);
+
+  Widget _message(LibreOfficeInstallation i) {
+    const key = ValueKey('office-detection-message');
+    return switch (i.state) {
+      LibreOfficeState.found => TomText(
+        key: key,
+        tomId: 'detection.foundText',
+        params: {'version': i.version ?? ''},
+        textAlign: TextAlign.center,
+      ),
+      LibreOfficeState.missing => TomText(
+        key: key,
+        tomId: 'detection.missingText',
+        textAlign: TextAlign.center,
+      ),
+      LibreOfficeState.tooOld => TomText(
+        key: key,
+        tomId: 'detection.tooOldText',
+        params: {
+          'version': i.version ?? '?',
+          'minimum': i.minimumVersion ?? kLibreOfficeMinimumVersion,
+        },
+        textAlign: TextAlign.center,
+      ),
+      LibreOfficeState.damaged => TomText(
+        key: key,
+        tomId: 'detection.damagedText',
+        params: {'path': i.bundlePath ?? '?'},
+        textAlign: TextAlign.center,
+      ),
+      LibreOfficeState.quarantined => TomText(
+        key: key,
+        tomId: 'detection.quarantinedText',
+        textAlign: TextAlign.center,
+      ),
+    };
+  }
+
+  @override
+  Widget buildContent(BuildContext context) {
+    final installation = widget.installation;
     final state = installation.state;
     final showDownload =
         state == LibreOfficeState.missing || state == LibreOfficeState.tooOld;
+    final notPermitted = texts.text('common.notPermittedText.label');
+    // A damaged copy names its failing check, worded from its reason code.
+    final reason = state == LibreOfficeState.damaged
+        ? libreOfficeReasonText(installation)
+        : null;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -51,16 +132,13 @@ class TomOfficeDetectionView extends StatelessWidget {
           children: [
             const Icon(Icons.description_outlined, size: 40),
             const SizedBox(height: 12),
-            Text(
-              libreOfficeStateMessage(installation),
-              key: const ValueKey('office-detection-message'),
-              textAlign: TextAlign.center,
-            ),
-            if (state == LibreOfficeState.damaged &&
-                installation.reason != null) ...[
+            _message(installation),
+            if (reason != null) ...[
               const SizedBox(height: 8),
+              // The failing check, worded from its reason code (the install
+              // help's words, tom_tool_installer_ui), its output a parameter.
               SelectableText(
-                installation.reason!,
+                reason,
                 key: const ValueKey('office-detection-reason'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -71,27 +149,50 @@ class TomOfficeDetectionView extends StatelessWidget {
               runSpacing: 8,
               alignment: WrapAlignment.center,
               children: [
-                if (showDownload && onOpenDownloadPage != null)
-                  TextButton(
-                    onPressed: onOpenDownloadPage,
-                    child: const Text('Download LibreOffice'),
+                if (showDownload && widget.onOpenDownloadPage != null)
+                  ?tomOfficeGradedButton(
+                    texts.grade('detection.downloadButton'),
+                    notPermitted,
+                    widget.onOpenDownloadPage,
+                    (onPressed) => TomTextButton(
+                      key: const ValueKey('office-download'),
+                      tomId: 'detection.downloadButton',
+                      onPressed: onPressed,
+                    ),
                   ),
-                if ((showDownload) && onChooseLibreOffice != null)
-                  OutlinedButton(
-                    onPressed: onChooseLibreOffice,
-                    child: const Text('Choose LibreOffice…'),
+                if (showDownload && widget.onChooseLibreOffice != null)
+                  ?tomOfficeGradedButton(
+                    texts.grade('detection.chooseLibreOfficeButton'),
+                    notPermitted,
+                    widget.onChooseLibreOffice,
+                    (onPressed) => TomOutlinedButton(
+                      key: const ValueKey('office-choose'),
+                      tomId: 'detection.chooseLibreOfficeButton',
+                      onPressed: onPressed,
+                    ),
                   ),
                 if (state == LibreOfficeState.quarantined &&
-                    onOpenLibreOffice != null)
-                  OutlinedButton(
-                    onPressed: onOpenLibreOffice,
-                    child: const Text('Open LibreOffice'),
+                    widget.onOpenLibreOffice != null)
+                  ?tomOfficeGradedButton(
+                    texts.grade('detection.openLibreOfficeButton'),
+                    notPermitted,
+                    widget.onOpenLibreOffice,
+                    (onPressed) => TomOutlinedButton(
+                      key: const ValueKey('office-open-libreoffice'),
+                      tomId: 'detection.openLibreOfficeButton',
+                      onPressed: onPressed,
+                    ),
                   ),
-                if (onCheckAgain != null)
-                  FilledButton(
-                    key: const ValueKey('office-check-again'),
-                    onPressed: onCheckAgain,
-                    child: const Text('Check again'),
+                if (widget.onCheckAgain != null)
+                  ?tomOfficeGradedButton(
+                    texts.grade('detection.checkAgainButton'),
+                    notPermitted,
+                    widget.onCheckAgain,
+                    (onPressed) => TomFilledButton(
+                      key: const ValueKey('office-check-again'),
+                      tomId: 'detection.checkAgainButton',
+                      onPressed: onPressed,
+                    ),
                   ),
               ],
             ),
@@ -103,10 +204,11 @@ class TomOfficeDetectionView extends StatelessWidget {
 }
 
 /// The masked password question (the password is never kept here beyond
-/// the field).
-class TomOfficePasswordPanel extends StatefulWidget {
+/// the field). Its words are `tom_office_editor`'s texts under the scope it
+/// is constructed in.
+class TomOfficePasswordPanel extends TomStatefulWidget {
   /// The panel for [request].
-  const TomOfficePasswordPanel({
+  TomOfficePasswordPanel({
     super.key,
     required this.name,
     required this.request,
@@ -124,11 +226,16 @@ class TomOfficePasswordPanel extends StatefulWidget {
   final ValueChanged<String?> onAnswer;
 
   @override
+  TomScope get constructionScope =>
+      tomOfficeEditorScopeFor(super.constructionScope);
+
+  @override
   State<TomOfficePasswordPanel> createState() => _TomOfficePasswordPanelState();
 }
 
-class _TomOfficePasswordPanelState extends State<TomOfficePasswordPanel> {
+class _TomOfficePasswordPanelState extends TomState<TomOfficePasswordPanel> {
   final _field = TextEditingController();
+  late final TomTexts texts = TomTexts(widget.constructionScope);
 
   @override
   void didUpdateWidget(TomOfficePasswordPanel old) {
@@ -149,8 +256,9 @@ class _TomOfficePasswordPanelState extends State<TomOfficePasswordPanel> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final r = widget.request;
+    final notPermitted = texts.text('common.notPermittedText.label');
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360),
@@ -161,31 +269,35 @@ class _TomOfficePasswordPanelState extends State<TomOfficePasswordPanel> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  r.toModify
-                      ? '${widget.name} needs a password to be edited.'
-                      : '${widget.name} is password-protected.',
-                ),
+                r.toModify
+                    ? TomText(
+                        tomId: 'password.editPasswordText',
+                        params: {'name': widget.name},
+                      )
+                    : TomText(
+                        tomId: 'password.openPasswordText',
+                        params: {'name': widget.name},
+                      ),
                 if (r.attempt > 1)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      'Wrong password. Try again.',
+                    child: TomText(
                       key: const ValueKey('office-password-wrong'),
+                      tomId: 'password.wrongPasswordText',
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),
                     ),
                   ),
                 const SizedBox(height: 12),
-                TextField(
+                TomTextField(
                   key: const ValueKey('office-password-field'),
+                  tomId: 'password.passwordField',
                   controller: _field,
                   obscureText: true,
                   autofocus: true,
                   enableSuggestions: false,
                   autocorrect: false,
-                  decoration: const InputDecoration(labelText: 'Password'),
                   onSubmitted: (_) => _submit(),
                 ),
                 const SizedBox(height: 12),
@@ -194,15 +306,36 @@ class _TomOfficePasswordPanelState extends State<TomOfficePasswordPanel> {
                   spacing: 8,
                   overflowAlignment: OverflowBarAlignment.end,
                   children: [
-                    TextButton(
-                      key: const ValueKey('office-password-cancel'),
-                      onPressed: () => widget.onAnswer(null),
-                      child: Text(r.toModify ? 'Open read-only' : 'Cancel'),
-                    ),
-                    FilledButton(
-                      key: const ValueKey('office-password-ok'),
-                      onPressed: _submit,
-                      child: const Text('Open'),
+                    ?(r.toModify
+                        ? tomOfficeGradedButton(
+                            texts.grade('password.openReadOnlyButton'),
+                            notPermitted,
+                            () => widget.onAnswer(null),
+                            (onPressed) => TomTextButton(
+                              key: const ValueKey('office-password-cancel'),
+                              tomId: 'password.openReadOnlyButton',
+                              onPressed: onPressed,
+                            ),
+                          )
+                        : tomOfficeGradedButton(
+                            texts.grade('common.cancelButton'),
+                            notPermitted,
+                            () => widget.onAnswer(null),
+                            (onPressed) => TomTextButton(
+                              key: const ValueKey('office-password-cancel'),
+                              tomId: 'common.cancelButton',
+                              onPressed: onPressed,
+                            ),
+                          )),
+                    ?tomOfficeGradedButton(
+                      texts.grade('password.openButton'),
+                      notPermitted,
+                      _submit,
+                      (onPressed) => TomFilledButton(
+                        key: const ValueKey('office-password-ok'),
+                        tomId: 'password.openButton',
+                        onPressed: onPressed,
+                      ),
                     ),
                   ],
                 ),
@@ -215,22 +348,37 @@ class _TomOfficePasswordPanelState extends State<TomOfficePasswordPanel> {
   }
 }
 
-/// The words for a read-only reason.
+/// The words for a read-only reason, in those of [texts] (default:
+/// `tom_office_editor`'s under the scope current now).
 String officeReadOnlyMessage(
   TomOfficeReadOnlyReason reason, {
   String? lockedBy,
-}) => switch (reason) {
-  TomOfficeReadOnlyReason.host => 'Opened read-only.',
-  TomOfficeReadOnlyReason.notWritable =>
-    'Read-only: the file cannot be written.',
-  TomOfficeReadOnlyReason.locked =>
-    'Read-only: ${lockedBy ?? 'another program'} has it '
-        'open.',
-  TomOfficeReadOnlyReason.passwordToModify =>
-    'Read-only: opened without the password to edit it.',
-  TomOfficeReadOnlyReason.passwordProtected =>
-    'Read-only: password-protected files are not saved in place.',
-};
+  TomTexts? texts,
+}) {
+  final words = texts ?? TomTexts(tomOfficeEditorScopeFor(TomScope.current));
+  return switch (reason) {
+    TomOfficeReadOnlyReason.host => words.text('readOnly.hostText.label'),
+    TomOfficeReadOnlyReason.notPermitted => words.text(
+      'common.notPermittedText.label',
+    ),
+    TomOfficeReadOnlyReason.notWritable => words.text(
+      'readOnly.notWritableText.label',
+    ),
+    TomOfficeReadOnlyReason.locked =>
+      lockedBy == null
+          ? words.text('readOnly.lockedText.label')
+          : words.text(
+              'readOnly.lockedByText.label',
+              params: {'holder': lockedBy},
+            ),
+    TomOfficeReadOnlyReason.passwordToModify => words.text(
+      'readOnly.passwordToModifyText.label',
+    ),
+    TomOfficeReadOnlyReason.passwordProtected => words.text(
+      'readOnly.passwordProtectedText.label',
+    ),
+  };
+}
 
 /// A bar above the document.
 class TomOfficeBar extends StatelessWidget {
@@ -288,10 +436,12 @@ class TomOfficeBar extends StatelessWidget {
   }
 }
 
-/// A centred message with one action (the stopped and failed views).
-class TomOfficeMessageView extends StatelessWidget {
+/// A centred message with one action (the stopped and failed views). The
+/// message, its detail and the button's label are given in their words;
+/// without a label the button says `common.okButton`'s.
+class TomOfficeMessageView extends TomStatelessWidget {
   /// The view.
-  const TomOfficeMessageView({
+  TomOfficeMessageView({
     super.key,
     required this.message,
     this.detail,
@@ -316,7 +466,7 @@ class TomOfficeMessageView extends StatelessWidget {
   final List<Widget> actions;
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget buildContent(BuildContext context) => Center(
     child: Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -340,10 +490,15 @@ class TomOfficeMessageView extends StatelessWidget {
               children: [
                 ...actions,
                 if (onAction != null)
-                  FilledButton(
-                    onPressed: onAction,
-                    child: Text(actionLabel ?? 'OK'),
-                  ),
+                  actionLabel == null
+                      ? TomFilledButton(
+                          tomId: 'common.okButton',
+                          onPressed: onAction,
+                        )
+                      : FilledButton(
+                          onPressed: onAction,
+                          child: Text(actionLabel!),
+                        ),
               ],
             ),
           ],

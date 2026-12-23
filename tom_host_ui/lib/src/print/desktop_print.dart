@@ -5,6 +5,9 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
+
 import 'print_html.dart';
 
 /// Hands [html] to the platform's own print pipeline — a [TomPrintHtml].
@@ -19,8 +22,11 @@ import 'print_html.dart';
 /// it here is a race whose loser is a blank print preview. It lands in the
 /// OS scratch directory, which is the OS's to reclaim.
 ///
-/// Answers where the job went, or null when the handoff failed.
+/// Answers where the job went, or null when the handoff failed — in the words
+/// of the scope the call starts in, where the application mounts the package
+/// (the workspace guideline `i18n.md`).
 Future<String?> tomPrintHtmlWithPlatform(String jobTitle, String html) async {
+  final texts = TomTexts(TomScope.current);
   final opener = switch (Platform.operatingSystem) {
     'macos' => ('open', <String>[]),
     'windows' => ('cmd', <String>['/c', 'start', '']),
@@ -32,7 +38,7 @@ Future<String?> tomPrintHtmlWithPlatform(String jobTitle, String html) async {
     await file.writeAsString(html, encoding: utf8, flush: true);
     final result = await Process.run(opener.$1, [...opener.$2, file.path]);
     if (result.exitCode != 0) return null;
-    return 'your browser — print or save as PDF from there';
+    return texts.text('print.platformDestinationText.label');
   } on ProcessException {
     return null;
   } on FileSystemException {

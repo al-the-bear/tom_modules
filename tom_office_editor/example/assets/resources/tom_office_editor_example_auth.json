@@ -1,0 +1,587 @@
+{
+  "catalogue": {
+    "tom_office_editor": {
+      "common": {
+        "cancelButton": {},
+        "okButton": {},
+        "saveAsCopyButton": {
+          "tags": [
+            "export"
+          ]
+        }
+      },
+      "editor": {
+        "officeEditor": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "detection": {
+        "downloadButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "chooseLibreOfficeButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "openLibreOfficeButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "checkAgainButton": {}
+      },
+      "password": {
+        "passwordField": {
+          "tags": [
+            "secret"
+          ]
+        },
+        "openReadOnlyButton": {},
+        "openButton": {
+          "tags": [
+            "secret"
+          ]
+        }
+      },
+      "untested": {
+        "dismissButton": {}
+      },
+      "recovery": {
+        "restoreButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "discardButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
+      },
+      "copy": {
+        "saveCopyDialog": {
+          "tags": [
+            "export"
+          ]
+        },
+        "withoutPasswordButton": {
+          "tags": [
+            "export"
+          ]
+        },
+        "withPasswordButton": {
+          "tags": [
+            "export"
+          ]
+        }
+      },
+      "conflict": {
+        "keepMineButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "takeTheirsButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "keepMineDialog": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "replaceButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
+      },
+      "stopped": {
+        "restoreButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "reopenButton": {},
+        "reopenWithoutButton": {
+          "tags": [
+            "destructive"
+          ]
+        }
+      },
+      "failed": {
+        "tryAgainButton": {}
+      },
+      "find": {
+        "querySearchField": {},
+        "previousIconButton": {},
+        "nextIconButton": {},
+        "closeIconButton": {}
+      },
+      "status": {
+        "dialogModeSelect": {},
+        "zoomSelect": {}
+      },
+      "window": {
+        "closeIconButton": {}
+      },
+      "ribbon": {
+        "tabs": {
+          "homeButton": {},
+          "insertButton": {},
+          "layoutButton": {},
+          "reviewButton": {},
+          "viewButton": {},
+          "dataButton": {}
+        },
+        "controls": {
+          "pasteIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "cutIconButton": {
+            "tags": [
+              "edit",
+              "export"
+            ]
+          },
+          "copyIconButton": {
+            "tags": [
+              "export"
+            ]
+          },
+          "fontNameSelect": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "fontSizeSelect": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "boldIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "italicIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "underlineIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "strikethroughIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "superscriptIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "subscriptIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "fontColourIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "fontColourMenuIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "alignLeftIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "alignCentreIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "alignRightIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "justifyIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "bulletsIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "numberingIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "paragraphDialogIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "findIconButton": {},
+          "hyperlinkIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "zoomOutIconButton": {},
+          "zoomInIconButton": {},
+          "spellingIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "highlightIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "highlightMenuIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "clearFormattingIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "characterDialogIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "indentMoreIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "indentLessIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "lineSpacingSelect": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "paragraphStyleSelect": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "imageIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "pageBreakIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "specialCharacterIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "pageNumberIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "headerIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "footerIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "pageStyleIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "orientationIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "wordCountIconButton": {},
+          "trackChangesIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "acceptChangeIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "rejectChangeIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "formattingMarksIconButton": {},
+          "webLayoutIconButton": {},
+          "printLayoutIconButton": {},
+          "backgroundColourIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "backgroundColourMenuIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "alignTopIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "alignMiddleIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "alignBottomIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "wrapTextIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "numberStandardIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "numberCurrencyIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "numberPercentIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "decimalsMoreIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "decimalsLessIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "formatCellsIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "insertRowsIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "insertColumnsIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "deleteRowsIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "deleteColumnsIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "functionIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "chartIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "commentIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "freezePanesIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "rowHeightIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "columnWidthIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "insertSheetIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "deleteSheetIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "renameSheetIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "sortAscendingIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "sortDescendingIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "sortDialogIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "autoFilterIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "validityIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "gridLinesIconButton": {},
+          "headersIconButton": {},
+          "newSlideIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "duplicateSlideIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "slideLayoutSelect": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "textBoxIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "tableIconButton": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "colourPicker": {
+          "automaticButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "customColourButton": {
+            "tags": [
+              "edit"
+            ]
+          }
+        }
+      }
+    },
+    "tom_tool_installer_ui": {
+      "installHelp": {
+        "installButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "downloadPageButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "checkAgainButton": {}
+      },
+      "run": {
+        "stopButton": {}
+      },
+      "confirm": {
+        "installDialog": {},
+        "readTermsButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "cancelButton": {},
+        "acceptButton": {
+          "tags": [
+            "external"
+          ]
+        }
+      }
+    }
+  }
+}

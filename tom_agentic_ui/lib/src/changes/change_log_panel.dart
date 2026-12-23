@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
+import '../agentic_ui_scope.dart';
 import 'change_entry.dart';
 import 'change_log.dart';
 
@@ -9,7 +13,13 @@ import 'change_log.dart';
 /// Selecting a row raises [onSelect] so the host can open the three-way
 /// [ChangeReviewPanel] for that entry. The panel is pure UI: it renders over a
 /// [ChangeLog] and owns no document state.
-class ChangeLogPanel extends StatelessWidget {
+///
+/// Its words are `tom_agentic_ui`'s texts (section `changes`), read under the
+/// scope the panel is constructed in; its grade is the element
+/// `changes.changeLogPanel` there: `none` draws nothing. Selecting a row
+/// only opens its review, so it stays possible below `full`; the review
+/// panel grades the pick.
+class ChangeLogPanel extends TomStatelessWidget {
   /// The change log to render.
   final ChangeLog log;
 
@@ -19,49 +29,58 @@ class ChangeLogPanel extends StatelessWidget {
   /// Raised when the user taps an entry row.
   final ValueChanged<ChangeEntry> onSelect;
 
-  const ChangeLogPanel({
+  ChangeLogPanel({
     super.key,
     required this.log,
     required this.onSelect,
     this.selected,
   });
 
+  /// The scope the panel reads its texts and grades under.
+  final TomScope _scope = tomAgenticUiScopeFor(TomScope.current);
+
+  late final TomTexts _texts = TomTexts(_scope);
+
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
+    if (!_texts.grade('changes.changeLogPanel').isVisible) {
+      return const SizedBox.shrink();
+    }
     return ListenableBuilder(
       listenable: log,
-      builder: (context, _) {
+      builder: (context, _) => _scope.runInScope(() {
         if (log.isEmpty) {
-          return const Center(
+          return Center(
             child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('No agent changes since the last save.'),
+              padding: const EdgeInsets.all(16),
+              child: TomText(tomId: 'changes.emptyText'),
             ),
           );
         }
         final groups = log.groups;
         return ListView.builder(
           itemCount: groups.length,
-          itemBuilder: (context, i) {
+          itemBuilder: (context, i) => _scope.runInScope(() {
             final group = groups[i];
-            return ExpansionTile(
+            return TomExpansionTile(
               key: ValueKey(group.turnId),
+              tomId: 'changes.turnTile',
+              params: {'turn': group.turnId, 'count': group.entries.length},
               initiallyExpanded: true,
-              title: Text('Turn ${group.turnId}  ·  ${group.entries.length}'),
               children: [
                 for (final entry in group.entries.reversed)
                   ListTile(
                     dense: true,
                     selected: entry.id == selected?.id,
                     title: Text(entry.sectionId),
-                    subtitle: Text(entry.summary),
+                    subtitle: Text(entry.summary(_texts)),
                     onTap: () => onSelect(entry),
                   ),
               ],
             );
-          },
+          }),
         );
-      },
+      }),
     );
   }
 }

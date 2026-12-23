@@ -36,13 +36,15 @@ String _escape(String s) => s.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
 /// One control of the ribbon.
 @immutable
 sealed class RibbonControl {
-  const RibbonControl(this.id, this.label, this.icon);
+  const RibbonControl(this.id, this.icon, {required this.tomId});
 
   /// A stable id (`bold`, `fontColour`): the control's key in tests.
   final String id;
 
-  /// What it says (its tooltip).
-  final String label;
+  /// Its element in `tom_office_editor`'s texts and authorization
+  /// (`ribbon.controls.boldIconButton`): what it says (its tooltip) and its
+  /// grade.
+  final String tomId;
 
   /// Its icon.
   final IconData icon;
@@ -54,9 +56,9 @@ final class RibbonCommand extends RibbonControl {
   /// A command button.
   const RibbonCommand(
     super.id,
-    super.label,
     super.icon,
     this.command, {
+    required super.tomId,
     this.args = '',
     this.toggle = false,
     this.dialog = false,
@@ -99,9 +101,9 @@ final class RibbonChoice extends RibbonControl {
   /// A dropdown.
   const RibbonChoice(
     super.id,
-    super.label,
     super.icon,
     this.command, {
+    required super.tomId,
     required this.source,
     required this.args,
     this.entries = const [],
@@ -117,11 +119,30 @@ final class RibbonChoice extends RibbonControl {
   /// The arguments for an entry's value.
   final String Function(String value) args;
 
-  /// Fixed entries: (value, label).
-  final List<(String, String)> entries;
+  /// Fixed entries.
+  final List<RibbonEntry> entries;
 
   /// Its width.
   final double width;
+}
+
+/// A fixed entry of a [RibbonChoice]: its value and what it says, an
+/// element of `tom_office_editor`'s texts ([tomId], an `Option`) or a
+/// [label] that is no word (a line spacing's `1.5`).
+@immutable
+final class RibbonEntry {
+  /// An entry.
+  const RibbonEntry(this.value, {this.tomId, this.label})
+    : assert((tomId == null) != (label == null));
+
+  /// The value the choice's command takes.
+  final String value;
+
+  /// Its element (`ribbon.layouts.blankOption`), or `null`.
+  final String? tomId;
+
+  /// Its label when it is no word, or `null`.
+  final String? label;
 }
 
 /// A colour split button: the main part applies the last colour, the arrow
@@ -130,13 +151,17 @@ final class RibbonColour extends RibbonControl {
   /// A colour button.
   const RibbonColour(
     super.id,
-    super.label,
     super.icon,
     this.command,
     this.argument, {
+    required super.tomId,
+    required this.menuTomId,
     required this.initial,
     required this.customDialog,
   });
+
+  /// The arrow's element (`ribbon.controls.fontColourMenuIconButton`).
+  final String menuTomId;
 
   /// The UNO command, e.g. `.uno:Color`.
   final String command;
@@ -176,7 +201,7 @@ enum RibbonLocalAction {
 /// A control the editor handles itself.
 final class RibbonLocal extends RibbonControl {
   /// A local control.
-  const RibbonLocal(super.id, super.label, super.icon, this.action);
+  const RibbonLocal(super.id, super.icon, this.action, {required super.tomId});
 
   /// What it does.
   final RibbonLocalAction action;
@@ -186,10 +211,10 @@ final class RibbonLocal extends RibbonControl {
 @immutable
 final class RibbonGroup {
   /// A group.
-  const RibbonGroup(this.label, this.controls);
+  const RibbonGroup(this.controls, {required this.tomId});
 
-  /// Its caption.
-  final String label;
+  /// Its caption's element (`ribbon.groups.fontText`).
+  final String tomId;
 
   /// Its controls.
   final List<RibbonControl> controls;
@@ -199,10 +224,13 @@ final class RibbonGroup {
 @immutable
 final class RibbonTab {
   /// A tab.
-  const RibbonTab(this.label, this.groups);
+  const RibbonTab(this.id, this.groups, {required this.tomId});
 
-  /// Its label.
-  final String label;
+  /// A stable id (`home`): the tab's key (`ribbon-tab-home`).
+  final String id;
+
+  /// Its button's element (`ribbon.tabs.homeButton`).
+  final String tomId;
 
   /// Its groups.
   final List<RibbonGroup> groups;
@@ -210,10 +238,25 @@ final class RibbonTab {
 
 // ---------------------------------------------------------------- controls
 
-const _clipboard = RibbonGroup('Clipboard', [
-  RibbonLocal('paste', 'Paste', Icons.content_paste, RibbonLocalAction.paste),
-  RibbonLocal('cut', 'Cut', Icons.content_cut, RibbonLocalAction.cut),
-  RibbonLocal('copy', 'Copy', Icons.content_copy, RibbonLocalAction.copy),
+const _clipboard = RibbonGroup(tomId: 'ribbon.groups.clipboardText', [
+  RibbonLocal(
+    'paste',
+    tomId: 'ribbon.controls.pasteIconButton',
+    Icons.content_paste,
+    RibbonLocalAction.paste,
+  ),
+  RibbonLocal(
+    'cut',
+    tomId: 'ribbon.controls.cutIconButton',
+    Icons.content_cut,
+    RibbonLocalAction.cut,
+  ),
+  RibbonLocal(
+    'copy',
+    tomId: 'ribbon.controls.copyIconButton',
+    Icons.content_copy,
+    RibbonLocalAction.copy,
+  ),
 ]);
 
 String _fontArgs(String v) =>
@@ -224,7 +267,7 @@ String _sizeArgs(String v) =>
 
 final _fontName = RibbonChoice(
   'fontName',
-  'Font',
+  tomId: 'ribbon.controls.fontNameSelect',
   Icons.font_download_outlined,
   '.uno:CharFontName',
   source: RibbonChoiceSource.fonts,
@@ -234,7 +277,7 @@ final _fontName = RibbonChoice(
 
 final _fontSize = RibbonChoice(
   'fontSize',
-  'Size',
+  tomId: 'ribbon.controls.fontSizeSelect',
   Icons.format_size,
   '.uno:FontHeight',
   source: RibbonChoiceSource.sizes,
@@ -244,42 +287,42 @@ final _fontSize = RibbonChoice(
 
 const _bold = RibbonCommand(
   'bold',
-  'Bold',
+  tomId: 'ribbon.controls.boldIconButton',
   Icons.format_bold,
   '.uno:Bold',
   toggle: true,
 );
 const _italic = RibbonCommand(
   'italic',
-  'Italic',
+  tomId: 'ribbon.controls.italicIconButton',
   Icons.format_italic,
   '.uno:Italic',
   toggle: true,
 );
 const _underline = RibbonCommand(
   'underline',
-  'Underline',
+  tomId: 'ribbon.controls.underlineIconButton',
   Icons.format_underline,
   '.uno:Underline',
   toggle: true,
 );
 const _strike = RibbonCommand(
   'strikethrough',
-  'Strikethrough',
+  tomId: 'ribbon.controls.strikethroughIconButton',
   Icons.format_strikethrough,
   '.uno:Strikeout',
   toggle: true,
 );
 const _superscript = RibbonCommand(
   'superscript',
-  'Superscript',
+  tomId: 'ribbon.controls.superscriptIconButton',
   Icons.superscript,
   '.uno:SuperScript',
   toggle: true,
 );
 const _subscript = RibbonCommand(
   'subscript',
-  'Subscript',
+  tomId: 'ribbon.controls.subscriptIconButton',
   Icons.subscript,
   '.uno:SubScript',
   toggle: true,
@@ -287,7 +330,8 @@ const _subscript = RibbonCommand(
 
 RibbonColour _fontColour(String dialog) => RibbonColour(
   'fontColour',
-  'Font colour',
+  tomId: 'ribbon.controls.fontColourIconButton',
+  menuTomId: 'ribbon.controls.fontColourMenuIconButton',
   Icons.format_color_text,
   '.uno:Color',
   'Color',
@@ -297,56 +341,56 @@ RibbonColour _fontColour(String dialog) => RibbonColour(
 
 const _alignLeft = RibbonCommand(
   'alignLeft',
-  'Align left',
+  tomId: 'ribbon.controls.alignLeftIconButton',
   Icons.format_align_left,
   '.uno:LeftPara',
   toggle: true,
 );
 const _alignCentre = RibbonCommand(
   'alignCentre',
-  'Centre',
+  tomId: 'ribbon.controls.alignCentreIconButton',
   Icons.format_align_center,
   '.uno:CenterPara',
   toggle: true,
 );
 const _alignRight = RibbonCommand(
   'alignRight',
-  'Align right',
+  tomId: 'ribbon.controls.alignRightIconButton',
   Icons.format_align_right,
   '.uno:RightPara',
   toggle: true,
 );
 const _justify = RibbonCommand(
   'justify',
-  'Justified',
+  tomId: 'ribbon.controls.justifyIconButton',
   Icons.format_align_justify,
   '.uno:JustifyPara',
   toggle: true,
 );
 const _bullets = RibbonCommand(
   'bullets',
-  'Bullets',
+  tomId: 'ribbon.controls.bulletsIconButton',
   Icons.format_list_bulleted,
   '.uno:DefaultBullet',
   toggle: true,
 );
 const _numbering = RibbonCommand(
   'numbering',
-  'Numbering',
+  tomId: 'ribbon.controls.numberingIconButton',
   Icons.format_list_numbered,
   '.uno:DefaultNumbering',
   toggle: true,
 );
 const _paragraphDialog = RibbonCommand(
   'paragraphDialog',
-  'Paragraph…',
+  tomId: 'ribbon.controls.paragraphDialogIconButton',
   Icons.notes,
   '.uno:ParagraphDialog',
   dialog: true,
 );
 const _find = RibbonCommand(
   'find',
-  'Find & Replace…',
+  tomId: 'ribbon.controls.findIconButton',
   Icons.find_replace,
   '.uno:SearchDialog',
   dialog: true,
@@ -354,18 +398,28 @@ const _find = RibbonCommand(
 );
 const _hyperlink = RibbonCommand(
   'hyperlink',
-  'Hyperlink…',
+  tomId: 'ribbon.controls.hyperlinkIconButton',
   Icons.link,
   '.uno:HyperlinkDialog',
   dialog: true,
 );
-const _zoom = RibbonGroup('Zoom', [
-  RibbonLocal('zoomOut', 'Zoom out', Icons.zoom_out, RibbonLocalAction.zoomOut),
-  RibbonLocal('zoomIn', 'Zoom in', Icons.zoom_in, RibbonLocalAction.zoomIn),
+const _zoom = RibbonGroup(tomId: 'ribbon.groups.zoomText', [
+  RibbonLocal(
+    'zoomOut',
+    tomId: 'ribbon.controls.zoomOutIconButton',
+    Icons.zoom_out,
+    RibbonLocalAction.zoomOut,
+  ),
+  RibbonLocal(
+    'zoomIn',
+    tomId: 'ribbon.controls.zoomInIconButton',
+    Icons.zoom_in,
+    RibbonLocalAction.zoomIn,
+  ),
 ]);
 const _spelling = RibbonCommand(
   'spelling',
-  'Spelling…',
+  tomId: 'ribbon.controls.spellingIconButton',
   Icons.spellcheck,
   '.uno:SpellDialog',
   dialog: true,
@@ -373,28 +427,28 @@ const _spelling = RibbonCommand(
 
 /// Writer's line spacings.
 const kLineSpacings = [
-  ('.uno:SpacePara1', '1'),
-  ('.uno:SpacePara15', '1.5'),
-  ('.uno:SpacePara2', '2'),
+  RibbonEntry('.uno:SpacePara1', label: '1'),
+  RibbonEntry('.uno:SpacePara15', label: '1.5'),
+  RibbonEntry('.uno:SpacePara2', label: '2'),
 ];
 
 /// Impress's slide layouts (`.uno:AssignLayout`, `WhatLayout`: the
 /// AutoLayout numbers).
 const kSlideLayouts = [
-  ('20', 'Blank'),
-  ('0', 'Title slide'),
-  ('1', 'Title, content'),
-  ('3', 'Title, 2 contents'),
-  ('19', 'Title only'),
-  ('32', 'Centred text'),
+  RibbonEntry('20', tomId: 'ribbon.layouts.blankOption'),
+  RibbonEntry('0', tomId: 'ribbon.layouts.titleSlideOption'),
+  RibbonEntry('1', tomId: 'ribbon.layouts.titleContentOption'),
+  RibbonEntry('3', tomId: 'ribbon.layouts.titleTwoContentsOption'),
+  RibbonEntry('19', tomId: 'ribbon.layouts.titleOnlyOption'),
+  RibbonEntry('32', tomId: 'ribbon.layouts.centredTextOption'),
 ];
 
 // -------------------------------------------------------------- the tabs
 
 List<RibbonTab> _text() => [
-  RibbonTab('Home', [
+  RibbonTab('home', tomId: 'ribbon.tabs.homeButton', [
     _clipboard,
-    RibbonGroup('Font', [
+    RibbonGroup(tomId: 'ribbon.groups.fontText', [
       _fontName,
       _fontSize,
       _bold,
@@ -406,7 +460,8 @@ List<RibbonTab> _text() => [
       _fontColour('.uno:FontDialog'),
       const RibbonColour(
         'highlight',
-        'Highlighting',
+        tomId: 'ribbon.controls.highlightIconButton',
+        menuTomId: 'ribbon.controls.highlightMenuIconButton',
         Icons.border_color,
         '.uno:CharBackColor',
         'CharBackColor',
@@ -415,19 +470,19 @@ List<RibbonTab> _text() => [
       ),
       const RibbonCommand(
         'clearFormatting',
-        'Clear formatting',
+        tomId: 'ribbon.controls.clearFormattingIconButton',
         Icons.format_clear,
         '.uno:ResetAttributes',
       ),
       const RibbonCommand(
         'characterDialog',
-        'Character…',
+        tomId: 'ribbon.controls.characterDialogIconButton',
         Icons.text_format,
         '.uno:FontDialog',
         dialog: true,
       ),
     ]),
-    RibbonGroup('Paragraph', [
+    RibbonGroup(tomId: 'ribbon.groups.paragraphText', [
       _alignLeft,
       _alignCentre,
       _alignRight,
@@ -436,19 +491,19 @@ List<RibbonTab> _text() => [
       _numbering,
       const RibbonCommand(
         'indentMore',
-        'Increase indent',
+        tomId: 'ribbon.controls.indentMoreIconButton',
         Icons.format_indent_increase,
         '.uno:IncrementIndent',
       ),
       const RibbonCommand(
         'indentLess',
-        'Decrease indent',
+        tomId: 'ribbon.controls.indentLessIconButton',
         Icons.format_indent_decrease,
         '.uno:DecrementIndent',
       ),
       RibbonChoice(
         'lineSpacing',
-        'Line spacing',
+        tomId: 'ribbon.controls.lineSpacingSelect',
         Icons.format_line_spacing,
         '',
         source: RibbonChoiceSource.fixed,
@@ -458,10 +513,10 @@ List<RibbonTab> _text() => [
       ),
       _paragraphDialog,
     ]),
-    RibbonGroup('Styles', [
+    RibbonGroup(tomId: 'ribbon.groups.stylesText', [
       RibbonChoice(
         'paragraphStyle',
-        'Paragraph style',
+        tomId: 'ribbon.controls.paragraphStyleSelect',
         Icons.style,
         '.uno:StyleApply',
         source: RibbonChoiceSource.paragraphStyles,
@@ -472,41 +527,41 @@ List<RibbonTab> _text() => [
         width: 170,
       ),
     ]),
-    const RibbonGroup('Editing', [_find]),
+    const RibbonGroup(tomId: 'ribbon.groups.editingText', [_find]),
   ]),
-  const RibbonTab('Insert', [
-    RibbonGroup('Insert', [
+  const RibbonTab('insert', tomId: 'ribbon.tabs.insertButton', [
+    RibbonGroup(tomId: 'ribbon.groups.insertText', [
       RibbonLocal(
         'image',
-        'Image…',
+        tomId: 'ribbon.controls.imageIconButton',
         Icons.image_outlined,
         RibbonLocalAction.insertImage,
       ),
       _hyperlink,
       RibbonCommand(
         'pageBreak',
-        'Page break',
+        tomId: 'ribbon.controls.pageBreakIconButton',
         Icons.insert_page_break,
         '.uno:InsertPagebreak',
       ),
       RibbonCommand(
         'specialCharacter',
-        'Special character…',
+        tomId: 'ribbon.controls.specialCharacterIconButton',
         Icons.emoji_symbols,
         '.uno:InsertSymbol',
         dialog: true,
       ),
       RibbonCommand(
         'pageNumber',
-        'Page number',
+        tomId: 'ribbon.controls.pageNumberIconButton',
         Icons.numbers,
         '.uno:InsertPageNumberField',
       ),
     ]),
-    RibbonGroup('Header & Footer', [
+    RibbonGroup(tomId: 'ribbon.groups.headerFooterText', [
       RibbonCommand(
         'header',
-        'Header',
+        tomId: 'ribbon.controls.headerIconButton',
         Icons.vertical_align_top,
         '.uno:InsertPageHeader',
         args:
@@ -515,7 +570,7 @@ List<RibbonTab> _text() => [
       ),
       RibbonCommand(
         'footer',
-        'Footer',
+        tomId: 'ribbon.controls.footerIconButton',
         Icons.vertical_align_bottom,
         '.uno:InsertPageFooter',
         args:
@@ -524,69 +579,69 @@ List<RibbonTab> _text() => [
       ),
     ]),
   ]),
-  const RibbonTab('Layout', [
-    RibbonGroup('Page', [
+  const RibbonTab('layout', tomId: 'ribbon.tabs.layoutButton', [
+    RibbonGroup(tomId: 'ribbon.groups.pageText', [
       RibbonCommand(
         'pageStyle',
-        'Page style…',
+        tomId: 'ribbon.controls.pageStyleIconButton',
         Icons.description_outlined,
         '.uno:PageDialog',
         dialog: true,
       ),
       RibbonCommand(
         'orientation',
-        'Orientation',
+        tomId: 'ribbon.controls.orientationIconButton',
         Icons.screen_rotation_alt,
         '.uno:Orientation',
       ),
     ]),
   ]),
-  const RibbonTab('Review', [
-    RibbonGroup('Proofing', [
+  const RibbonTab('review', tomId: 'ribbon.tabs.reviewButton', [
+    RibbonGroup(tomId: 'ribbon.groups.proofingText', [
       RibbonCommand(
         'spelling',
-        'Spelling…',
+        tomId: 'ribbon.controls.spellingIconButton',
         Icons.spellcheck,
         '.uno:SpellingAndGrammarDialog',
         dialog: true,
       ),
       RibbonCommand(
         'wordCount',
-        'Word count…',
+        tomId: 'ribbon.controls.wordCountIconButton',
         Icons.numbers,
         '.uno:WordCountDialog',
         dialog: true,
         edits: false,
       ),
     ]),
-    RibbonGroup('Changes', [
+    RibbonGroup(tomId: 'ribbon.groups.changesText', [
       RibbonCommand(
         'trackChanges',
-        'Track changes',
+        tomId: 'ribbon.controls.trackChangesIconButton',
         Icons.track_changes,
         '.uno:TrackChanges',
         toggle: true,
       ),
       RibbonCommand(
         'acceptChange',
-        'Accept change',
+        tomId: 'ribbon.controls.acceptChangeIconButton',
         Icons.check,
         '.uno:AcceptTrackedChange',
       ),
       RibbonCommand(
         'rejectChange',
-        'Reject change',
+        tomId: 'ribbon.controls.rejectChangeIconButton',
         Icons.close,
         '.uno:RejectTrackedChange',
       ),
     ]),
   ]),
-  const RibbonTab('View', [
+  const RibbonTab('view', tomId: 'ribbon.tabs.viewButton', [
     _zoom,
-    RibbonGroup('Show', [
+    RibbonGroup(tomId: 'ribbon.groups.showText', [
       RibbonCommand(
         'formattingMarks',
-        'Formatting marks',
+        tomId: 'ribbon.controls.formattingMarksIconButton',
         Icons.subject,
         '.uno:ControlCodes',
         toggle: true,
@@ -594,14 +649,14 @@ List<RibbonTab> _text() => [
       ),
       RibbonCommand(
         'webLayout',
-        'Web layout',
+        tomId: 'ribbon.controls.webLayoutIconButton',
         Icons.web,
         '.uno:BrowseView',
         edits: false,
       ),
       RibbonCommand(
         'printLayout',
-        'Print layout',
+        tomId: 'ribbon.controls.printLayoutIconButton',
         Icons.print_outlined,
         '.uno:PrintLayout',
         edits: false,
@@ -611,9 +666,9 @@ List<RibbonTab> _text() => [
 ];
 
 List<RibbonTab> _sheet() => [
-  RibbonTab('Home', [
+  RibbonTab('home', tomId: 'ribbon.tabs.homeButton', [
     _clipboard,
-    RibbonGroup('Font', [
+    RibbonGroup(tomId: 'ribbon.groups.fontText', [
       _fontName,
       _fontSize,
       _bold,
@@ -625,7 +680,8 @@ List<RibbonTab> _sheet() => [
       _fontColour('.uno:FormatCellDialog'),
       const RibbonColour(
         'backgroundColour',
-        'Background colour',
+        tomId: 'ribbon.controls.backgroundColourIconButton',
+        menuTomId: 'ribbon.controls.backgroundColourMenuIconButton',
         Icons.format_color_fill,
         '.uno:BackgroundColor',
         'BackgroundColor',
@@ -633,240 +689,240 @@ List<RibbonTab> _sheet() => [
         customDialog: '.uno:FormatCellDialog',
       ),
     ]),
-    const RibbonGroup('Alignment', [
+    const RibbonGroup(tomId: 'ribbon.groups.alignmentText', [
       RibbonCommand(
         'alignLeft',
-        'Align left',
+        tomId: 'ribbon.controls.alignLeftIconButton',
         Icons.format_align_left,
         '.uno:AlignLeft',
         toggle: true,
       ),
       RibbonCommand(
         'alignCentre',
-        'Centre',
+        tomId: 'ribbon.controls.alignCentreIconButton',
         Icons.format_align_center,
         '.uno:AlignHorizontalCenter',
         toggle: true,
       ),
       RibbonCommand(
         'alignRight',
-        'Align right',
+        tomId: 'ribbon.controls.alignRightIconButton',
         Icons.format_align_right,
         '.uno:AlignRight',
         toggle: true,
       ),
       RibbonCommand(
         'alignTop',
-        'Align top',
+        tomId: 'ribbon.controls.alignTopIconButton',
         Icons.vertical_align_top,
         '.uno:AlignTop',
       ),
       RibbonCommand(
         'alignMiddle',
-        'Align middle',
+        tomId: 'ribbon.controls.alignMiddleIconButton',
         Icons.vertical_align_center,
         '.uno:AlignVCenter',
       ),
       RibbonCommand(
         'alignBottom',
-        'Align bottom',
+        tomId: 'ribbon.controls.alignBottomIconButton',
         Icons.vertical_align_bottom,
         '.uno:AlignBottom',
       ),
       RibbonCommand(
         'wrapText',
-        'Wrap text',
+        tomId: 'ribbon.controls.wrapTextIconButton',
         Icons.wrap_text,
         '.uno:WrapText',
         toggle: true,
       ),
     ]),
-    const RibbonGroup('Number', [
+    const RibbonGroup(tomId: 'ribbon.groups.numberText', [
       RibbonCommand(
         'numberStandard',
-        'General',
+        tomId: 'ribbon.controls.numberStandardIconButton',
         Icons.tag,
         '.uno:NumberFormatStandard',
       ),
       RibbonCommand(
         'numberCurrency',
-        'Currency',
+        tomId: 'ribbon.controls.numberCurrencyIconButton',
         Icons.attach_money,
         '.uno:NumberFormatCurrency',
         toggle: true,
       ),
       RibbonCommand(
         'numberPercent',
-        'Percent',
+        tomId: 'ribbon.controls.numberPercentIconButton',
         Icons.percent,
         '.uno:NumberFormatPercent',
         toggle: true,
       ),
       RibbonCommand(
         'decimalsMore',
-        'Add decimal place',
+        tomId: 'ribbon.controls.decimalsMoreIconButton',
         Icons.exposure_plus_1,
         '.uno:NumberFormatIncDecimals',
       ),
       RibbonCommand(
         'decimalsLess',
-        'Delete decimal place',
+        tomId: 'ribbon.controls.decimalsLessIconButton',
         Icons.exposure_neg_1,
         '.uno:NumberFormatDecDecimals',
       ),
       RibbonCommand(
         'formatCells',
-        'Format Cells…',
+        tomId: 'ribbon.controls.formatCellsIconButton',
         Icons.grid_on,
         '.uno:FormatCellDialog',
         dialog: true,
       ),
     ]),
-    const RibbonGroup('Cells', [
+    const RibbonGroup(tomId: 'ribbon.groups.cellsText', [
       RibbonCommand(
         'insertRows',
-        'Insert rows below',
+        tomId: 'ribbon.controls.insertRowsIconButton',
         Icons.table_rows_outlined,
         '.uno:InsertRowsAfter',
       ),
       RibbonCommand(
         'insertColumns',
-        'Insert columns right',
+        tomId: 'ribbon.controls.insertColumnsIconButton',
         Icons.view_column_outlined,
         '.uno:InsertColumnsAfter',
       ),
       RibbonCommand(
         'deleteRows',
-        'Delete rows',
+        tomId: 'ribbon.controls.deleteRowsIconButton',
         Icons.playlist_remove,
         '.uno:DeleteRows',
       ),
       RibbonCommand(
         'deleteColumns',
-        'Delete columns',
+        tomId: 'ribbon.controls.deleteColumnsIconButton',
         Icons.remove_circle_outline,
         '.uno:DeleteColumns',
       ),
       _find,
     ]),
   ]),
-  const RibbonTab('Insert', [
-    RibbonGroup('Insert', [
+  const RibbonTab('insert', tomId: 'ribbon.tabs.insertButton', [
+    RibbonGroup(tomId: 'ribbon.groups.insertText', [
       RibbonCommand(
         'function',
-        'Function…',
+        tomId: 'ribbon.controls.functionIconButton',
         Icons.functions,
         '.uno:FunctionDialog',
         dialog: true,
       ),
       RibbonCommand(
         'chart',
-        'Chart…',
+        tomId: 'ribbon.controls.chartIconButton',
         Icons.bar_chart,
         '.uno:InsertObjectChart',
         dialog: true,
       ),
       RibbonCommand(
         'comment',
-        'Comment',
+        tomId: 'ribbon.controls.commentIconButton',
         Icons.comment_outlined,
         '.uno:InsertAnnotation',
       ),
       _hyperlink,
     ]),
   ]),
-  const RibbonTab('Layout', [
-    RibbonGroup('Sheet', [
+  const RibbonTab('layout', tomId: 'ribbon.tabs.layoutButton', [
+    RibbonGroup(tomId: 'ribbon.groups.sheetText', [
       RibbonCommand(
         'freezePanes',
-        'Freeze panes',
+        tomId: 'ribbon.controls.freezePanesIconButton',
         Icons.ac_unit,
         '.uno:FreezePanes',
         toggle: true,
       ),
       RibbonCommand(
         'rowHeight',
-        'Row height…',
+        tomId: 'ribbon.controls.rowHeightIconButton',
         Icons.height,
         '.uno:RowHeight',
         dialog: true,
       ),
       RibbonCommand(
         'columnWidth',
-        'Column width…',
+        tomId: 'ribbon.controls.columnWidthIconButton',
         Icons.width_normal,
         '.uno:ColumnWidth',
         dialog: true,
       ),
       RibbonCommand(
         'insertSheet',
-        'Insert sheet…',
+        tomId: 'ribbon.controls.insertSheetIconButton',
         Icons.add_box_outlined,
         '.uno:Insert',
         dialog: true,
       ),
       RibbonCommand(
         'deleteSheet',
-        'Delete sheet…',
+        tomId: 'ribbon.controls.deleteSheetIconButton',
         Icons.delete_outline,
         '.uno:Remove',
         dialog: true,
       ),
       RibbonCommand(
         'renameSheet',
-        'Rename sheet…',
+        tomId: 'ribbon.controls.renameSheetIconButton',
         Icons.drive_file_rename_outline,
         '.uno:RenameTable',
         dialog: true,
       ),
     ]),
   ]),
-  const RibbonTab('Data', [
-    RibbonGroup('Sort & Filter', [
+  const RibbonTab('data', tomId: 'ribbon.tabs.dataButton', [
+    RibbonGroup(tomId: 'ribbon.groups.sortFilterText', [
       RibbonCommand(
         'sortAscending',
-        'Sort ascending',
+        tomId: 'ribbon.controls.sortAscendingIconButton',
         Icons.arrow_upward,
         '.uno:SortAscending',
       ),
       RibbonCommand(
         'sortDescending',
-        'Sort descending',
+        tomId: 'ribbon.controls.sortDescendingIconButton',
         Icons.arrow_downward,
         '.uno:SortDescending',
       ),
       RibbonCommand(
         'sortDialog',
-        'Sort…',
+        tomId: 'ribbon.controls.sortDialogIconButton',
         Icons.sort,
         '.uno:DataSort',
         dialog: true,
       ),
       RibbonCommand(
         'autoFilter',
-        'AutoFilter',
+        tomId: 'ribbon.controls.autoFilterIconButton',
         Icons.filter_alt_outlined,
         '.uno:DataFilterAutoFilter',
         toggle: true,
       ),
       RibbonCommand(
         'validity',
-        'Validity…',
+        tomId: 'ribbon.controls.validityIconButton',
         Icons.rule,
         '.uno:Validation',
         dialog: true,
       ),
     ]),
   ]),
-  const RibbonTab('Review', [
-    RibbonGroup('Proofing', [_spelling]),
+  const RibbonTab('review', tomId: 'ribbon.tabs.reviewButton', [
+    RibbonGroup(tomId: 'ribbon.groups.proofingText', [_spelling]),
   ]),
-  const RibbonTab('View', [
+  const RibbonTab('view', tomId: 'ribbon.tabs.viewButton', [
     _zoom,
-    RibbonGroup('Show', [
+    RibbonGroup(tomId: 'ribbon.groups.showText', [
       RibbonCommand(
         'gridLines',
-        'Grid lines',
+        tomId: 'ribbon.controls.gridLinesIconButton',
         Icons.grid_4x4,
         '.uno:ToggleSheetGrid',
         toggle: true,
@@ -874,7 +930,7 @@ List<RibbonTab> _sheet() => [
       ),
       RibbonCommand(
         'headers',
-        'Headers',
+        tomId: 'ribbon.controls.headersIconButton',
         Icons.border_top,
         '.uno:ViewRowColumnHeaders',
         edits: false,
@@ -884,9 +940,9 @@ List<RibbonTab> _sheet() => [
 ];
 
 List<RibbonTab> _presentation() => [
-  RibbonTab('Home', [
+  RibbonTab('home', tomId: 'ribbon.tabs.homeButton', [
     _clipboard,
-    RibbonGroup('Font', [
+    RibbonGroup(tomId: 'ribbon.groups.fontText', [
       _fontName,
       _fontSize,
       _bold,
@@ -897,7 +953,7 @@ List<RibbonTab> _presentation() => [
       _subscript,
       _fontColour('.uno:FontDialog'),
     ]),
-    const RibbonGroup('Paragraph', [
+    const RibbonGroup(tomId: 'ribbon.groups.paragraphText', [
       _alignLeft,
       _alignCentre,
       _alignRight,
@@ -906,22 +962,22 @@ List<RibbonTab> _presentation() => [
       _numbering,
       _paragraphDialog,
     ]),
-    RibbonGroup('Slides', [
+    RibbonGroup(tomId: 'ribbon.groups.slidesText', [
       const RibbonCommand(
         'newSlide',
-        'New slide',
+        tomId: 'ribbon.controls.newSlideIconButton',
         Icons.add_to_photos_outlined,
         '.uno:InsertPage',
       ),
       const RibbonCommand(
         'duplicateSlide',
-        'Duplicate slide',
+        tomId: 'ribbon.controls.duplicateSlideIconButton',
         Icons.copy_all,
         '.uno:DuplicatePage',
       ),
       RibbonChoice(
         'slideLayout',
-        'Layout',
+        tomId: 'ribbon.controls.slideLayoutSelect',
         Icons.dashboard_outlined,
         '.uno:AssignLayout',
         source: RibbonChoiceSource.fixed,
@@ -930,12 +986,17 @@ List<RibbonTab> _presentation() => [
       ),
     ]),
   ]),
-  const RibbonTab('Insert', [
-    RibbonGroup('Insert', [
-      RibbonCommand('textBox', 'Text box', Icons.text_fields, '.uno:Text'),
+  const RibbonTab('insert', tomId: 'ribbon.tabs.insertButton', [
+    RibbonGroup(tomId: 'ribbon.groups.insertText', [
+      RibbonCommand(
+        'textBox',
+        tomId: 'ribbon.controls.textBoxIconButton',
+        Icons.text_fields,
+        '.uno:Text',
+      ),
       RibbonCommand(
         'table',
-        'Table…',
+        tomId: 'ribbon.controls.tableIconButton',
         Icons.table_chart_outlined,
         '.uno:InsertTable',
         dialog: true,
@@ -943,10 +1004,10 @@ List<RibbonTab> _presentation() => [
       _hyperlink,
     ]),
   ]),
-  const RibbonTab('Review', [
-    RibbonGroup('Proofing', [_spelling]),
+  const RibbonTab('review', tomId: 'ribbon.tabs.reviewButton', [
+    RibbonGroup(tomId: 'ribbon.groups.proofingText', [_spelling]),
   ]),
-  const RibbonTab('View', [_zoom]),
+  const RibbonTab('view', tomId: 'ribbon.tabs.viewButton', [_zoom]),
 ];
 
 /// The ribbon's tabs for a document of [type].

@@ -1,9 +1,32 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:tom_agentic_ui/tom_agentic_ui.dart';
 import 'package:tom_core_agentic/tom_core_agentic.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 import 'package:tom_file_system/tom_file_system.dart';
 
-void main() => runApp(const AgenticExampleApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await installExampleTexts();
+  runApp(const AgenticExampleApp());
+}
+
+/// Installs the texts `buildkit :tom-resources` assembled for the example
+/// (`tom_agentic_ui`'s, mounted under the scope `tom_agentic_ui`).
+Future<void> installExampleTexts() async {
+  final json = await rootBundle.loadString(
+    'assets/resources/tom_agentic_ui_example_en.json',
+  );
+  TomTextResourceProvider.setAppResourceProvider(
+    TomTextResourceProvider.from(jsonDecode(json) as Map<String, dynamic>),
+  );
+}
+
+/// The scope the example mounts `tom_agentic_ui`'s texts under, and
+/// constructs its views and controllers in.
+const kAgenticScope = 'tom_agentic_ui';
 
 /// The agent connection picker and the chat composer over a fake agent
 /// connection: the scan finds one made-up server, and the prompts the
@@ -40,9 +63,12 @@ class _AgenticExampleState extends State<AgenticExample> {
     service: fakeConnectionService(),
     store: BridgeChoiceStore.resolveDefault(_workspace),
   );
-  late final _send = AgentSendController(
-    connection: _connection,
-    sessionStore: SpecSessionStore.resolveDefault(_workspace),
+  late final _send = TomScope.withScope(
+    kAgenticScope,
+    () => AgentSendController(
+      connection: _connection,
+      sessionStore: SpecSessionStore.resolveDefault(_workspace),
+    ),
   );
   final _log = <String>[];
 
@@ -66,7 +92,10 @@ class _AgenticExampleState extends State<AgenticExample> {
       children: [
         SizedBox(
           height: 180,
-          child: AgentConnectionPicker(controller: _connection),
+          child: TomScope.withScope(
+            kAgenticScope,
+            () => AgentConnectionPicker(controller: _connection),
+          ),
         ),
         const Divider(height: 1),
         Expanded(
@@ -78,16 +107,19 @@ class _AgenticExampleState extends State<AgenticExample> {
         // The composer fills the space it is given.
         Expanded(
           flex: 2,
-          child: ChatComposerPanel(
-            controller: _send,
-            onSendNow: (prompt) => setState(() => _log.add('sent: $prompt')),
-            onAddToQueue: (prompt) =>
-                setState(() => _log.add('queued: $prompt')),
-            profiles: const [
-              ChatComposerProfile(id: 'engineer', name: 'Engineer'),
-              ChatComposerProfile(id: 'reviewer', name: 'Reviewer'),
-            ],
-            selectedProfileId: 'engineer',
+          child: TomScope.withScope(
+            kAgenticScope,
+            () => ChatComposerPanel(
+              controller: _send,
+              onSendNow: (prompt) => setState(() => _log.add('sent: $prompt')),
+              onAddToQueue: (prompt) =>
+                  setState(() => _log.add('queued: $prompt')),
+              profiles: const [
+                ChatComposerProfile(id: 'engineer', name: 'Engineer'),
+                ChatComposerProfile(id: 'reviewer', name: 'Reviewer'),
+              ],
+              selectedProfileId: 'engineer',
+            ),
           ),
         ),
       ],

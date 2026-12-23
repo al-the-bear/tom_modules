@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=../../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
+# The example of tom_agentic_ui.
+#
+# `tom-resources` assembles the example's text resources
+# (assets/resources/tom_agentic_ui_example_en.json) and authorization file
+# from the package's, mounted under the scope the example constructs its
+# views and controllers in (`tom_agentic_ui`).
+project_id: AGEUIEX
+tom-resources:
+  languages: [en]
+  mounts:
+    - scope: tom_agentic_ui
+      package: tom_agentic_ui

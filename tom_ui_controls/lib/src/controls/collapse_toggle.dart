@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ui_controls_texts.dart';
 
 /// An animated expand/collapse toggle icon.
 ///
@@ -39,7 +40,9 @@ class CollapseToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: isExpanded ? 'Collapse' : 'Expand',
+      label: isExpanded
+          ? tomUiControlsTexts.word('tree.collapseText.label')
+          : tomUiControlsTexts.word('tree.expandText.label'),
       button: true,
       child: GestureDetector(
         onTap: onToggle,

@@ -1,0 +1,17 @@
+{
+  "tom_file_session_ui": {
+    "frame": {
+      "keepMineButton": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "takeTheirsButton": {
+        "tags": [
+          "edit",
+          "destructive"
+        ]
+      }
+    }
+  }
+}

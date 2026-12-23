@@ -25,7 +25,7 @@ void main() {
   testWidgets('FILE-ED-H1: a JSON, YAML and shell block is highlighted, a '
       'Python block is plain', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         home: Scaffold(
           body: TomMarkdownRendered(
             markdown:

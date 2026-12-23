@@ -74,17 +74,17 @@ void main() {
       (
         OfficeDocType.text,
         '/docs/report.docx',
-        ['Home', 'Insert', 'Layout', 'Review', 'View'],
+        ['home', 'insert', 'layout', 'review', 'view'],
       ),
       (
         OfficeDocType.spreadsheet,
         '/docs/sheet.xlsx',
-        ['Home', 'Insert', 'Layout', 'Data', 'Review', 'View'],
+        ['home', 'insert', 'layout', 'data', 'review', 'view'],
       ),
       (
         OfficeDocType.presentation,
         '/docs/deck.pptx',
-        ['Home', 'Insert', 'Review', 'View'],
+        ['home', 'insert', 'review', 'view'],
       ),
     ]) {
       final host = _host(type, path: path);
@@ -122,7 +122,7 @@ void main() {
       ..callback('STATE_CHANGED', '.uno:CharFontName=Liberation Serif');
     await tester.pump();
     IconButton button(String id) =>
-        tester.widget<IconButton>(find.byKey(ValueKey('ribbon-$id')));
+        innerWidget<IconButton>(tester, find.byKey(ValueKey('ribbon-$id')));
     expect(button('bold').isSelected, isTrue);
     expect(button('underline').isSelected, isFalse);
     expect(button('italic').onPressed, isNull);
@@ -223,7 +223,7 @@ void main() {
   testWidgets('RIB-6: Insert image takes the host\'s picker', (tester) async {
     final host = _host(OfficeDocType.text);
     final c = await openEditor(tester, host);
-    await tester.tap(find.byKey(const ValueKey('ribbon-tab-Insert')));
+    await tester.tap(find.byKey(const ValueKey('ribbon-tab-insert')));
     await tester.pump();
     await _tapRibbon(tester, 'ribbon-image');
     await settle(tester);
@@ -309,23 +309,26 @@ void main() {
     final host = _host(OfficeDocType.text);
     final c = await openEditor(tester, host, readOnly: true);
     expect(
-      tester
-          .widget<IconButton>(find.byKey(const ValueKey('ribbon-bold')))
-          .onPressed,
+      innerWidget<IconButton>(
+        tester,
+        find.byKey(const ValueKey('ribbon-bold')),
+      ).onPressed,
       isNull,
     );
     expect(
-      tester
-          .widget<IconButton>(find.byKey(const ValueKey('ribbon-copy')))
-          .onPressed,
+      innerWidget<IconButton>(
+        tester,
+        find.byKey(const ValueKey('ribbon-copy')),
+      ).onPressed,
       isNotNull,
     );
     await tester.ensureVisible(find.byKey(const ValueKey('ribbon-find')));
     await tester.pump();
     expect(
-      tester
-          .widget<IconButton>(find.byKey(const ValueKey('ribbon-find')))
-          .onPressed,
+      innerWidget<IconButton>(
+        tester,
+        find.byKey(const ValueKey('ribbon-find')),
+      ).onPressed,
       isNotNull,
     );
     await _tapRibbon(tester, 'ribbon-find');

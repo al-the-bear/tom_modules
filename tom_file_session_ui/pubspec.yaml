@@ -5,7 +5,7 @@ description: >-
   read-only, deleted on disk, changed on disk). Light: Flutter and
   tom_file_session only, so both tom_file_editors and Tom Forge's kit and
   adapters take it. License: BSD-3-Clause.
-version: 0.1.1
+version: 0.2.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
@@ -18,8 +18,14 @@ dependencies:
   # The editing session the binding follows.
   tom_file_session:
     path: ../tom_file_session
+  # The frame's words and grades (TomTexts, TomAuthorization).
+  tom_core_kernel_base:
+    path: ../../core/tom_core_kernel_base
 
 dev_dependencies:
+  # The text and authorization coverage checks.
+  tom_resource_testing:
+    path: ../../core/tom_resource_testing
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

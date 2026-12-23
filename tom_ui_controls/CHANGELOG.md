@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- The controls read their words from `lib/resources/tom_ui_controls_en.json` at the root under the package's name, whatever scope the widget that shows them was constructed in: the search box's hints, match count and tooltips, the collapse toggle's and action button's semantic labels. `SearchBox.hintText` is now optional (default the package's `Search…`); words a host passes stay its own.
+- The search box's previous, next and replace controls are elements with their own grades (`search.previousIconButton`, `search.nextIconButton`, `search.replaceIconButton`): left out for `none`, inactive under the not-permitted text below `full`.
+- New dependency on `tom_core_kernel_base` (Tom Core's text resources).
+
 ## 0.1.0
 
 - `TreeView`: a click on a row's content gives the tree the keyboard, so the

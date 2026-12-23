@@ -14,6 +14,11 @@
 /// key left to its own find ([TomTextFileEditor.handleFindKey]), a typing
 /// burst that also ends after a pause ([TomTextFileEditor.typingPause]), and
 /// a file the user may only read ([TomTextFileEditor.readOnly]).
+///
+/// Its words are `tom_file_editors`' texts (`lib/resources/`), read under the
+/// scope the editor is constructed in; its grade is the element
+/// `editor.textFileEditor` there: `none` draws nothing, below `full` the file
+/// opens read-only (finding, selecting and copying keep working).
 library;
 
 import 'dart:async';
@@ -21,35 +26,44 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart' show TomTexts;
 import 'package:tom_file_session/tom_file_session.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_text_highlight/tom_text_highlight.dart';
 
+import '../file_editor/editor_grades.dart';
 import '../file_editor/file_editor_host.dart';
 import '../file_editor/session_listenable.dart';
 import '../file_editor/text_source.dart';
 
-/// The line endings [text] uses, as the header names them.
-String tomLineEndingsOf(String text) {
+/// The line endings [text] uses, as the header names them, in the words of
+/// [texts] (default: the scope current now).
+String tomLineEndingsOf(String text, [TomTexts? texts]) {
+  final words = texts ?? TomTexts();
   final crlf = '\r\n'.allMatches(text).length;
   final lf = '\n'.allMatches(text).length - crlf;
-  if (crlf == 0 && lf == 0) return 'No line breaks';
-  if (crlf == 0) return 'LF';
-  if (lf == 0) return 'CRLF';
-  return 'Mixed LF and CRLF';
+  if (crlf == 0 && lf == 0) return words.text('format.noLineBreaksText.label');
+  if (crlf == 0) return words.text('format.lfText.label');
+  if (lf == 0) return words.text('format.crlfText.label');
+  return words.text('format.mixedText.label');
 }
 
-/// The encoding as the header names it.
-String tomEncodingLabel(TomTextEncoding encoding) => switch (encoding) {
-  TomTextEncoding.utf8 => 'UTF-8',
-  TomTextEncoding.utf8Bom => 'UTF-8 with BOM',
-  TomTextEncoding.utf16le => 'UTF-16 LE',
-  TomTextEncoding.utf16be => 'UTF-16 BE',
-  TomTextEncoding.latin1 => 'Latin-1 (read-only)',
-};
+/// The encoding as the header names it, in the words of [texts] (default:
+/// the scope current now).
+String tomEncodingLabel(TomTextEncoding encoding, [TomTexts? texts]) {
+  final words = texts ?? TomTexts();
+  return switch (encoding) {
+    TomTextEncoding.utf8 => words.text('format.utf8Text.label'),
+    TomTextEncoding.utf8Bom => words.text('format.utf8BomText.label'),
+    TomTextEncoding.utf16le => words.text('format.utf16leText.label'),
+    TomTextEncoding.utf16be => words.text('format.utf16beText.label'),
+    TomTextEncoding.latin1 => words.text('format.latin1Text.label'),
+  };
+}
 
 /// A text file's editor, inside its file tab.
-class TomTextFileEditor extends StatefulWidget {
-  const TomTextFileEditor({
+class TomTextFileEditor extends TomStatefulWidget {
+  TomTextFileEditor({
     super.key,
     required this.host,
     this.highlighter,
@@ -100,15 +114,21 @@ class TomTextFileEditor extends StatefulWidget {
   /// say), whatever the session allows: the source takes no edit while it is
   /// true; selecting, copying, finding and scrolling keep working. The header
   /// names no reason for it: the host says why. False (the default): the
-  /// session decides ([ForgeFileSession.readOnlyReason]).
+  /// session decides ([ForgeFileSession.readOnlyReason]). A grade below
+  /// `full` of `editor.textFileEditor` makes the file read-only too, and the
+  /// header then says the user may not change it.
   final bool readOnly;
 
   @override
   State<TomTextFileEditor> createState() => _TextFileEditorState();
 }
 
-class _TextFileEditorState extends State<TomTextFileEditor> {
+class _TextFileEditorState extends TomState<TomTextFileEditor> {
   final GlobalKey<TomTextSourceState> _source = GlobalKey();
+
+  /// The texts outside widgets (the history label, the format names), read
+  /// under the scope the editor was constructed in.
+  late final TomTexts texts = TomTexts(widget.constructionScope);
 
   /// Ends the typing burst once [TomTextFileEditor.typingPause] has passed
   /// without typing.
@@ -121,7 +141,14 @@ class _TextFileEditorState extends State<TomTextFileEditor> {
   }
 
   void _typed(ForgeFileSession session, String text) {
-    session.edit(text, 'Edit ${widget.host.name}', group: 'typing');
+    session.edit(
+      text,
+      texts.text(
+        'history.editFileMessage.text',
+        params: {'name': widget.host.name},
+      ),
+      group: 'typing',
+    );
     final pause = widget.typingPause;
     if (pause == null) return;
     _pause?.cancel();
@@ -129,15 +156,22 @@ class _TextFileEditorState extends State<TomTextFileEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget buildContent(BuildContext context) => ListenableBuilder(
     listenable: TomFileSessionListenable(widget.host.session),
-    builder: (context, _) => _build(context),
+    builder: (context, _) =>
+        widget.constructionScope.runInScope(() => _build(context)),
   );
 
   Widget _build(BuildContext context) {
+    final grade = texts.grade('editor.textFileEditor');
+    if (!grade.isVisible) return const SizedBox.shrink();
     final ForgeFileSession session = widget.host.session;
     final theme = Theme.of(context);
-    final readOnly = session.readOnlyReason;
+    final notPermittedText = texts.text('common.notPermittedText.label');
+    final findGrade = texts.grade('text.findIconButton');
+    final readOnly =
+        session.readOnlyReason ??
+        (grade.isInteractive ? null : notPermittedText);
     return Column(
       key: const Key('tom-text-editor'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -146,10 +180,13 @@ class _TextFileEditorState extends State<TomTextFileEditor> {
           padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
           child: Row(
             children: [
-              Text(
-                '${tomEncodingLabel(session.encoding)} · '
-                '${tomLineEndingsOf(session.text)}',
+              TomText(
                 key: const Key('tom-text-format'),
+                tomId: 'text.formatText',
+                params: {
+                  'encoding': tomEncodingLabel(session.encoding, texts),
+                  'lineEndings': tomLineEndingsOf(session.text, texts),
+                },
                 style: theme.textTheme.labelSmall,
               ),
               if (readOnly != null && widget.showReadOnlyReason) ...[
@@ -163,10 +200,13 @@ class _TextFileEditorState extends State<TomTextFileEditor> {
                 ),
               ] else
                 const Spacer(),
-              IconButton(
+              TomIconButton(
                 key: const Key('tom-text-find'),
-                tooltip: 'Find in file',
-                onPressed: () => _source.currentState?.openSearch(),
+                tomId: 'text.findIconButton',
+                tooltip: findGrade.isInteractive ? null : notPermittedText,
+                onPressed: findGrade.isInteractive
+                    ? () => _source.currentState?.openSearch()
+                    : null,
                 icon: const Icon(Icons.search, size: 18),
               ),
             ],
@@ -178,9 +218,14 @@ class _TextFileEditorState extends State<TomTextFileEditor> {
             key: _source,
             text: session.text,
             readOnly: readOnly != null || widget.readOnly,
+            // A file the user may only read keeps no undo either.
+            onUndo: grade.isInteractive
+                ? () => unawaited(widget.host.undo(context))
+                : null,
+            onRedo: grade.isInteractive
+                ? () => unawaited(widget.host.redo(context))
+                : null,
             onChanged: (text) => _typed(session, text),
-            onUndo: () => unawaited(widget.host.undo(context)),
-            onRedo: () => unawaited(widget.host.redo(context)),
             onSelectionMoved: session.endGesture,
             onFocusLost: session.endGesture,
             onSelectionChanged: widget.onSelectionChanged,

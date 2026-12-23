@@ -55,12 +55,27 @@ Future<void> _pump(
   );
 }
 
-String _title(WidgetTester tester) =>
-    tester.widget<Text>(find.byKey(const ValueKey('tool-install-title'))).data!;
+String _title(WidgetTester tester) => _below<Text>(
+  tester,
+  find.byKey(const ValueKey('tool-install-title')),
+).data!;
 
-String _why(WidgetTester tester) => tester
-    .widget<SelectableText>(find.byKey(const ValueKey('tool-install-why')))
-    .data!;
+String _why(WidgetTester tester) => _below<SelectableText>(
+  tester,
+  find.byKey(const ValueKey('tool-install-why')),
+).data!;
+
+/// The widget of type [T] at [of] or below it (a Flutter widget below the Tom
+/// component that carries the key).
+T _below<T extends Widget>(WidgetTester tester, Finder of) => tester.widget<T>(
+  find
+      .descendant(
+        of: of,
+        matching: find.byWidgetPredicate((w) => w is T),
+        matchRoot: true,
+      )
+      .first,
+);
 
 void main() {
   group('TTI-UI-INSTALL states per platform', () {
@@ -160,7 +175,8 @@ void main() {
           findsOneWidget,
         );
         // No onInstall: the routes are shown, not runnable.
-        final run = tester.widget<FilledButton>(
+        final run = _below<FilledButton>(
+          tester,
           find.byKey(const ValueKey('tool-install-run-linux-apt-ppa')),
         );
         expect(run.onPressed, isNull);
@@ -238,11 +254,10 @@ void main() {
           findsOneWidget,
         );
         expect(
-          tester
-              .widget<Text>(
-                find.byKey(const ValueKey('tool-install-confirm-elevation')),
-              )
-              .data,
+          _below<Text>(
+            tester,
+            find.byKey(const ValueKey('tool-install-confirm-elevation')),
+          ).data,
           TomInstallElevation.elevatedShell.description,
         );
         await tester.tap(find.byKey(const ValueKey('tool-install-cancel')));
@@ -305,31 +320,29 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('tool-install-confirm')));
         await tester.pump();
         await tester.pump();
-        String output() => tester
-            .widget<SelectableText>(
-              find.byKey(const ValueKey('tool-install-output')),
-            )
-            .data!;
-        String status() => tester
-            .widget<Text>(find.byKey(const ValueKey('tool-install-status')))
-            .data!;
+        String output() => _below<SelectableText>(
+          tester,
+          find.byKey(const ValueKey('tool-install-output')),
+        ).data!;
+        String status() => _below<Text>(
+          tester,
+          find.byKey(const ValueKey('tool-install-status')),
+        ).data!;
         expect(output(), contains('Downloading LibreOffice'));
         expect(status(), 'Installing with Homebrew…');
         // While it runs: no second run, no Check again.
         expect(
-          tester
-              .widget<FilledButton>(
-                find.byKey(const ValueKey('tool-install-check-again')),
-              )
-              .onPressed,
+          _below<FilledButton>(
+            tester,
+            find.byKey(const ValueKey('tool-install-check-again')),
+          ).onPressed,
           isNull,
         );
         expect(
-          tester
-              .widget<FilledButton>(
-                find.byKey(const ValueKey('tool-install-run-macos-brew-cask')),
-              )
-              .onPressed,
+          _below<FilledButton>(
+            tester,
+            find.byKey(const ValueKey('tool-install-run-macos-brew-cask')),
+          ).onPressed,
           isNull,
         );
         controller.add(
@@ -368,9 +381,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('tool-install-confirm')));
       await tester.pumpAndSettle();
       expect(
-        tester
-            .widget<Text>(find.byKey(const ValueKey('tool-install-status')))
-            .data,
+        _below<Text>(
+          tester,
+          find.byKey(const ValueKey('tool-install-status')),
+        ).data,
         contains('failed (exit -1): The SHA-256 does not match'),
       );
       expect(find.text('downloaded 312 MB\n'), findsOneWidget);
@@ -391,19 +405,17 @@ void main() {
         findsOneWidget,
       );
       expect(
-        tester
-            .widget<FilledButton>(
-              find.byKey(const ValueKey('tool-install-run-windows-choco')),
-            )
-            .onPressed,
+        _below<FilledButton>(
+          tester,
+          find.byKey(const ValueKey('tool-install-run-windows-choco')),
+        ).onPressed,
         isNull,
       );
       expect(
-        tester
-            .widget<FilledButton>(
-              find.byKey(const ValueKey('tool-install-run-windows-winget')),
-            )
-            .onPressed,
+        _below<FilledButton>(
+          tester,
+          find.byKey(const ValueKey('tool-install-run-windows-winget')),
+        ).onPressed,
         isNotNull,
       );
     });

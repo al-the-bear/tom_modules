@@ -284,7 +284,12 @@ void main() {
     );
     expect(
       tester
-          .widget<Checkbox>(find.byKey(const Key('todo-done-gx1_ajka-plant')))
+          .widget<Checkbox>(
+            find.descendant(
+              of: find.byKey(const Key('todo-done-gx1_ajka-plant')),
+              matching: find.byType(Checkbox),
+            ),
+          )
           .onChanged,
       isNull,
     );
@@ -300,7 +305,12 @@ void main() {
     expect(find.byIcon(Icons.drag_handle), findsNothing);
     expect(
       tester
-          .widget<ButtonStyleButton>(find.byKey(const Key('tom-todo-file-add')))
+          .widget<ButtonStyleButton>(
+            find.descendant(
+              of: find.byKey(const Key('tom-todo-file-add')),
+              matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+            ),
+          )
           .onPressed,
       isNull,
     );

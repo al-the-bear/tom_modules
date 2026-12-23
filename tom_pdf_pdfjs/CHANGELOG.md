@@ -1,6 +1,34 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+- **Texts and grades.** Every word the view and its controller show is an
+  entry of `lib/resources/tom_pdf_pdfjs_en.json`, read by an id relative to
+  the package under the scope they are constructed in (`tomPdfJsScopeFor`:
+  the package's own scope, `tom_pdf_pdfjs` at the root or below a host's
+  scope, else the package's scope at the root; `TomPdfJsTexts.inPackageScope`
+  / `atRoot` construct them there). The protectable elements are declared in
+  `lib/resources/tom_pdf_pdfjs_auth.json`: the view itself (`view.pdfJsView`,
+  `edit`) and each control of its toolbar, find bar, bars and failure panel.
+  `none` leaves an element out (the view draws nothing); below `full` a
+  control is greyed out under the not-permitted text, and the view's own
+  grade below `full` holds the document read-only as the host's request does
+  (`TomPdfJsController.permitted`, `gradeReadOnly`, `checkGrade`) while
+  paging, zooming, finding, selecting and copying go on.
+- `TomPdfJsView` is a `TomStatefulWidget` (its state a `TomState`): its
+  constructor is no longer `const`.
+- `TomPdfJsController.texts`: the notices and failures in the words of the
+  scope it was constructed in; `failure` resolves `failureText`, a
+  `TomPdfText`, when it is read.
+- `readOnlyTooltip` (also sent to the page for its own annotation tools) is
+  the package's not-permitted text when the host asks for a read-only
+  document without a tooltip of its own, or the user may not change it.
+- Tests: `i18n_coverage_test.dart`, `auth_coverage_test.dart`,
+  `texts_and_grades_test.dart`; `flutter_test_config.dart` installs the
+  package's texts and `tom_pdf_editor`'s.
+- The example installs the texts `buildkit :tom-resources` assembles from
+  `tom_pdf_pdfjs` and `tom_pdf_editor` (its `buildkit.yaml`), before its
+  first widget and in its integration tests.
 
 - **The web route** (OR-13 (c)). The view runs in a browser: pdf.js and
   Forge's files are the application's own assets, the document a blob URL

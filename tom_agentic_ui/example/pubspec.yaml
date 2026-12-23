@@ -18,11 +18,21 @@ dependencies:
   # The in-memory workspace the example's connection and session stores use.
   tom_file_system:
     path: ../../../basics/tom_file_system
+  # Installs the assembled texts (TomTextResourceProvider) and constructs the
+  # views in the scope they are mounted under (TomScope).
+  tom_core_kernel_base:
+    path: ../../../core/tom_core_kernel_base
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # The package's texts installed in the tests.
+  tom_resource_testing:
+    path: ../../../core/tom_resource_testing
 
 flutter:
   uses-material-design: true
+  assets:
+    # The assembled text resources (buildkit :tom-resources).
+    - assets/resources/

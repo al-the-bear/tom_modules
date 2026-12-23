@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- The token prompt a remote step raises is made in `tom_credentials_ui`'s root-level scope (`tomCredentialsUiScope`), where an application mounts that package's texts (webwork 05d_woneb8).
+
 ## 0.1.0
 
 Taken out of Webwork (`tom_webwork_ui`), with the document forms left to the

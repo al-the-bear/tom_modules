@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.0
+
+- The words are `lib/resources/tom_tool_installer_ui_en.json` and the
+  protectable elements `lib/resources/tom_tool_installer_ui_auth.json`; the
+  widgets are Tom widgets (`TomStatefulWidget` / `TomStatelessWidget`, no
+  longer `const`) built from `tom_flutter_ui` components with ids relative to
+  the package. They read under the scope they are constructed in when its id
+  is `tom_tool_installer_ui`, else under the package's scope at the root
+  (`tomToolInstallerUiScope`, `tomToolInstallerUiScopeFor`).
+- The help grades its own buttons: `installHelp.installButton`,
+  `installHelp.downloadPageButton` (both `external`) and
+  `installHelp.checkAgainButton` are left out at `none` and shown inactive
+  under `common.notPermittedText` below `full`; the confirmation grades
+  `confirm.installDialog` (hidden: nothing is confirmed, nothing runs),
+  `confirm.readTermsButton` and `confirm.acceptButton`, the run view
+  `run.stopButton`. A host passes every callback.
+- The reason line is worded from `LibreOfficeInstallation.reasonCode` and
+  `reasonParams` (`tom_tool_installer` 0.2.0), one entry per code
+  (`reasons.<code>Message`); `libreOfficeReasonText` words it for other
+  widgets. The elevation and the untested-version notice are worded here too
+  (`common.elevation.*`, `installHelp.ready.untestedText`).
+- Tests: the text and authorization coverage checks, and the words and grades
+  under the package's scope, a nested scope and another package's.
+
 ## 0.1.0
 
 - First version: `TomLibreOfficeInstallHelp` (from `tom_office_editor`), the

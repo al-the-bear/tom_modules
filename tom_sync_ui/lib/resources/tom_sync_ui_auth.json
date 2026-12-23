@@ -1,0 +1,28 @@
+{
+  "tom_sync_ui": {
+    "merge": {
+      "closeButton": {},
+      "useSideButton": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "deleteSideButton": {
+        "tags": [
+          "edit",
+          "destructive"
+        ]
+      },
+      "keepVersionButton": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "confirmButton": {
+        "tags": [
+          "edit"
+        ]
+      }
+    }
+  }
+}

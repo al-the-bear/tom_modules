@@ -3,6 +3,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_calendar_model/tom_calendar_model.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 import 'date_time_fields.dart';
 
@@ -23,8 +26,13 @@ enum _EndMode { never, count, until }
 /// nearest supported rule, and not offered for editing through controls that
 /// could not express it — either would lose the user's `BYSETPOS` the first
 /// time they changed the title.
-class TomRecurrenceField extends StatefulWidget {
-  const TomRecurrenceField({
+///
+/// Constructed under `tom_calendar_ui`'s scope: its words are the entries
+/// `recurrence.*` of `tom_calendar_ui_en.json`, the weekday names the date
+/// formatter's for the reader's language, and its controls are graded as
+/// the elements `recurrence.*` of `tom_calendar_ui_auth.json` declare.
+class TomRecurrenceField extends TomStatefulWidget {
+  TomRecurrenceField({
     super.key,
     required this.value,
     required this.allDay,
@@ -54,16 +62,7 @@ class TomRecurrenceField extends StatefulWidget {
   State<TomRecurrenceField> createState() => _TomRecurrenceFieldState();
 }
 
-class _TomRecurrenceFieldState extends State<TomRecurrenceField> {
-  static const _weekdayLabels = <int, String>{
-    DateTime.monday: 'Mo',
-    DateTime.tuesday: 'Tu',
-    DateTime.wednesday: 'We',
-    DateTime.thursday: 'Th',
-    DateTime.friday: 'Fr',
-    DateTime.saturday: 'Sa',
-    DateTime.sunday: 'Su',
-  };
+class _TomRecurrenceFieldState extends TomState<TomRecurrenceField> {
   static const _weekdayCodes = <int, String>{
     DateTime.monday: 'MO',
     DateTime.tuesday: 'TU',
@@ -83,12 +82,14 @@ class _TomRecurrenceFieldState extends State<TomRecurrenceField> {
   late int _ordinalWeekday;
   _EndMode _endMode = _EndMode.never;
   int _count = 10;
+
   /// The last day of the series, timezone-free, as the user reads it.
   late DateTime _until;
 
   /// How far the shown day is ahead of the stored (UTC) one.
-  late final int _shift =
-      widget.allDay ? 0 : widget.frame.dayShift(widget.seriesStart);
+  late final int _shift = widget.allDay
+      ? 0
+      : widget.frame.dayShift(widget.seriesStart);
 
   DateTime _shownDate(DateTime instant) => widget.allDay
       ? DateTime.utc(instant.year, instant.month, instant.day)
@@ -107,8 +108,10 @@ class _TomRecurrenceFieldState extends State<TomRecurrenceField> {
 
     final stored = widget.value == null
         ? null
-        : CalendarRecurrenceRule.tryParse(widget.value!,
-            start: widget.seriesStart);
+        : CalendarRecurrenceRule.tryParse(
+            widget.value!,
+            start: widget.seriesStart,
+          );
     final rule = stored == null
         ? null
         : CalendarRecurrenceEditing.shiftDays(stored, _shift);
@@ -172,8 +175,12 @@ class _TomRecurrenceFieldState extends State<TomRecurrenceField> {
           _monthDay,
       ],
     );
-    widget.onChanged(CalendarRecurrenceEditing.shiftDays(rule, -_shift)
-        .format(allDay: widget.allDay));
+    widget.onChanged(
+      CalendarRecurrenceEditing.shiftDays(
+        rule,
+        -_shift,
+      ).format(allDay: widget.allDay),
+    );
   }
 
   /// A timed `UNTIL` bounds the *whole* chosen day, so a series that ends "on
@@ -184,43 +191,74 @@ class _TomRecurrenceFieldState extends State<TomRecurrenceField> {
   /// that day ends **in the frame they read it in**.
   DateTime _boundedUntil() => widget.allDay
       ? DateTime.utc(_until.year, _until.month, _until.day)
-      : widget.frame
-          .instant(_until.year, _until.month, _until.day, 23, 59, 59);
+      : widget.frame.instant(_until.year, _until.month, _until.day, 23, 59, 59);
 
   static List<int> _sorted(Set<int> days) => days.toList()..sort();
 
-  String get _unit => switch (_freq) {
-        CalendarRecurrenceFreq.daily => _interval == 1 ? 'day' : 'days',
-        CalendarRecurrenceFreq.weekly => _interval == 1 ? 'week' : 'weeks',
-        CalendarRecurrenceFreq.monthly => _interval == 1 ? 'month' : 'months',
-        CalendarRecurrenceFreq.yearly => _interval == 1 ? 'year' : 'years',
-        null => '',
-      };
+  /// The unit after the interval ("weeks"), counted by the interval.
+  String _unit(TomTexts texts) => switch (_freq) {
+    CalendarRecurrenceFreq.daily => texts.count(
+      'recurrence.dayUnitMessage',
+      _interval,
+    ),
+    CalendarRecurrenceFreq.weekly => texts.count(
+      'recurrence.weekUnitMessage',
+      _interval,
+    ),
+    CalendarRecurrenceFreq.monthly => texts.count(
+      'recurrence.monthUnitMessage',
+      _interval,
+    ),
+    CalendarRecurrenceFreq.yearly => texts.count(
+      'recurrence.yearUnitMessage',
+      _interval,
+    ),
+    null => '',
+  };
+
+  /// A day of [weekday] (1 Monday … 7 Sunday), at midnight UTC: its name is
+  /// the date formatter's, read in UTC so no zone moves it to the next day.
+  static DateTime _dayOf(int weekday) => DateTime.utc(2024, 1, weekday);
 
   @override
-  Widget build(BuildContext context) {
-    if (!CalendarRecurrenceEditing.isInterpretable(widget.value,
-        start: widget.seriesStart)) {
+  Widget buildContent(BuildContext context) {
+    if (!CalendarRecurrenceEditing.isInterpretable(
+      widget.value,
+      start: widget.seriesStart,
+    )) {
       return _customBadge(context);
     }
+    final texts = TomTexts(TomScope.current);
     return Column(
       key: const ValueKey('recurrence-editor'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DropdownButtonFormField<CalendarRecurrenceFreq?>(
+        TomDropdownButtonFormField<CalendarRecurrenceFreq?>(
           key: const ValueKey('recurrence-freq'),
-          initialValue: _freq,
-          decoration: const InputDecoration(labelText: 'Repeat'),
-          items: const [
-            DropdownMenuItem(value: null, child: Text('Does not repeat')),
+          isExpanded: true,
+          tomId: 'recurrence.repeatField',
+          value: _freq,
+          items: [
             DropdownMenuItem(
-                value: CalendarRecurrenceFreq.daily, child: Text('Daily')),
+              value: null,
+              child: TomText(tomId: 'recurrence.noRepeatText'),
+            ),
             DropdownMenuItem(
-                value: CalendarRecurrenceFreq.weekly, child: Text('Weekly')),
+              value: CalendarRecurrenceFreq.daily,
+              child: TomText(tomId: 'recurrence.dailyText'),
+            ),
             DropdownMenuItem(
-                value: CalendarRecurrenceFreq.monthly, child: Text('Monthly')),
+              value: CalendarRecurrenceFreq.weekly,
+              child: TomText(tomId: 'recurrence.weeklyText'),
+            ),
             DropdownMenuItem(
-                value: CalendarRecurrenceFreq.yearly, child: Text('Yearly')),
+              value: CalendarRecurrenceFreq.monthly,
+              child: TomText(tomId: 'recurrence.monthlyText'),
+            ),
+            DropdownMenuItem(
+              value: CalendarRecurrenceFreq.yearly,
+              child: TomText(tomId: 'recurrence.yearlyText'),
+            ),
           ],
           onChanged: (value) => setState(() {
             _freq = value;
@@ -229,7 +267,7 @@ class _TomRecurrenceFieldState extends State<TomRecurrenceField> {
         ),
         if (_freq != null) ...[
           const SizedBox(height: 8),
-          _intervalRow(),
+          _intervalRow(texts),
           if (_freq == CalendarRecurrenceFreq.weekly) _weekdayChips(),
           if (_freq == CalendarRecurrenceFreq.monthly) ..._monthlyControls(),
           const SizedBox(height: 8),
@@ -240,209 +278,246 @@ class _TomRecurrenceFieldState extends State<TomRecurrenceField> {
   }
 
   Widget _customBadge(BuildContext context) => Column(
-        key: const ValueKey('recurrence-custom'),
-        crossAxisAlignment: CrossAxisAlignment.start,
+    key: const ValueKey('recurrence-custom'),
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
         children: [
-          Row(
-            children: [
-              const Chip(
-                avatar: Icon(Icons.repeat, size: 16),
-                label: Text('Custom recurrence'),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: SelectableText(
-                  widget.value!,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            ],
+          Chip(
+            avatar: const Icon(Icons.repeat, size: 16),
+            label: TomText(tomId: 'recurrence.customRecurrenceText'),
           ),
-          Text(
-            'This rule uses parts this editor does not edit. It is kept exactly as '
-            'written and the series shows its first occurrence.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
-      );
-
-  Widget _intervalRow() => Row(
-        children: [
-          const Text('Every'),
           const SizedBox(width: 8),
-          SizedBox(
-            width: 72,
-            child: TextFormField(
-              key: const ValueKey('recurrence-interval'),
-              controller: _intervalController,
-              keyboardType: TextInputType.number,
-              onChanged: (text) {
-                final n = int.tryParse(text);
-                if (n == null || n < 1) return;
-                setState(() {
-                  _interval = n;
-                  _emit();
-                });
-              },
+          Expanded(
+            child: SelectableText(
+              widget.value!,
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
-          const SizedBox(width: 8),
-          Text(_unit),
         ],
-      );
+      ),
+      TomText(
+        tomId: 'recurrence.customExplanationText',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    ],
+  );
+
+  Widget _intervalRow(TomTexts texts) => SizedBox(
+    width: 200,
+    child: TomTextFormField(
+      key: const ValueKey('recurrence-interval'),
+      tomId: 'recurrence.intervalField',
+      controller: _intervalController,
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(suffixText: _unit(texts)),
+      onChanged: (text) {
+        final n = int.tryParse(text);
+        if (n == null || n < 1) return;
+        setState(() {
+          _interval = n;
+          _emit();
+        });
+      },
+    ),
+  );
 
   Widget _weekdayChips() => Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Wrap(
-          spacing: 4,
-          children: [
-            for (final entry in _weekdayLabels.entries)
-              FilterChip(
-                key: ValueKey('recurrence-weekday-${_weekdayCodes[entry.key]}'),
-                label: Text(entry.value),
-                selected: _weekdays.contains(entry.key),
-                onSelected: (on) => setState(() {
-                  if (on) {
-                    _weekdays.add(entry.key);
-                  } else {
-                    _weekdays.remove(entry.key);
-                  }
-                  _emit();
-                }),
-              ),
-          ],
-        ),
-      );
-
-  List<Widget> _monthlyControls() => [
-        const SizedBox(height: 8),
-        SegmentedButton<_MonthlyMode>(
-          key: const ValueKey('recurrence-monthly-mode'),
-          segments: const [
-            ButtonSegment(
-                value: _MonthlyMode.dayOfMonth, label: Text('On a day')),
-            ButtonSegment(
-                value: _MonthlyMode.ordinalWeekday,
-                label: Text('On a weekday')),
-          ],
-          selected: {_monthlyMode},
-          onSelectionChanged: (selection) => setState(() {
-            _monthlyMode = selection.first;
-            _emit();
-          }),
-        ),
-        const SizedBox(height: 8),
-        if (_monthlyMode == _MonthlyMode.dayOfMonth)
-          DropdownButtonFormField<int>(
-            key: const ValueKey('recurrence-monthday'),
-            initialValue: _monthDay,
-            decoration: const InputDecoration(labelText: 'Day of month'),
-            items: [
-              for (var d = 1; d <= 31; d++)
-                DropdownMenuItem(value: d, child: Text('$d')),
-            ],
-            onChanged: (value) => setState(() {
-              if (value != null) _monthDay = value;
+    padding: const EdgeInsets.only(top: 8),
+    child: Wrap(
+      spacing: 4,
+      children: [
+        for (final weekday in _weekdayCodes.keys)
+          TomFilterChip(
+            key: ValueKey('recurrence-weekday-${_weekdayCodes[weekday]}'),
+            tomId: 'recurrence.weekdayChip',
+            params: {'day': _dayOf(weekday)},
+            selected: _weekdays.contains(weekday),
+            onSelected: (on) => setState(() {
+              if (on) {
+                _weekdays.add(weekday);
+              } else {
+                _weekdays.remove(weekday);
+              }
               _emit();
             }),
-          )
-        else
-          Row(
-            children: [
-              Expanded(
-                child: DropdownButtonFormField<int>(
-                  key: const ValueKey('recurrence-ordinal'),
-                  initialValue: _ordinal,
-                  decoration: const InputDecoration(labelText: 'Which'),
-                  items: const [
-                    DropdownMenuItem(value: 1, child: Text('First')),
-                    DropdownMenuItem(value: 2, child: Text('Second')),
-                    DropdownMenuItem(value: 3, child: Text('Third')),
-                    DropdownMenuItem(value: 4, child: Text('Fourth')),
-                    DropdownMenuItem(value: -1, child: Text('Last')),
-                  ],
-                  onChanged: (value) => setState(() {
-                    if (value != null) _ordinal = value;
-                    _emit();
-                  }),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: DropdownButtonFormField<int>(
-                  key: const ValueKey('recurrence-ordinal-weekday'),
-                  initialValue: _ordinalWeekday,
-                  decoration: const InputDecoration(labelText: 'Weekday'),
-                  items: [
-                    for (final entry in _weekdayLabels.entries)
-                      DropdownMenuItem(
-                          value: entry.key, child: Text(entry.value)),
-                  ],
-                  onChanged: (value) => setState(() {
-                    if (value != null) _ordinalWeekday = value;
-                    _emit();
-                  }),
-                ),
-              ),
-            ],
           ),
-      ];
+      ],
+    ),
+  );
 
-  List<Widget> _endControls() => [
-        DropdownButtonFormField<_EndMode>(
-          key: const ValueKey('recurrence-end'),
-          initialValue: _endMode,
-          decoration: const InputDecoration(labelText: 'Ends'),
-          items: const [
-            DropdownMenuItem(value: _EndMode.never, child: Text('Never')),
-            DropdownMenuItem(value: _EndMode.count, child: Text('After')),
-            DropdownMenuItem(value: _EndMode.until, child: Text('On date')),
-          ],
-          onChanged: (value) => setState(() {
-            if (value != null) _endMode = value;
+  List<Widget> _monthlyControls() => [
+    const SizedBox(height: 8),
+    Wrap(
+      key: const ValueKey('recurrence-monthly-mode'),
+      spacing: 4,
+      children: [
+        TomChoiceChip(
+          key: const ValueKey('recurrence-monthly-day'),
+          tomId: 'recurrence.onDayChip',
+          selected: _monthlyMode == _MonthlyMode.dayOfMonth,
+          onSelected: (_) => setState(() {
+            _monthlyMode = _MonthlyMode.dayOfMonth;
             _emit();
           }),
         ),
-        if (_endMode == _EndMode.count)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 72,
-                  child: TextFormField(
-                    key: const ValueKey('recurrence-count'),
-                    controller: _countController,
-                    keyboardType: TextInputType.number,
-                    onChanged: (text) {
-                      final n = int.tryParse(text);
-                      if (n == null || n < 1) return;
-                      setState(() {
-                        _count = n;
-                        _emit();
-                      });
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Text('occurrences'),
-              ],
+        TomChoiceChip(
+          key: const ValueKey('recurrence-monthly-weekday'),
+          tomId: 'recurrence.onWeekdayChip',
+          selected: _monthlyMode == _MonthlyMode.ordinalWeekday,
+          onSelected: (_) => setState(() {
+            _monthlyMode = _MonthlyMode.ordinalWeekday;
+            _emit();
+          }),
+        ),
+      ],
+    ),
+    const SizedBox(height: 8),
+    if (_monthlyMode == _MonthlyMode.dayOfMonth)
+      TomDropdownButtonFormField<int>(
+        key: const ValueKey('recurrence-monthday'),
+        isExpanded: true,
+        tomId: 'recurrence.monthDayField',
+        value: _monthDay,
+        items: [
+          for (var d = 1; d <= 31; d++)
+            DropdownMenuItem(
+              value: d,
+              child: TomText(
+                tomId: 'recurrence.monthDayText',
+                params: {'day': d},
+              ),
             ),
-          ),
-        if (_endMode == _EndMode.until)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: TomDateField(
-              key: const ValueKey('recurrence-until'),
-              label: 'Until',
-              // A day, not a moment: shown exactly as held.
-              frame: CalendarTimeFrame.utc,
-              value: _until,
+        ],
+        onChanged: (value) => setState(() {
+          if (value != null) _monthDay = value;
+          _emit();
+        }),
+      )
+    else
+      Row(
+        children: [
+          Expanded(
+            child: TomDropdownButtonFormField<int>(
+              key: const ValueKey('recurrence-ordinal'),
+              isExpanded: true,
+              tomId: 'recurrence.ordinalField',
+              value: _ordinal,
+              items: [
+                DropdownMenuItem(
+                  value: 1,
+                  child: TomText(tomId: 'recurrence.firstText'),
+                ),
+                DropdownMenuItem(
+                  value: 2,
+                  child: TomText(tomId: 'recurrence.secondText'),
+                ),
+                DropdownMenuItem(
+                  value: 3,
+                  child: TomText(tomId: 'recurrence.thirdText'),
+                ),
+                DropdownMenuItem(
+                  value: 4,
+                  child: TomText(tomId: 'recurrence.fourthText'),
+                ),
+                DropdownMenuItem(
+                  value: -1,
+                  child: TomText(tomId: 'recurrence.lastText'),
+                ),
+              ],
               onChanged: (value) => setState(() {
-                _until = value;
+                if (value != null) _ordinal = value;
                 _emit();
               }),
             ),
           ),
-      ];
+          const SizedBox(width: 8),
+          Expanded(
+            child: TomDropdownButtonFormField<int>(
+              key: const ValueKey('recurrence-ordinal-weekday'),
+              isExpanded: true,
+              tomId: 'recurrence.weekdayField',
+              value: _ordinalWeekday,
+              items: [
+                for (final weekday in _weekdayCodes.keys)
+                  DropdownMenuItem(
+                    value: weekday,
+                    child: TomText(
+                      tomId: 'recurrence.weekdayText',
+                      params: {'day': _dayOf(weekday)},
+                    ),
+                  ),
+              ],
+              onChanged: (value) => setState(() {
+                if (value != null) _ordinalWeekday = value;
+                _emit();
+              }),
+            ),
+          ),
+        ],
+      ),
+  ];
+
+  List<Widget> _endControls() => [
+    TomDropdownButtonFormField<_EndMode>(
+      key: const ValueKey('recurrence-end'),
+      isExpanded: true,
+      tomId: 'recurrence.endsField',
+      value: _endMode,
+      items: [
+        DropdownMenuItem(
+          value: _EndMode.never,
+          child: TomText(tomId: 'recurrence.neverText'),
+        ),
+        DropdownMenuItem(
+          value: _EndMode.count,
+          child: TomText(tomId: 'recurrence.afterText'),
+        ),
+        DropdownMenuItem(
+          value: _EndMode.until,
+          child: TomText(tomId: 'recurrence.onDateText'),
+        ),
+      ],
+      onChanged: (value) => setState(() {
+        if (value != null) _endMode = value;
+        _emit();
+      }),
+    ),
+    if (_endMode == _EndMode.count)
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: SizedBox(
+          width: 200,
+          child: TomTextFormField(
+            key: const ValueKey('recurrence-count'),
+            tomId: 'recurrence.countField',
+            controller: _countController,
+            keyboardType: TextInputType.number,
+            onChanged: (text) {
+              final n = int.tryParse(text);
+              if (n == null || n < 1) return;
+              setState(() {
+                _count = n;
+                _emit();
+              });
+            },
+          ),
+        ),
+      ),
+    if (_endMode == _EndMode.until)
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: TomDateField(
+          key: const ValueKey('recurrence-until'),
+          tomId: 'recurrence.untilField',
+          // A day, not a moment: shown exactly as held.
+          frame: CalendarTimeFrame.utc,
+          value: _until,
+          onChanged: (value) => setState(() {
+            _until = value;
+            _emit();
+          }),
+        ),
+      ),
+  ];
 }

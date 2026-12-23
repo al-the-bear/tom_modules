@@ -8,6 +8,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
 import 'package:tom_core_sync/tom_core_sync.dart';
 
 /// How much a state wants from the user, which is what the colour encodes.
@@ -73,13 +75,14 @@ class TomSyncSummary {
   /// For a rollup, how many units have unsynced changes; null for one unit.
   final int? unsyncedCount;
 
-  /// What a unit is called, singular and plural: "document", "documents".
-  final String noun;
-  final String nounPlural;
+  /// What a unit is called, singular and plural: "document", "documents";
+  /// null: the package's own words.
+  final String? noun;
+  final String? nounPlural;
 
   /// The application's name, for the one line that asks the user to keep it
-  /// open.
-  final String applicationName;
+  /// open; null: the package's own words ("the application").
+  final String? applicationName;
 
   const TomSyncSummary({
     required this.scope,
@@ -96,18 +99,18 @@ class TomSyncSummary {
     this.uploadingCount = 0,
     this.offlineLocations = const [],
     this.unsyncedCount,
-    this.noun = 'document',
-    this.nounPlural = 'documents',
-    this.applicationName = 'the application',
+    this.noun,
+    this.nounPlural,
+    this.applicationName,
   });
 
   /// The summary of one unit's [status].
   factory TomSyncSummary.ofStatus(
     TomSyncStatus status, {
     required String scope,
-    String noun = 'document',
-    String nounPlural = 'documents',
-    String applicationName = 'the application',
+    String? noun,
+    String? nounPlural,
+    String? applicationName,
   }) => TomSyncSummary(
     scope: scope,
     state: status.state,
@@ -126,8 +129,23 @@ class TomSyncSummary {
     applicationName: applicationName,
   );
 
-  /// "1 document", "3 documents".
-  String count(int n) => n == 1 ? '1 $noun' : '$n $nounPlural';
+  /// "1 document", "3 documents", read through [texts] (by default under
+  /// the scope the call runs in).
+  String count(int n, {TomTexts? texts}) {
+    final t = texts ?? TomTexts(TomScope.current);
+    return t.count(
+      'status.unitsMessage',
+      n,
+      params: {'noun': _noun(t), 'nounPlural': _nounPlural(t)},
+    );
+  }
+
+  /// What a unit is called, the package's own words where the host gave
+  /// none.
+  String _noun(TomTexts texts) => noun ?? texts.text('status.nounText.label');
+
+  String _nounPlural(TomTexts texts) =>
+      nounPlural ?? texts.text('status.nounPluralText.label');
 }
 
 /// The icon, label and tooltip for one sync state.
@@ -176,78 +194,95 @@ class TomSyncPresentation {
   /// `offline` precedes a rate limit: for one unit they cannot co-occur, and
   /// across a rollup an outage is something the user can act on and a wait is
   /// not.
-  factory TomSyncPresentation.of(TomSyncSummary s) {
+  ///
+  /// The words are the package's texts, read through [texts] — by default
+  /// under the scope the call runs in, which is where the application mounts
+  /// the package (the workspace guideline `i18n.md`). Counts take their plural
+  /// forms there, and a time is passed as a time and formatted by the text.
+  factory TomSyncPresentation.of(TomSyncSummary s, {TomTexts? texts}) {
+    final t = texts ?? TomTexts(TomScope.current);
     final since = s.lastSyncedAt == null
-        ? 'Never synced'
-        : 'Last synced ${_stamp(s.lastSyncedAt!)}';
-    final pending = s.pendingCount == 1
-        ? '1 pending change'
-        : '${s.pendingCount} pending changes';
+        ? t.text('status.neverSyncedText.label')
+        : t.text(
+            'status.lastSyncedText.label',
+            params: {'at': s.lastSyncedAt!.toLocal()},
+          );
+    final pending = t.count('status.pendingMessage', s.pendingCount);
+    String units(int n) => s.count(n, texts: t);
 
     if (s.keyRequiredCount > 0) {
-      final files = s.keyRequiredCount == 1
-          ? '1 file'
-          : '${s.keyRequiredCount} files';
       return TomSyncPresentation(
         icon: Icons.key_off_outlined,
-        label: s.keyRequiredCount == 1 ? 'Key required' : '$files need a key',
-        tooltip:
-            '${s.scope}: $files cannot be opened with the configured keys, so '
-            'syncing is paused before merge. Click to supply the key.',
+        label: t.count('status.keyRequiredMessage', s.keyRequiredCount),
+        tooltip: t.count(
+          'status.keyRequiredTooltipMessage',
+          s.keyRequiredCount,
+          params: {'scope': s.scope},
+        ),
         tone: TomSyncTone.problem,
         opensKeyPrompt: true,
       );
     }
 
     if (s.unqueuedCount > 0) {
-      final units = s.unqueuedCount == 1
-          ? 'This ${s.noun} has'
-          : '${s.unqueuedCount} ${s.nounPlural} have';
       return TomSyncPresentation(
         icon: Icons.save_as_outlined,
-        label: 'Changes not saved on this device',
-        tooltip:
-            '${s.scope}: offline, and this device could not store the changes '
-            'for later. $units changes that exist only in the open window; '
-            'they are sent when the remote can be reached. Keep '
-            '${s.applicationName} open until then.',
+        label: t.text('status.unqueuedText.label'),
+        tooltip: t.count(
+          'status.unqueuedTooltipMessage',
+          s.unqueuedCount,
+          params: {
+            'scope': s.scope,
+            'noun': s._noun(t),
+            'nounPlural': s._nounPlural(t),
+            'application':
+                s.applicationName ?? t.text('status.applicationText.label'),
+          },
+        ),
         tone: TomSyncTone.problem,
       );
     }
 
     if (s.state == TomSyncState.conflicted) {
-      final conflicts = s.conflictCount == 1
-          ? '1 conflict'
-          : '${s.conflictCount} conflicts';
       return TomSyncPresentation(
         icon: Icons.merge_type,
-        label: conflicts,
-        tooltip:
-            '${s.scope}: $conflicts to resolve. Click to open the merge view.',
+        label: t.count('status.conflictsMessage', s.conflictCount),
+        tooltip: t.count(
+          'status.conflictsTooltipMessage',
+          s.conflictCount,
+          params: {'scope': s.scope},
+        ),
         tone: TomSyncTone.problem,
         opensMergeView: true,
       );
     }
 
     if (s.uploadingCount > 1) {
+      final uploading = units(s.uploadingCount);
       return TomSyncPresentation(
         icon: Icons.cloud_upload,
-        label: 'Saving ${s.count(s.uploadingCount)}',
-        tooltip:
-            '${s.scope}: ${s.count(s.uploadingCount)} are uploading. $since.',
+        label: t.text(
+          'status.savingUnitsText.label',
+          params: {'units': uploading},
+        ),
+        tooltip: t.text(
+          'status.savingUnitsTooltipText.label',
+          params: {'scope': s.scope, 'units': uploading, 'since': since},
+        ),
         tone: TomSyncTone.working,
       );
     }
 
     final progress = s.commitProgress;
     if (progress != null) {
-      final detail = _uploadDetail(progress);
+      final detail = _uploadDetail(progress, t);
       return TomSyncPresentation(
         icon: Icons.cloud_upload,
-        label: 'Saving — $detail',
-        tooltip:
-            '${s.scope}: uploading $detail. Nothing is visible to anyone '
-            'else until the whole save lands.',
+        label: t.text('status.savingText.label', params: {'detail': detail}),
+        tooltip: t.text(
+          'status.savingTooltipText.label',
+          params: {'scope': s.scope, 'detail': detail},
+        ),
         tone: TomSyncTone.working,
         progress: progress.fraction,
       );
@@ -256,26 +291,40 @@ class TomSyncPresentation {
     if (s.state == TomSyncState.syncing) {
       return TomSyncPresentation(
         icon: Icons.sync,
-        label: 'Syncing…',
-        tooltip: '${s.scope}: sync in progress. $since.',
+        label: t.text('status.syncingText.label'),
+        tooltip: t.text(
+          'status.syncingTooltipText.label',
+          params: {'scope': s.scope, 'since': since},
+        ),
         tone: TomSyncTone.working,
       );
     }
 
     if (s.offline) {
       final several = s.offlineLocations.length >= 2;
-      final where = several
-          ? '${s.offlineLocations.map(_offlineLine).join('; ')}. '
-          : '';
-      final unreachable = several
-          ? '${s.offlineLocations.length} storage locations are unreachable'
-          : 'the remote is unreachable';
       return TomSyncPresentation(
         icon: Icons.cloud_off_outlined,
-        label: s.pendingCount > 0 ? 'Offline — $pending' : 'Offline',
-        tooltip:
-            '${s.scope}: $unreachable. $where'
-            '${s.pendingCount > 0 ? '$pending queued. ' : ''}$since.',
+        label: s.pendingCount > 0
+            ? t.text(
+                'status.offlinePendingText.label',
+                params: {'pending': pending},
+              )
+            : t.text('status.offlineText.label'),
+        tooltip: t.text(
+          'status.offlineTooltipText.label',
+          params: {
+            'scope': s.scope,
+            'since': since,
+            'pending': s.pendingCount > 0 ? pending : null,
+            'locationCount': s.offlineLocations.length,
+            'locations': several
+                ? [
+                    for (final location in s.offlineLocations)
+                      _offlineLine(location, t),
+                  ].join('; ')
+                : null,
+          },
+        ),
         tone: TomSyncTone.attention,
       );
     }
@@ -287,6 +336,7 @@ class TomSyncPresentation {
         kind: s.rateLimitKind,
         scope: s.scope,
         since: since,
+        texts: t,
       );
     }
 
@@ -295,40 +345,59 @@ class TomSyncPresentation {
       // unit's own indicator, which already says how many changes it holds.
       final unsynced = s.unsyncedCount;
       if (unsynced != null) {
-        final units = s.count(unsynced);
-        final queued = s.pendingCount > 0 ? ' $pending in all.' : '';
+        final rolled = units(unsynced);
         return TomSyncPresentation(
           icon: Icons.cloud_upload_outlined,
-          label: '$units unsynced',
-          tooltip:
-              '${s.scope}: $units with changes waiting for the next '
-              'cycle.$queued $since.',
+          label: t.text(
+            'status.unsyncedUnitsText.label',
+            params: {'units': rolled},
+          ),
+          tooltip: t.text(
+            'status.unsyncedUnitsTooltipText.label',
+            params: {
+              'scope': s.scope,
+              'units': rolled,
+              'pending': s.pendingCount > 0 ? pending : null,
+              'since': since,
+            },
+          ),
           tone: TomSyncTone.idle,
         );
       }
       return TomSyncPresentation(
         icon: Icons.cloud_upload_outlined,
-        label: s.pendingCount > 0 ? pending : 'Unsynced changes',
-        tooltip: '${s.scope}: changes are waiting for the next cycle. $since.',
+        label: s.pendingCount > 0
+            ? pending
+            : t.text('status.unsyncedText.label'),
+        tooltip: t.text(
+          'status.unsyncedTooltipText.label',
+          params: {'scope': s.scope, 'since': since},
+        ),
         tone: TomSyncTone.idle,
       );
     }
 
     return TomSyncPresentation(
       icon: Icons.cloud_done_outlined,
-      label: 'Synced',
-      tooltip: '${s.scope}: up to date. $since.',
+      label: t.text('status.syncedText.label'),
+      tooltip: t.text(
+        'status.syncedTooltipText.label',
+        params: {'scope': s.scope, 'since': since},
+      ),
       tone: TomSyncTone.idle,
     );
   }
 
   /// `owner/repo: offline — 2 pending changes`.
-  static String _offlineLine(TomOfflineLocation location) {
+  static String _offlineLine(TomOfflineLocation location, TomTexts texts) {
     final n = location.pendingCount;
-    final pending = n == 0
-        ? ''
-        : ' — ${n == 1 ? '1 pending change' : '$n pending changes'}';
-    return '${location.label}: offline$pending';
+    return texts.text(
+      'status.offlineLocationText.label',
+      params: {
+        'location': location.label,
+        'pending': n == 0 ? null : texts.count('status.pendingMessage', n),
+      },
+    );
   }
 
   /// The one line for a rate-limited remote, in three renderings because the
@@ -341,35 +410,39 @@ class TomSyncPresentation {
     required TomRateLimitKind? kind,
     required String scope,
     required String since,
+    required TomTexts texts,
   }) {
+    final at = until.toLocal();
     switch (kind) {
       case TomRateLimitKind.throttle:
         return TomSyncPresentation(
           icon: Icons.hourglass_top,
-          label: 'Throttled — retrying',
-          tooltip:
-              '$scope: the remote is throttling our request rate. '
-              'Polling backs off and resumes on its own, shortly. $since.',
+          label: texts.text('status.throttledText.label'),
+          tooltip: texts.text(
+            'status.throttledTooltipText.label',
+            params: {'scope': scope, 'since': since},
+          ),
           tone: TomSyncTone.attention,
         );
       case TomRateLimitKind.blocked:
         return TomSyncPresentation(
           icon: Icons.hourglass_bottom,
-          label: 'Blocked until ~${_stamp(until)}',
-          tooltip:
-              '$scope: the remote has blocked us for issuing too many '
-              'requests at once. Polling resumes around ${_stamp(until)} — '
-              'the time is our estimate, not the remote\'s. $since.',
+          label: texts.text('status.blockedText.label', params: {'until': at}),
+          tooltip: texts.text(
+            'status.blockedTooltipText.label',
+            params: {'scope': scope, 'until': at, 'since': since},
+          ),
           tone: TomSyncTone.attention,
         );
       case TomRateLimitKind.quota:
       case null:
         return TomSyncPresentation(
           icon: Icons.hourglass_bottom,
-          label: 'Paused until ${_stamp(until)}',
-          tooltip:
-              '$scope: the remote is rate-limiting us; polling resumes at '
-              '${_stamp(until)}. $since.',
+          label: texts.text('status.pausedText.label', params: {'until': at}),
+          tooltip: texts.text(
+            'status.pausedTooltipText.label',
+            params: {'scope': scope, 'until': at, 'since': since},
+          ),
           tone: TomSyncTone.attention,
         );
     }
@@ -377,13 +450,23 @@ class TomSyncPresentation {
 
   /// What the line says about an upload: the object in flight and, for a
   /// multi-object commit, how far along; "finishing" once the objects are up.
-  static String _uploadDetail(TomCommitProgress progress) {
+  static String _uploadDetail(TomCommitProgress progress, TomTexts texts) {
     final path = progress.currentPath;
-    if (path == null) return 'finishing';
-    final size = '${(progress.currentBytes / 1000000).toStringAsFixed(1)} MB';
-    if (progress.objectsTotal <= 1) return '$path ($size)';
-    return '$path, '
-        '${progress.objectsCompleted + 1} of ${progress.objectsTotal}';
+    if (path == null) return texts.text('status.uploadFinishingText.label');
+    if (progress.objectsTotal <= 1) {
+      return texts.text(
+        'status.uploadObjectText.label',
+        params: {'path': path, 'megabytes': progress.currentBytes / 1000000},
+      );
+    }
+    return texts.text(
+      'status.uploadObjectsText.label',
+      params: {
+        'path': path,
+        'current': progress.objectsCompleted + 1,
+        'total': progress.objectsTotal,
+      },
+    );
   }
 
   /// Resolves [tone] against a theme.
@@ -395,12 +478,5 @@ class TomSyncPresentation {
       TomSyncTone.attention => scheme.tertiary,
       TomSyncTone.problem => scheme.error,
     };
-  }
-
-  static String _stamp(DateTime at) {
-    final local = at.toLocal();
-    final h = local.hour.toString().padLeft(2, '0');
-    final m = local.minute.toString().padLeft(2, '0');
-    return '$h:$m';
   }
 }

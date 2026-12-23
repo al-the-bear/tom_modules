@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
+# The example of tom_office_editor.
+#
+# `tom-resources` assembles the example's text resources
+# (assets/resources/tom_office_editor_example_en.json) and authorization file
+# from the package's, mounted under the package's name: the example
+# constructs the editor outside any scope, and the editor reads the
+# package's scope at the root. The install help's texts
+# (tom_tool_installer_ui) word a damaged LibreOffice's reason in the editor's
+# detection view.
+project_id: OFCEDEX
+tom-resources:
+  languages: [en]
+  mounts:
+    - scope: tom_office_editor
+      package: tom_office_editor
+    - scope: tom_tool_installer_ui
+      package: tom_tool_installer_ui

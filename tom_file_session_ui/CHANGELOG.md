@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- The frame reads its words from `lib/resources/tom_file_session_ui_en.json` at the root under the package's name, whatever scope the editor that shows it was constructed in; the history label of a save is the package's word too. The session's own refusal and read-only notice are shown as they come.
+- The changed-on-disk banner's Keep mine and Take theirs are elements with their own grades (`frame.keepMineButton`, `frame.takeTheirsButton`): left out for `none`, inactive under the not-permitted text below `full`.
+- New dependency on `tom_core_kernel_base` (Tom Core's text resources).
+
 ## 0.1.1
 
 - A save of a CRLF file no longer doubles the CR when the editor's text already

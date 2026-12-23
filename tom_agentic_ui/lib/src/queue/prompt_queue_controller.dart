@@ -23,9 +23,9 @@ class PromptQueueController extends ChangeNotifier {
     required PromptQueueStore store,
     String Function()? newId,
     String Function()? now,
-  })  : _store = store,
-        _newId = newId ?? _defaultId,
-        _now = now ?? _defaultNow;
+  }) : _store = store,
+       _newId = newId ?? _defaultId,
+       _now = now ?? _defaultNow;
 
   /// Dispatches a prompt through the bridge and records it in the trail.
   final ChatSendCoordinator coordinator;
@@ -122,14 +122,16 @@ class PromptQueueController extends ChangeNotifier {
 
     try {
       await coordinator.sendNow(_items[index].expandedText);
-      final error = coordinator.send.error;
+      final error = coordinator.send.errorText;
       _items[index] = error != null
-          ? _transition(_items[index], QueuedPromptStatus.error,
-              error: '$error')
+          ? _transition(_items[index], QueuedPromptStatus.error, error: error)
           : _transition(_items[index], QueuedPromptStatus.sent, sentAt: _now());
     } catch (e) {
-      _items[index] = _transition(_items[index], QueuedPromptStatus.error,
-          error: '$e');
+      _items[index] = _transition(
+        _items[index],
+        QueuedPromptStatus.error,
+        error: '$e',
+      );
     } finally {
       _dispatching = false;
       _persistAndNotify();

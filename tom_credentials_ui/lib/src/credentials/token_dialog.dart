@@ -12,6 +12,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 import 'token_keeper.dart';
 
@@ -55,17 +56,25 @@ Future<T?> withTomTokenFlow<T>(
 /// [host] names the service the token is for; null asks for the host too —
 /// a settings section's "Add a token". The field is empty whatever is held
 /// already: a replacement never shows the token it replaces.
+///
+/// The dialog reads its texts under the scope it is shown from (the
+/// workspace guideline `i18n.md`): the scope the application mounts the
+/// package under.
 Future<TomToken?> showTomTokenDialog(
   BuildContext context, {
   String? host,
   bool rejected = false,
-}) => showDialog<TomToken>(
-  context: context,
-  builder: (context) => _TokenPrompt(host: host, rejected: rejected),
-);
+}) {
+  final scope = TomScope.current;
+  return showDialog<TomToken>(
+    context: context,
+    builder: (context) =>
+        scope.runInScope(() => _TokenPrompt(host: host, rejected: rejected)),
+  );
+}
 
-class _TokenPrompt extends StatefulWidget {
-  const _TokenPrompt({required this.host, required this.rejected});
+class _TokenPrompt extends TomStatefulWidget {
+  _TokenPrompt({required this.host, required this.rejected});
 
   final String? host;
   final bool rejected;
@@ -74,7 +83,7 @@ class _TokenPrompt extends StatefulWidget {
   State<_TokenPrompt> createState() => _TokenPromptState();
 }
 
-class _TokenPromptState extends State<_TokenPrompt> {
+class _TokenPromptState extends TomState<_TokenPrompt> {
   final _secret = TextEditingController();
   final _account = TextEditingController();
   final _host = TextEditingController();
@@ -103,82 +112,85 @@ class _TokenPromptState extends State<_TokenPrompt> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final host = widget.host;
-    return AlertDialog(
-      key: const Key('tom-token-prompt'),
-      // The explanation, the field and the buttons are taller than a phone
-      // in landscape; the dialog scrolls rather than overflows.
-      scrollable: true,
-      title: Text(
-        host == null
-            ? 'Add an access token'
-            : widget.rejected
-            ? '$host refused the access token'
-            : 'Access token for $host',
-      ),
-      content: SizedBox(
-        width: 460,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              host == null
-                  ? 'Documents on a remote host are read and written with a '
-                        'personal access token that can read and write the '
-                        'repository\'s contents.'
-                  : widget.rejected
-                  ? 'The token held for $host was refused — it may '
-                        'have expired or been revoked. Enter a new one to '
-                        'try again.'
-                  : 'Documents on $host are read and written with a '
-                        'personal access token that can read and write the '
-                        'repository\'s contents.',
-            ),
-            const SizedBox(height: 12),
-            if (host == null)
-              TextField(
-                key: const Key('tom-token-host'),
-                controller: _host,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Host',
-                  hintText: 'github.com',
-                ),
-                onSubmitted: (_) => _submit(),
-              ),
-            TextField(
-              key: const Key('tom-token-secret'),
-              controller: _secret,
-              autofocus: host != null,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'Token'),
+    final params = {'host': ?host};
+    final content = SizedBox(
+      width: 460,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          host == null
+              ? TomText(tomId: 'token.addExplanationText')
+              : widget.rejected
+              ? TomText(tomId: 'token.rejectedExplanationText', params: params)
+              : TomText(tomId: 'token.explanationText', params: params),
+          const SizedBox(height: 12),
+          if (host == null)
+            TomTextField(
+              key: const Key('tom-token-host'),
+              tomId: 'token.hostField',
+              controller: _host,
+              autofocus: true,
               onSubmitted: (_) => _submit(),
             ),
-            TextField(
-              key: const Key('tom-token-account'),
-              controller: _account,
-              decoration: const InputDecoration(
-                labelText: 'Account (optional)',
-              ),
-              onSubmitted: (_) => _submit(),
-            ),
-          ],
-        ),
+          TomTextField(
+            key: const Key('tom-token-secret'),
+            tomId: 'token.tokenField',
+            controller: _secret,
+            autofocus: host != null,
+            obscureText: true,
+            onSubmitted: (_) => _submit(),
+          ),
+          TomTextField(
+            key: const Key('tom-token-account'),
+            tomId: 'token.accountField',
+            controller: _account,
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          key: const Key('tom-token-cancel'),
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const Key('tom-token-confirm'),
-          onPressed: _submit,
-          child: const Text('Use this token'),
-        ),
-      ],
     );
+    final actions = [
+      TomTextButton(
+        key: const Key('tom-token-cancel'),
+        tomId: 'common.cancelButton',
+        onPressed: () => Navigator.pop(context),
+      ),
+      TomFilledButton(
+        key: const Key('tom-token-confirm'),
+        tomId: 'token.useTokenButton',
+        onPressed: _submit,
+      ),
+    ];
+    // The explanation, the field and the buttons are taller than a phone in
+    // landscape; the dialog scrolls rather than overflows. One dialog per
+    // title, so each title is an element of its own.
+    return host == null
+        ? TomAlertDialog(
+            key: const Key('tom-token-prompt'),
+            tomId: 'token.addTokenDialog',
+            scrollable: true,
+            content: content,
+            actions: actions,
+          )
+        : widget.rejected
+        ? TomAlertDialog(
+            key: const Key('tom-token-prompt'),
+            tomId: 'token.rejectedTokenDialog',
+            params: params,
+            scrollable: true,
+            content: content,
+            actions: actions,
+          )
+        : TomAlertDialog(
+            key: const Key('tom-token-prompt'),
+            tomId: 'token.tokenDialog',
+            params: params,
+            scrollable: true,
+            content: content,
+            actions: actions,
+          );
   }
 }

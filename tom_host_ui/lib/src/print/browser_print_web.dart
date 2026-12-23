@@ -4,6 +4,8 @@ library;
 import 'dart:async';
 import 'dart:js_interop';
 
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
 import 'package:web/web.dart' as web;
 
 /// Prints through a **hidden iframe**, not a new tab.
@@ -13,7 +15,10 @@ import 'package:web/web.dart' as web;
 /// time the click that started it is no longer on the stack, and `window.open`
 /// from outside a user gesture is what popup blockers exist to stop. An iframe
 /// in the current document needs no gesture at all.
+///
+/// Answers where the job went in the words of the scope the call starts in.
 Future<String?> printHtmlInBrowserImpl(String jobTitle, String html) async {
+  final texts = TomTexts(TomScope.current);
   final frame = web.document.createElement('iframe') as web.HTMLIFrameElement;
   frame.style
     ..position = 'fixed'
@@ -35,5 +40,5 @@ Future<String?> printHtmlInBrowserImpl(String jobTitle, String html) async {
   }).toJS;
   web.document.body!.append(frame);
   await done.future;
-  return 'your browser‘s print dialog';
+  return texts.text('print.browserDestinationText.label');
 }

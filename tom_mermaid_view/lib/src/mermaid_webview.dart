@@ -6,6 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart' show TomTexts;
+
+import 'mermaid_scope.dart';
 
 /// Mermaid theme options matching the official mermaid.js themes.
 enum MermaidTheme {
@@ -122,8 +125,7 @@ class _MermaidWebViewState extends State<MermaidWebView> {
     final r = (bgColor.r * 255.0).round().clamp(0, 255);
     final g = (bgColor.g * 255.0).round().clamp(0, 255);
     final b = (bgColor.b * 255.0).round().clamp(0, 255);
-    final hex =
-        '#${r.toRadixString(16).padLeft(2, '0')}'
+    final hex = '#${r.toRadixString(16).padLeft(2, '0')}'
         '${g.toRadixString(16).padLeft(2, '0')}'
         '${b.toRadixString(16).padLeft(2, '0')}';
     unawaited(
@@ -268,8 +270,7 @@ class _MermaidWebViewState extends State<MermaidWebView> {
     final r = (bgColor.r * 255.0).round().clamp(0, 255);
     final g = (bgColor.g * 255.0).round().clamp(0, 255);
     final b = (bgColor.b * 255.0).round().clamp(0, 255);
-    final bgHex =
-        '#${r.toRadixString(16).padLeft(2, '0')}'
+    final bgHex = '#${r.toRadixString(16).padLeft(2, '0')}'
         '${g.toRadixString(16).padLeft(2, '0')}'
         '${b.toRadixString(16).padLeft(2, '0')}';
 
@@ -569,7 +570,6 @@ document.addEventListener('wheel',function(e){
               );
             },
           ),
-
           if (_loading)
             Positioned.fill(
               child: Container(
@@ -590,12 +590,16 @@ document.addEventListener('wheel',function(e){
 
   Widget _buildErrorFallback() {
     final isLinux = !kIsWeb && Platform.isLinux;
+    // The fixed words are this widget library's, read at its root-level
+    // scope; the renderer's error is shown as it came.
+    final texts = TomTexts(tomMermaidViewScope);
     final title = isLinux
-        ? 'Mermaid preview unavailable on Linux'
-        : (_error != null ? 'Diagram render failed' : 'WebView unavailable');
-    final subtitle = isLinux
-        ? 'WebView is not supported on Linux desktop'
-        : _error;
+        ? texts.text('fallback.linuxTitleText.label')
+        : _error != null
+            ? texts.text('fallback.renderFailedText.label')
+            : texts.text('fallback.unavailableText.label');
+    final subtitle =
+        isLinux ? texts.text('fallback.linuxSubtitleText.label') : _error;
 
     return Container(
       padding: const EdgeInsets.all(12),

@@ -20,6 +20,9 @@ dependencies:
     path: ../../tom_pdf_editor
   tom_pdf_pdfjs:
     path: ..
+  # The text resource provider the assembled texts are installed in.
+  tom_core_kernel_base:
+    path: ../../../core/tom_core_kernel_base
 
 dev_dependencies:
   flutter_lints: ^6.0.0
@@ -35,3 +38,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # The assembled text resources (buildkit :tom-resources).
+    - assets/resources/

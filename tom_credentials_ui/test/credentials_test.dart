@@ -4,6 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_credentials_ui/tom_credentials_ui.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart' show TomAuthState;
+import 'package:tom_resource_testing/tom_resource_testing.dart';
+
+/// The scope the package's tests construct its components in, as an
+/// application mounts it (the workspace guideline `i18n.md` § 7).
+const scope = 'tom_credentials_ui';
+
+/// [body] in the package's scope.
+T inScope<T>(T Function() body) => runInScopePath(scope, body);
 
 class Picker implements TomKeyFilePicker {
   @override
@@ -14,11 +23,14 @@ class Picker implements TomKeyFilePicker {
 /// A host with a button that runs [onPressed] against a context below the
 /// navigator.
 Widget host(void Function(BuildContext context) onPressed) => MaterialApp(
+  // A fresh app per launch: a dialog an earlier launch left open goes with
+  // the tree it was shown over.
+  key: UniqueKey(),
   home: Scaffold(
     body: Builder(
       builder: (context) => TextButton(
         key: const Key('go'),
-        onPressed: () => onPressed(context),
+        onPressed: () => inScope(() => onPressed(context)),
         child: const Text('go'),
       ),
     ),
@@ -60,11 +72,13 @@ void main() {
           tester.pumpWidget(
             MaterialApp(
               home: Scaffold(
-                body: TomKeyFields(
-                  controller: controller,
-                  keyPrefix: 'k',
-                  keyFiles: picker,
-                  offersRemember: remember,
+                body: inScope(
+                  () => TomKeyFields(
+                    controller: controller,
+                    keyPrefix: 'k',
+                    keyFiles: picker,
+                    offersRemember: remember,
+                  ),
                 ),
               ),
             ),
@@ -118,10 +132,12 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: TomKeyStep(
-              controller: controller,
-              keyPrefix: 's',
-              noDefaultKeyLabel: 'No default document key is set.',
+            body: inScope(
+              () => TomKeyStep(
+                controller: controller,
+                keyPrefix: 's',
+                noDefaultKeyLabel: 'No default document key is set.',
+              ),
             ),
           ),
         ),
@@ -226,7 +242,9 @@ void main() {
       addTearDown(signIn.dispose);
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(body: TomSignInIndicator(controller: signIn)),
+          home: Scaffold(
+            body: inScope(() => TomSignInIndicator(controller: signIn)),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -267,6 +285,184 @@ void main() {
       signIn.sessionNote = null;
       expect(signIn.sessionNote, isNull);
       expect(notified, 1);
+    });
+  });
+
+  group('CRED-TEXTS: words and grades', () {
+    testWidgets('CRED-TEXTS-1: the key dialog and the key step read the '
+        "package's words", (tester) async {
+      await tester.pumpWidget(
+        host(
+          (context) => showTomKeyDialog(
+            context,
+            locator: 'plan.kdbx',
+            reason: 'No key.',
+            keyFiles: Picker(),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const Key('go')));
+      await tester.pumpAndSettle();
+      for (final text in [
+        'Key required',
+        'Passphrase',
+        'Key file',
+        'none',
+        'Choose…',
+        'Remember for this file',
+        'Kept as a per-file key in your settings.',
+        'Cancel',
+        'Unlock',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      final controller = TomKeyStepController(hasDefaultKey: true);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: Scaffold(
+            body: inScope(
+              () => TomKeyStep(controller: controller, keyPrefix: 's'),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Key'), findsOneWidget);
+      expect(find.text('My default key'), findsOneWidget);
+      expect(find.text('A key for this file only'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('s-key-own')));
+      await tester.pump();
+      expect(controller.useDefault, isFalse);
+    });
+
+    testWidgets('CRED-TEXTS-2: a refused token names the host in the title '
+        'and the explanation', (tester) async {
+      await tester.pumpWidget(
+        host(
+          (context) =>
+              showTomTokenDialog(context, host: 'git.io', rejected: true),
+        ),
+      );
+      await tester.tap(find.byKey(const Key('go')));
+      await tester.pumpAndSettle();
+      expect(find.text('git.io refused the access token'), findsOneWidget);
+      expect(
+        find.text(
+          'The token held for git.io was refused — it may have expired or '
+          'been revoked. Enter a new one to try again.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('CRED-TEXTS-3: mounted under a nested scope, the dialog names '
+        'no package in its ids', (tester) async {
+      PackageTexts.load(scope).install('app.credentials');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                key: const Key('go'),
+                onPressed: () => runInScopePath(
+                  'app.credentials',
+                  () => showTomTokenDialog(context, host: 'h.io'),
+                ),
+                child: const Text('go'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const Key('go')));
+      await tester.pumpAndSettle();
+      expect(find.text('Access token for h.io'), findsOneWidget);
+      expect(find.text('Use this token'), findsOneWidget);
+    });
+
+    testWidgets('CRED-GRADE-1: the token dialog at none leaves the token '
+        'field out; its confirm read-only does not answer', (tester) async {
+      await withAuthGrades(
+        {'$scope.token.accountField': TomAuthState.none},
+        () async {
+          await tester.pumpWidget(
+            host((context) => showTomTokenDialog(context, host: 'h.io')),
+          );
+          await tester.tap(find.byKey(const Key('go')));
+          await tester.pumpAndSettle();
+          expect(find.text('Account (optional)'), findsNothing);
+          expect(find.text('Token'), findsOneWidget);
+        },
+      );
+      TomToken? answer;
+      await withAuthGrades(
+        {'$scope.token.useTokenButton': TomAuthState.disabled},
+        () async {
+          await tester.pumpWidget(
+            host(
+              (context) async =>
+                  answer = await showTomTokenDialog(context, host: 'h.io'),
+            ),
+          );
+          await tester.tap(find.byKey(const Key('go')));
+          await tester.pumpAndSettle();
+          await tester.enterText(
+            find.byKey(const Key('tom-token-secret')),
+            't',
+          );
+          await tester.tap(
+            find.byKey(const Key('tom-token-confirm')),
+            warnIfMissed: false,
+          );
+          await tester.pumpAndSettle();
+          expect(answer, isNull, reason: 'a disabled confirm does not answer');
+        },
+      );
+    });
+
+    testWidgets('CRED-GRADE-2: the key step at none leaves the default key '
+        'out; the sign-out entry at none is not offered', (tester) async {
+      final controller = TomKeyStepController(hasDefaultKey: true);
+      addTearDown(controller.dispose);
+      await withAuthGrades(
+        {'$scope.step.defaultKeyTile': TomAuthState.none},
+        () async {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: inScope(
+                  () => TomKeyStep(controller: controller, keyPrefix: 's'),
+                ),
+              ),
+            ),
+          );
+          expect(find.text('My default key'), findsNothing);
+          expect(find.text('A key for this file only'), findsOneWidget);
+        },
+      );
+      final signIn = TomSignIn(
+        host: 'github.com',
+        keeper: TomSessionTokenKeeper(TomInMemoryTokenSource()),
+      );
+      addTearDown(signIn.dispose);
+      await signIn.storeToken(const TomToken(host: 'github.com', secret: 's'));
+      await withAuthGrades(
+        {'$scope.signIn.signOutMenuItem': TomAuthState.none},
+        () async {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: inScope(() => TomSignInIndicator(controller: signIn)),
+              ),
+            ),
+          );
+          await tester.tap(find.byKey(const Key('tom-signed-in')));
+          await tester.pumpAndSettle();
+          expect(find.text('Replace the token…'), findsOneWidget);
+          expect(find.text('Sign out'), findsNothing);
+        },
+      );
     });
   });
 }

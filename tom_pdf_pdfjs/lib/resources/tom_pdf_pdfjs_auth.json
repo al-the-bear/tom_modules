@@ -1,0 +1,63 @@
+{
+  "tom_pdf_pdfjs": {
+    "common": {
+      "cancelButton": {},
+      "saveAsCopyButton": {
+        "tags": ["export"]
+      }
+    },
+    "view": {
+      "pdfJsView": {
+        "tags": ["edit"]
+      }
+    },
+    "conflict": {
+      "keepMineButton": {
+        "tags": ["edit", "destructive"]
+      },
+      "keepMineDialog": {},
+      "confirmKeepMineButton": {
+        "tags": ["edit", "destructive"]
+      },
+      "takeTheirsButton": {
+        "tags": ["destructive"]
+      }
+    },
+    "toolbar": {
+      "selectIconButton": {},
+      "highlightIconButton": {
+        "tags": ["edit"]
+      },
+      "freeTextIconButton": {
+        "tags": ["edit"]
+      },
+      "inkIconButton": {
+        "tags": ["edit"]
+      },
+      "imageIconButton": {
+        "tags": ["edit"]
+      },
+      "undoIconButton": {
+        "tags": ["edit"]
+      },
+      "redoIconButton": {
+        "tags": ["edit"]
+      },
+      "zoomOutIconButton": {},
+      "zoomInIconButton": {},
+      "fitWidthButton": {},
+      "findIconButton": {}
+    },
+    "find": {
+      "findSearchField": {},
+      "matchCaseIconButton": {},
+      "wholeWordIconButton": {},
+      "previousIconButton": {},
+      "nextIconButton": {},
+      "closeIconButton": {}
+    },
+    "failure": {
+      "reloadButton": {}
+    }
+  }
+}

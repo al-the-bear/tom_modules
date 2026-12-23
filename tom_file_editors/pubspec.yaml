@@ -4,7 +4,7 @@ description: >-
   interface, the source editor, the text and .env editors, YAML and Markdown
   highlighting, the schema cache, and a Markdown renderer for reading files
   and short texts. License: BSD-3-Clause.
-version: 0.2.0
+version: 0.3.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
@@ -33,6 +33,12 @@ dependencies:
   # ForgeSessionFile and ForgeSessionFileFrame, re-exported.
   tom_file_session_ui:
     path: ../tom_file_session_ui
+  # Texts and authorization of the editors, read by id under the scope they
+  # are constructed in.
+  tom_flutter_ui:
+    path: ../../core/tom_flutter_ui
+  tom_core_kernel_base:
+    path: ../../core/tom_core_kernel_base
 
 dev_dependencies:
   flutter_test:
@@ -40,6 +46,9 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   tom_file_system:
     path: ../../basics/tom_file_system
+  # The package's own texts installed in tests, and the coverage checks.
+  tom_resource_testing:
+    path: ../../core/tom_resource_testing
 
 flutter:
   uses-material-design: true

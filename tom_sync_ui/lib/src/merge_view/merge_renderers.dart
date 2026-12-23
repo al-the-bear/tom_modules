@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 import 'merge_model.dart';
 
@@ -56,7 +57,12 @@ class TomMergeRendererRegistry {
   Widget build(BuildContext context, TomMergeBodyRequest request) {
     final renderer = _renderers[request.row.kind];
     if (renderer == null) {
-      return Center(child: Text('No view for ${request.row.kind}.'));
+      return Center(
+        child: TomText(
+          tomId: 'merge.noViewText',
+          params: {'kind': request.row.kind},
+        ),
+      );
     }
     return renderer(context, request);
   }

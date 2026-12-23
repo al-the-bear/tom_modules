@@ -18,6 +18,7 @@ import 'package:tom_pdf_pdfium_example/main.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(installExampleTexts);
 
   testWidgets('PDF-MEM-1: a sample PDF opens through an in-memory file '
       'system, is annotated and saved back through it '

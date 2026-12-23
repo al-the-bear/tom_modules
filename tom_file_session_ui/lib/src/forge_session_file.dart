@@ -14,7 +14,11 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomAuthState, TomTexts;
 import 'package:tom_file_session/tom_file_session.dart';
+
+import 'file_session_texts.dart';
 
 /// The binding of one controller to one session.
 class ForgeSessionFile {
@@ -76,7 +80,12 @@ class ForgeSessionFile {
   /// (the banner then offers Keep mine / Take theirs).
   Future<ForgeFileSaveOutcome> save() async {
     final text = _toFile(textOf());
-    if (text != session.text) session.edit(text, 'Save');
+    if (text != session.text) {
+      session.edit(
+        text,
+        tomFileSessionUiTexts.word('history.saveMessage.text'),
+      );
+    }
     final outcome = await session.save();
     if (outcome == ForgeFileSaveOutcome.saved ||
         outcome == ForgeFileSaveOutcome.clean) {
@@ -124,14 +133,20 @@ class ForgeSessionFileFrame extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
     valueListenable: file.changed,
     builder: (context, _, _) {
+      final texts = tomFileSessionUiTexts;
       final session = file.session;
       switch (session.state) {
         case ForgeFileSessionState.loading:
           return const Center(child: CircularProgressIndicator());
         case ForgeFileSessionState.missing:
-          return const Center(child: Text('This file does not exist.'));
+          return Center(child: Text(texts.word('frame.missingText.label')));
         case ForgeFileSessionState.refused:
-          return Center(child: Text(session.refusal ?? 'Not opened.'));
+          // The session's refusal is its own runtime text, shown as it came.
+          return Center(
+            child: Text(
+              session.refusal ?? texts.word('frame.notOpenedText.label'),
+            ),
+          );
         case ForgeFileSessionState.ready:
           break;
       }
@@ -152,11 +167,9 @@ class ForgeSessionFileFrame extends StatelessWidget {
             Material(
               key: const Key('forge-file-deleted-on-disk'),
               color: theme.colorScheme.errorContainer,
-              child: const Padding(
-                padding: EdgeInsets.all(8),
-                child: Text(
-                  'This file was deleted on disk. Saving writes it again.',
-                ),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(texts.word('frame.deletedSaveText.label')),
               ),
             ),
           if (external != null)
@@ -170,18 +183,22 @@ class ForgeSessionFileFrame extends StatelessWidget {
                     Expanded(
                       child: Text(
                         external.deleted
-                            ? 'This file was deleted on disk.'
-                            : 'This file changed on disk.',
+                            ? texts.word('frame.deletedText.label')
+                            : texts.word('frame.changedText.label'),
                       ),
                     ),
-                    TextButton(
-                      onPressed: file.keepMine,
-                      child: const Text('Keep mine'),
+                    ?_choice(
+                      texts,
+                      texts.grade('frame.keepMineButton'),
+                      texts.word('frame.keepMineButton.label'),
+                      file.keepMine,
                     ),
                     if (!external.deleted)
-                      TextButton(
-                        onPressed: file.takeTheirs,
-                        child: const Text('Take theirs'),
+                      ?_choice(
+                        texts,
+                        texts.grade('frame.takeTheirsButton'),
+                        texts.word('frame.takeTheirsButton.label'),
+                        file.takeTheirs,
                       ),
                   ],
                 ),
@@ -192,4 +209,25 @@ class ForgeSessionFileFrame extends StatelessWidget {
       );
     },
   );
+
+  /// A choice of the changed-on-disk banner, graded by its own element: left
+  /// out for `none`, inactive under the not-permitted text below `full`.
+  static Widget? _choice(
+    TomTexts texts,
+    TomAuthState grade,
+    String label,
+    VoidCallback onPressed,
+  ) {
+    if (!grade.isVisible) return null;
+    final button = TextButton(
+      onPressed: grade.isInteractive ? onPressed : null,
+      child: Text(label),
+    );
+    return grade.isInteractive
+        ? button
+        : Tooltip(
+            message: texts.word('common.notPermittedText.label'),
+            child: button,
+          );
+  }
 }

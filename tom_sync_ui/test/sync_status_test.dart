@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
+import 'package:tom_resource_testing/tom_resource_testing.dart';
 import 'package:tom_sync_ui/tom_sync_ui.dart';
+
+/// The scope the package's tests read its texts in, as an application
+/// mounts it (the workspace guideline `i18n.md` § 7).
+const scope = 'tom_sync_ui';
 
 TomSyncPresentation present({
   TomSyncState state = TomSyncState.clean,
@@ -17,22 +22,25 @@ TomSyncPresentation present({
   int uploading = 0,
   List<TomOfflineLocation> locations = const [],
   int? unsynced,
-}) => TomSyncPresentation.of(
-  TomSyncSummary(
-    scope: 'Here',
-    state: state,
-    offline: offline,
-    pendingCount: pending,
-    conflictCount: conflicts,
-    keyRequiredCount: keys,
-    unqueuedCount: unqueued,
-    rateLimitedUntil: until,
-    rateLimitKind: kind,
-    commitProgress: progress,
-    uploadingCount: uploading,
-    offlineLocations: locations,
-    unsyncedCount: unsynced,
-    applicationName: 'App',
+}) => runInScopePath(
+  scope,
+  () => TomSyncPresentation.of(
+    TomSyncSummary(
+      scope: 'Here',
+      state: state,
+      offline: offline,
+      pendingCount: pending,
+      conflictCount: conflicts,
+      keyRequiredCount: keys,
+      unqueuedCount: unqueued,
+      rateLimitedUntil: until,
+      rateLimitKind: kind,
+      commitProgress: progress,
+      uploadingCount: uploading,
+      offlineLocations: locations,
+      unsyncedCount: unsynced,
+      applicationName: 'App',
+    ),
   ),
 );
 
@@ -115,7 +123,10 @@ void main() {
     });
 
     test('SYNC-STATUS-7: three rate limits read three ways', () {
-      final at = DateTime(2026, 1, 1, 14, 20);
+      // In UTC: the text formats a time in the reader's zone, which is UTC
+      // while the resource context names none (an application sets the
+      // device's zone at start, TomResourceContext.setTimeZone).
+      final at = DateTime.utc(2026, 1, 1, 14, 20);
       expect(
         present(until: at, kind: TomRateLimitKind.throttle).label,
         'Throttled — retrying',
@@ -160,8 +171,11 @@ void main() {
         lastSyncedAt: null,
         lastError: null,
       );
-      final p = TomSyncPresentation.of(
-        TomSyncSummary.ofStatus(status, scope: 'This document'),
+      final p = runInScopePath(
+        scope,
+        () => TomSyncPresentation.of(
+          TomSyncSummary.ofStatus(status, scope: 'This document'),
+        ),
       );
       expect(p.label, 'Offline — 1 pending change');
       expect(p.tooltip, startsWith('This document: the remote is unreachable'));
@@ -235,6 +249,43 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       expect(find.textContaining('Offline'), findsOneWidget);
+    });
+  });
+
+  group('SYNC-TEXTS: the package\'s words', () {
+    test('SYNC-TEXTS-1: read under a nested scope, the presentation names no '
+        'package in its ids; a host\'s nouns take the plural forms', () {
+      PackageTexts.load(scope).install('app.sync');
+      final p = runInScopePath(
+        'app.sync',
+        () => TomSyncPresentation.of(
+          const TomSyncSummary(
+            scope: 'Workspace',
+            state: TomSyncState.dirty,
+            unsyncedCount: 2,
+            noun: 'board',
+            nounPlural: 'boards',
+          ),
+        ),
+      );
+      expect(p.label, '2 boards unsynced');
+      expect(p.tooltip, startsWith('Workspace: 2 boards with changes'));
+      expect(p.tooltip, endsWith('Never synced.'));
+    });
+
+    test('SYNC-TEXTS-2: without a host\'s nouns the package\'s own are '
+        'used', () {
+      final p = runInScopePath(
+        scope,
+        () => TomSyncPresentation.of(
+          const TomSyncSummary(
+            scope: 'Here',
+            state: TomSyncState.syncing,
+            uploadingCount: 3,
+          ),
+        ),
+      );
+      expect(p.label, 'Saving 3 documents');
     });
   });
 }

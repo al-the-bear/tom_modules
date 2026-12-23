@@ -1,7 +1,26 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomTextResourceProvider;
 import 'package:tom_ui_controls/tom_ui_controls.dart';
 
-void main() => runApp(const ControlsExampleApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await installExampleTexts();
+  runApp(const ControlsExampleApp());
+}
+
+/// Installs the texts `buildkit :tom-resources` assembled for the example.
+Future<void> installExampleTexts() async {
+  final json = await rootBundle.loadString(
+    'assets/resources/tom_ui_controls_example_en.json',
+  );
+  TomTextResourceProvider.setAppResourceProvider(
+    TomTextResourceProvider.from(jsonDecode(json) as Map<String, dynamic>),
+  );
+}
 
 /// A tree in a split panel with a search box filtering it; the selected
 /// node shows on the right with its validation marker.

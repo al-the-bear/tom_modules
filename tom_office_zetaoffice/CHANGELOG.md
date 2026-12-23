@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.4.0
+
+- **Texts and grades through resource files.** Every word the tab shows is
+  an entry of `lib/resources/tom_office_zetaoffice_en.json`, read by an id
+  relative to the package (the workspace guideline `i18n.md`); the view's
+  buttons are declared in `lib/resources/tom_office_zetaoffice_auth.json`
+  (`download.loadButton` and `download.downloadButton` tagged `external`,
+  `file.downloadButton` and `file.downloadInsteadButton` `export`,
+  `processGone.reopenButton`, `failed.tryAgainButton`) and graded: `none`
+  leaves a button out, below `full` it is inactive under the tooltip
+  *You may not change this*.
+- **Where the words are read.** `TomZetaOfficeView` is a Tom widget and its
+  constructor is no longer `const`; it and `TomZetaOfficeController` read
+  under the scope they are constructed in when its id is
+  `tom_office_zetaoffice` (a host's mount), else under the package's scope
+  at the root (`tomOfficeZetaOfficeScope`, `tomOfficeZetaOfficeScopeFor`).
+  `TomOfficeZetaOfficeTexts.inPackageScope` and `.atRoot` construct them
+  there; `TomOfficeZetaOfficeGrades.grade` reads a grade beside the texts.
+- **Messages as references.** The controller keeps its error and status
+  line as text references and resolves them when read (`error`,
+  `statusText` still answer a `String`); notices are resolved when they are
+  handed to the host. `zetaOfficeReason` takes the `TomTexts` to read in
+  (default: the package's scope at the root). Sizes and durations are
+  parameters formatted by the entries; the cache's damage reason stays its
+  diagnostic, shown as a parameter.
+- The example installs the texts `buildkit :tom-resources` assembles
+  (`example/buildkit.yaml`) before its first widget.
+
 ## 0.3.0
 
 - **The web route** (FQ-4 (b)), `package:tom_office_zetaoffice/web.dart`:

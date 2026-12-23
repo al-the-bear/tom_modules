@@ -7,6 +7,7 @@ left to the host.
 
 ### Added
 
+- A §4.1 discovery finding (both collaboration files in a folder) is worded by this module from its scope (`prose.bothPresentText`, `tomAnnotationNoticeMessage`); `TomAnnotationNotice.wording` resolves a notice when it is shown (webwork 05d_woneb3).
 - **The panel.** `TomAnnotationPanel`: comments with replies, resolution and
   quoting, anchored todos and appointments on one anchor, each write a
   `TomAnnotationEdit` recorded on the host's history; positions that no longer

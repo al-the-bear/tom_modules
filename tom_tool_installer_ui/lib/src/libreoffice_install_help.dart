@@ -8,18 +8,31 @@
 /// *Check again*. Any host shows it; the host runs the commands. Every
 /// install is confirmed in [TomInstallConfirmDialog] first, which names the
 /// publisher, the terms and what goes where.
+///
+/// Its words are `tom_tool_installer_ui`'s texts (section `installHelp`),
+/// read under the scope it is constructed in when the package is mounted
+/// there, else under the package's scope at the root (a host that constructs
+/// it outside any scope, another package's widget that embeds it). It grades
+/// its own buttons: a host passes the callbacks, and the help leaves a button
+/// out at `none` and shows it inactive under the not-permitted text below
+/// `full`.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomScope, TomTexts;
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_tool_installer/tom_tool_installer.dart';
 
 import 'install_confirmation.dart';
 import 'install_route_card.dart';
 import 'install_run_view.dart';
+import 'install_texts.dart';
 import 'tool_installer_trail.dart';
+import 'tool_installer_ui_scope.dart';
 
 /// The platform [target] is, as a tool platform; `null` on a platform
 /// without a description (Android, iOS, Fuchsia).
@@ -73,10 +86,17 @@ enum TomLibreOfficeProblem {
 }
 
 /// The install help for one detection result.
-class TomLibreOfficeInstallHelp extends StatefulWidget {
+///
+/// Its buttons are the elements `installHelp.installButton` (one per
+/// runnable route; tagged `external`: it runs the route's commands),
+/// `installHelp.downloadPageButton` (`external`) and
+/// `installHelp.checkAgainButton`; the confirmation's are `confirm.*`. The
+/// reason line is worded from [LibreOfficeInstallation.reasonCode] and its
+/// parameters ([libreOfficeReasonText]).
+class TomLibreOfficeInstallHelp extends TomStatefulWidget {
   /// The help for [installation] on [platform] (default: the platform this
   /// runs on, macOS where there is none). Each callback adds its button.
-  const TomLibreOfficeInstallHelp({
+  TomLibreOfficeInstallHelp({
     super.key,
     required this.installation,
     this.platform,
@@ -115,12 +135,21 @@ class TomLibreOfficeInstallHelp extends StatefulWidget {
   /// manager and cannot be run. Unlisted routes count as available.
   final Map<String, bool>? routeAvailability;
 
+  /// The scope it was constructed in, or the package's own at the root.
+  @override
+  TomScope get constructionScope =>
+      tomToolInstallerUiScopeFor(super.constructionScope);
+
   @override
   State<TomLibreOfficeInstallHelp> createState() =>
       _TomLibreOfficeInstallHelpState();
 }
 
-class _TomLibreOfficeInstallHelpState extends State<TomLibreOfficeInstallHelp> {
+class _TomLibreOfficeInstallHelpState
+    extends TomState<TomLibreOfficeInstallHelp> {
+  /// The texts and grades outside widgets, read under the help's scope.
+  late final TomTexts texts = TomTexts(widget.constructionScope);
+
   TomInstallRoute? _running;
   TomInstallRoute? _ranRoute;
   TomInstallRun? _run;
@@ -152,11 +181,13 @@ class _TomLibreOfficeInstallHelpState extends State<TomLibreOfficeInstallHelp> {
 
   Future<void> _confirmAndRun(TomInstallRoute route) async {
     toolInstallerTrail('install-help confirm ${route.id}');
-    final confirmed = await showTomInstallConfirmation(
-      context,
-      installable: widget.tool,
-      route: route,
-      onOpenTerms: widget.onOpenTerms,
+    final confirmed = await widget.constructionScope.runInScope(
+      () => showTomInstallConfirmation(
+        context,
+        installable: widget.tool,
+        route: route,
+        onOpenTerms: widget.onOpenTerms,
+      ),
     );
     if (!mounted) return;
     if (!confirmed) {
@@ -165,6 +196,11 @@ class _TomLibreOfficeInstallHelpState extends State<TomLibreOfficeInstallHelp> {
     }
     final install = widget.onInstall;
     if (install == null) return;
+    // Checked again when it runs: the grade may have changed meanwhile.
+    if (!texts.grade('installHelp.installButton').isInteractive) {
+      toolInstallerTrail('install-help refused ${route.id}: not permitted');
+      return;
+    }
     toolInstallerTrail('install-help run ${route.id}');
     final TomInstallRun run;
     try {
@@ -209,16 +245,18 @@ class _TomLibreOfficeInstallHelpState extends State<TomLibreOfficeInstallHelp> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildContent(BuildContext context) {
     final theme = Theme.of(context);
     final installation = widget.installation;
     final problem = TomLibreOfficeProblem.of(installation);
     final spec = widget.tool.spec(_platform);
     final minimum = installation.minimumVersion ?? spec.minimumVersion;
-    final (title, why) = _texts(problem, installation, minimum);
+    final title = _title(problem, installation, minimum);
+    final why = _why(problem, installation, minimum);
     final routes = problem.offersInstall
         ? spec.routes
         : const <TomInstallRoute>[];
+    final checkAgain = texts.grade('installHelp.checkAgainButton');
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Center(
@@ -230,28 +268,17 @@ class _TomLibreOfficeInstallHelpState extends State<TomLibreOfficeInstallHelp> {
             children: [
               const Icon(Icons.description_outlined, size: 40),
               const SizedBox(height: 12),
-              Text(
-                title,
-                key: const ValueKey('tool-install-title'),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium,
-              ),
-              if (why.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                SelectableText(
-                  why,
-                  key: const ValueKey('tool-install-why'),
-                  textAlign: TextAlign.center,
-                ),
-              ],
+              title,
+              if (why != null) ...[const SizedBox(height: 8), why],
               if (routes.isNotEmpty && spec.warnings.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 _Warnings(warnings: spec.warnings),
               ],
               if (routes.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                Text(
-                  'Install LibreOffice on ${_platform.label}',
+                TomText(
+                  tomId: 'installHelp.routesText',
+                  params: {'platform': _platform.label},
                   style: theme.textTheme.titleSmall,
                 ),
                 const SizedBox(height: 8),
@@ -294,16 +321,21 @@ class _TomLibreOfficeInstallHelpState extends State<TomLibreOfficeInstallHelp> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  if (widget.onCheckAgain != null)
-                    FilledButton(
-                      key: const ValueKey('tool-install-check-again'),
-                      onPressed: _running == null
-                          ? () {
-                              toolInstallerTrail('install-help check again');
-                              widget.onCheckAgain!();
-                            }
-                          : null,
-                      child: const Text('Check again'),
+                  if (widget.onCheckAgain != null && checkAgain.isVisible)
+                    tomToolInstallerLockedTip(
+                      checkAgain.isInteractive
+                          ? null
+                          : texts.text('common.notPermittedText.label'),
+                      TomFilledButton(
+                        key: const ValueKey('tool-install-check-again'),
+                        tomId: 'installHelp.checkAgainButton',
+                        onPressed: _running == null && checkAgain.isInteractive
+                            ? () {
+                                toolInstallerTrail('install-help check again');
+                                widget.onCheckAgain!();
+                              }
+                            : null,
+                      ),
                     ),
                 ],
               ),
@@ -314,45 +346,114 @@ class _TomLibreOfficeInstallHelpState extends State<TomLibreOfficeInstallHelp> {
     );
   }
 
-  (String, String) _texts(
+  /// The title: what is wrong, or that LibreOffice is ready.
+  Widget _title(
     TomLibreOfficeProblem problem,
     LibreOfficeInstallation installation,
     String minimum,
   ) {
-    final platform = _platform.label;
-    final needs =
-        'The office editor shows and edits documents with an installed '
-        'LibreOffice $minimum or newer.';
+    const key = ValueKey('tool-install-title');
+    final style = Theme.of(context).textTheme.titleMedium;
     return switch (problem) {
-      TomLibreOfficeProblem.notFound => (
-        'LibreOffice is not installed.',
-        '$needs None was found in the usual places on $platform.',
+      TomLibreOfficeProblem.notFound => TomText(
+        key: key,
+        tomId: 'installHelp.notFound.titleText',
+        textAlign: TextAlign.center,
+        style: style,
       ),
-      TomLibreOfficeProblem.tooOld => (
-        'LibreOffice ${installation.version ?? '?'} is older than '
-            '$minimum.',
-        '$needs Older versions open some documents wrongly or not at all. '
-            'Install a newer one.',
+      TomLibreOfficeProblem.tooOld => TomText(
+        key: key,
+        tomId: 'installHelp.tooOld.titleText',
+        params: {'version': installation.version ?? '?', 'minimum': minimum},
+        textAlign: TextAlign.center,
+        style: style,
       ),
-      TomLibreOfficeProblem.unusablePath => (
-        'The LibreOffice path you set cannot be used.',
-        '${installation.bundlePath ?? ''}: '
-            '${installation.reason ?? 'it is not a LibreOffice.'} '
-            'Choose another path in the settings, or install LibreOffice.',
+      TomLibreOfficeProblem.unusablePath => TomText(
+        key: key,
+        tomId: 'installHelp.unusablePath.titleText',
+        textAlign: TextAlign.center,
+        style: style,
       ),
-      TomLibreOfficeProblem.damaged => (
-        'LibreOffice at ${installation.bundlePath ?? '?'} cannot be used.',
-        '${installation.reason ?? ''} Installing it again may help.'.trim(),
+      TomLibreOfficeProblem.damaged => TomText(
+        key: key,
+        tomId: 'installHelp.damaged.titleText',
+        params: {'path': installation.bundlePath ?? '?'},
+        textAlign: TextAlign.center,
+        style: style,
       ),
-      TomLibreOfficeProblem.quarantined => (
-        libreOfficeStateMessage(installation),
-        '',
+      TomLibreOfficeProblem.quarantined => TomText(
+        key: key,
+        tomId: 'installHelp.quarantined.titleText',
+        textAlign: TextAlign.center,
+        style: style,
       ),
-      TomLibreOfficeProblem.none => (
-        'LibreOffice ${installation.version ?? ''} is ready.',
-        widget.tool.untestedNotice(installation.version ?? '', _platform) ?? '',
+      TomLibreOfficeProblem.none => TomText(
+        key: key,
+        tomId: 'installHelp.ready.titleText',
+        params: {'version': installation.version ?? ''},
+        textAlign: TextAlign.center,
+        style: style,
       ),
     };
+  }
+
+  /// Why, and what to do; `null` when the title says it all. The reason line
+  /// is worded from the detector's code ([libreOfficeReasonText]).
+  Widget? _why(
+    TomLibreOfficeProblem problem,
+    LibreOfficeInstallation installation,
+    String minimum,
+  ) {
+    const key = ValueKey('tool-install-why');
+    String? reason() =>
+        libreOfficeReasonText(installation, scope: widget.constructionScope);
+    switch (problem) {
+      case TomLibreOfficeProblem.notFound:
+        return TomSelectableText(
+          key: key,
+          tomId: 'installHelp.notFound.whyText',
+          params: {'minimum': minimum, 'platform': _platform.label},
+          textAlign: TextAlign.center,
+        );
+      case TomLibreOfficeProblem.tooOld:
+        return TomSelectableText(
+          key: key,
+          tomId: 'installHelp.tooOld.whyText',
+          params: {'minimum': minimum},
+          textAlign: TextAlign.center,
+        );
+      case TomLibreOfficeProblem.unusablePath:
+        return TomSelectableText(
+          key: key,
+          tomId: 'installHelp.unusablePath.whyText',
+          params: {'path': installation.bundlePath, 'reason': reason()},
+          textAlign: TextAlign.center,
+        );
+      case TomLibreOfficeProblem.damaged:
+        return TomSelectableText(
+          key: key,
+          tomId: 'installHelp.damaged.whyText',
+          params: {'reason': reason()},
+          textAlign: TextAlign.center,
+        );
+      case TomLibreOfficeProblem.quarantined:
+        return null;
+      case TomLibreOfficeProblem.none:
+        final version = installation.version ?? '';
+        if (widget.tool.versionStatus(version, _platform) !=
+            TomVersionStatus.newerUntested) {
+          return null;
+        }
+        return TomSelectableText(
+          key: key,
+          tomId: 'installHelp.ready.untestedText',
+          params: {
+            'version': version,
+            'tested': widget.tool.minimumVersion(_platform),
+          },
+          textAlign: TextAlign.center,
+        );
+    }
   }
 }
 

@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:tom_office_zetaoffice/tom_office_zetaoffice.dart';
+import 'package:tom_office_zetaoffice_example/example_texts.dart';
 import 'package:tom_office_zetaoffice_example/main.dart';
 
 void _step(String what) => debugPrint('[ZETA-IT] $what');
@@ -116,6 +117,7 @@ Future<TomZetaOfficeController> _open(
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(installExampleTexts);
   // The [ZO] trail in the log.
   kZetaOfficeDebug = true;
   // `--dart-define=ZETA_SAMPLES=deck.pptx` runs one sample.
