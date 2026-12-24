@@ -244,6 +244,69 @@ String agentSdkMessageText(AgentSdkMessage message, {TomScope? scope}) {
     AgentSdkMessageCode.installRunning => texts.text(
       'agentSdk.installRunningMessage.text',
     ),
+    AgentSdkMessageCode.serverScriptNotFound => texts.text(
+      'agentSdk.serverScriptNotFoundMessage.text',
+      params: {'path': p['path'], 'envVar': p['envVar']},
+    ),
+    AgentSdkMessageCode.configDirFailed => texts.text(
+      'agentSdk.configDirFailedMessage.text',
+      params: {'error': p['error']},
+    ),
+    AgentSdkMessageCode.serverNoPort => texts.text(
+      'agentSdk.serverNoPortMessage.text',
+    ),
+    AgentSdkMessageCode.serverUnreadableReadyLine => texts.text(
+      'agentSdk.serverUnreadableReadyLineMessage.text',
+      params: {'error': p['error']},
+    ),
+    AgentSdkMessageCode.serverClosedWhileStarting => texts.text(
+      'agentSdk.serverClosedWhileStartingMessage.text',
+    ),
+    AgentSdkMessageCode.serverExited => texts.text(
+      'agentSdk.serverExitedMessage.text',
+      params: {'exitCode': p['exitCode'], 'output': p['output']},
+    ),
+    AgentSdkMessageCode.serverStartTimeout => texts.text(
+      'agentSdk.serverStartTimeoutMessage.text',
+      params: {'seconds': p['seconds']},
+    ),
+    AgentSdkMessageCode.notConnected => texts.text(
+      'agentSdk.notConnectedMessage.text',
+      params: {'transport': p['transport']},
+    ),
+    AgentSdkMessageCode.vsCodeNotServing => texts.text(
+      'agentSdk.vsCodeNotServingMessage.text',
+      params: {
+        'host': p['host'],
+        'minPort': p['minPort'],
+        'maxPort': p['maxPort'],
+      },
+    ),
+    AgentSdkMessageCode.vsCodeWorkspaceNotFound => texts.text(
+      'agentSdk.vsCodeWorkspaceNotFoundMessage.text',
+      params: {
+        'host': p['host'],
+        'minPort': p['minPort'],
+        'maxPort': p['maxPort'],
+        'workspace': p['workspace'],
+      },
+    ),
+    AgentSdkMessageCode.vsCodeWorkspaceAmbiguous => texts.text(
+      'agentSdk.vsCodeWorkspaceAmbiguousMessage.text',
+      params: {
+        'count': p['count'],
+        'workspace': p['workspace'],
+        'ports': p['ports'],
+        'port': p['port'],
+      },
+    ),
+    AgentSdkMessageCode.serverConnectFailed => texts.text(
+      'agentSdk.serverConnectFailedMessage.text',
+      params: {'host': p['host'], 'port': p['port']},
+    ),
+    AgentSdkMessageCode.noServerReachable => texts.text(
+      'agentSdk.noServerReachableMessage.text',
+    ),
   };
 }
 

@@ -40,6 +40,16 @@ const _params = <String, Object?>{
   'line': 'added 3 packages',
   'url': 'https://example.org/install',
   'envVar': 'TOM_AI_SERVER_SCRIPT',
+  'output': ['Error: Cannot find module'],
+  'seconds': 20,
+  'transport': 'standalone-node',
+  'host': '127.0.0.1',
+  'minPort': 19900,
+  'maxPort': 19909,
+  'workspace': 'webwork',
+  'count': 2,
+  'ports': [19900, 19901],
+  'port': 19900,
 };
 
 void _expectWorded(String text, String what) {
@@ -144,6 +154,55 @@ void main() {
         'v16.17.0, below 20; nothing under ~/.nvm/versions/node. Install '
         'Node.js 20 or newer, or point the setting (Settings › AI › Node.js) '
         'at an existing installation.',
+      );
+    });
+  });
+
+  group('the transports\' own reasons', () {
+    test('AGENTSDKREASONS2-UI-1: the words say what the sentences said', () {
+      expect(
+        agentSdkMessageText(
+          const AgentSdkMessage(AgentSdkMessageCode.serverExited, {
+            'exitCode': 7,
+            'output': <String>[],
+          }),
+        ),
+        'The standalone AI server exited with code 7 before it was ready. It '
+        'wrote nothing to stderr.',
+      );
+      expect(
+        agentSdkMessageText(
+          const AgentSdkMessage(AgentSdkMessageCode.serverExited, {
+            'exitCode': 7,
+            'output': ['a', 'b'],
+          }),
+        ),
+        'The standalone AI server exited with code 7 before it was ready. Its '
+        'last output: a; b',
+      );
+      expect(
+        agentSdkMessageText(
+          const AgentSdkMessage(AgentSdkMessageCode.vsCodeWorkspaceAmbiguous, {
+            'count': 2,
+            'workspace': 'webwork',
+            'ports': [19900, 19901],
+            'port': 19900,
+          }),
+        ),
+        startsWith(
+          '2 VS Code windows report the workspace "webwork" (ports 19900, '
+          '19901). AI is using 19900.',
+        ),
+      );
+      expect(
+        agentSdkMessageText(
+          const AgentSdkMessage(AgentSdkMessageCode.vsCodeNotServing, {
+            'host': '127.0.0.1',
+            'minPort': 19900,
+            'maxPort': 19909,
+          }),
+        ),
+        startsWith('VS Code is not serving AI on 127.0.0.1:19900–19909.'),
       );
     });
   });

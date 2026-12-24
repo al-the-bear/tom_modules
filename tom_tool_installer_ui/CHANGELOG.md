@@ -13,6 +13,10 @@
   `LlmProvider.unavailability` (`agentSdk.unavailable.*`): each transport's
   message, else its own sentence, else "not reachable". New dependency:
   `tom_llm`.
+- Words for the transports' own reasons (`tom_tool_installer`'s new codes:
+  the standalone server's start, the hosted VS Code CLI server,
+  `noServerReachable`), so the gate's whole account and its notice reach the
+  user in the reader's words (webwork agentsdkreasons2).
 
 ## 0.2.0
 

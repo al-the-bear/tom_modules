@@ -330,6 +330,45 @@
       "installRunningMessage": {
         "text": "An install is already running."
       },
+      "serverScriptNotFoundMessage": {
+        "text": "The AI server script was not found at \"${path}\". Set ${envVar} to an installed server's script or configure the path in the settings, or run npm ci --omit=dev in tom_core_agentic/node."
+      },
+      "configDirFailedMessage": {
+        "text": "Could not start the standalone AI server: no private configuration directory could be made for the AI key (${error}). Check that the app's data directory can be written to."
+      },
+      "serverNoPortMessage": {
+        "text": "The standalone AI server announced no port."
+      },
+      "serverUnreadableReadyLineMessage": {
+        "text": "The standalone AI server sent an unreadable ready line (${error})."
+      },
+      "serverClosedWhileStartingMessage": {
+        "text": "The standalone AI transport was closed while its server was starting."
+      },
+      "serverExitedMessage": {
+        "text": "The standalone AI server exited with code ${exitCode} before it was ready.%{if ${output}} Its last output: ${output|join:'; '}%{else} It wrote nothing to stderr.%{endif}"
+      },
+      "serverStartTimeoutMessage": {
+        "text": "The standalone AI server did not become ready within ${seconds} s."
+      },
+      "notConnectedMessage": {
+        "text": "The AI transport ${transport} is not connected."
+      },
+      "vsCodeNotServingMessage": {
+        "text": "VS Code is not serving AI on ${host}:${minPort}–${maxPort}. The CLI server does not start with the editor, so this is the ordinary state of a running VS Code: use the Tom extension's \"Start CLI Server\" command in the window you want — or open a window first, if none is running."
+      },
+      "vsCodeWorkspaceNotFoundMessage": {
+        "text": "No VS Code CLI server on ${host}:${minPort}–${maxPort} reports the workspace \"${workspace}\". A window reports the name of its .code-workspace file without the extension, which is often not the name of its folder."
+      },
+      "vsCodeWorkspaceAmbiguousMessage": {
+        "text": "${count} VS Code windows report the workspace \"${workspace}\" (ports ${ports|join}). AI is using ${port}. A pin names a workspace, not a window, so two windows with the same workspace open cannot be told apart — every one of them reaches the same Anthropic account, so this changes nothing unless you meant a particular window."
+      },
+      "serverConnectFailedMessage": {
+        "text": "Could not connect to the AI server on ${host}:${port}, which answered moments ago. Try again; if it keeps failing, restart what runs it — the VS Code window for the hosted server, this app for the standalone one."
+      },
+      "noServerReachableMessage": {
+        "text": "No AI server could be reached."
+      },
       "nodeFindings": {
         "absentMessage": {
           "text": "\"${path}\" does not exist%{if ${setting}} (the Node.js path setting)%{endif}"
