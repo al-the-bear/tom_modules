@@ -9,6 +9,8 @@ library;
 
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart' show TomTexts;
 import 'package:tom_llm/tom_llm.dart';
+import 'package:tom_tool_installer_ui/tom_tool_installer_ui.dart'
+    show agentSdkRunCauseText;
 
 import 'trail_scope.dart';
 
@@ -66,8 +68,9 @@ String tomAiTrailCopyText(LlmTrailEntry entry, [TomTexts? texts]) {
 }
 
 /// [entry]'s line in the reader's words: a session opening or closing, a
-/// retry and a stall are worded from their values; a notice and an error are
-/// the far end's message, shown as it came.
+/// retry and a stall are worded from their values, and so is a run error with
+/// a cause (`tom_tool_installer_ui` words it); a notice, and an error without
+/// a cause, are the far end's message, shown as it came.
 String tomAiTrailNoticeLine(LlmTrailNoticeEntry entry, [TomTexts? texts]) {
   texts ??= TomTexts(tomAiTrailUiScope);
   return switch (entry.event) {
@@ -101,7 +104,13 @@ String tomAiTrailNoticeLine(LlmTrailNoticeEntry entry, [TomTexts? texts]) {
       params: {'silence': silence.inMilliseconds / 1000},
     ),
     LlmNotice(:final message) => message,
-    LlmRunError(:final message) => message,
+    // A cause is a value, worded where the Agent SDK side's values are; the
+    // far end's own text, with none, is shown as it came.
+    LlmRunError(:final message, :final cause) =>
+      (cause == null
+              ? null
+              : agentSdkRunCauseText(cause, scope: texts.scope)) ??
+          message,
     _ => '',
   };
 }
