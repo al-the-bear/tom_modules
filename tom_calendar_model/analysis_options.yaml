@@ -8,6 +8,13 @@ analyzer:
     # the barrel, and the workspace's quality gate is `dart analyze`, so the
     # finding has to be one that gate can fail on.
     prefer_relative_imports: warning
+    # This package takes Tom Core by relative path, the workspace's
+    # development mode (`_agent_guidelines/dart/project_republishing.md`).
+    # It reaches pub.dev from the staged copy `_bin/publishing/` builds, which
+    # writes every path dependency as a version, so the analyzer's check that
+    # a publishable package has no path dependency is answered there: the
+    # staged copy's `dart pub publish --dry-run` refuses one that remains.
+    invalid_dependency: ignore
   exclude:
     - "**/*_generated.dart"
     - "**/*_bridges.dart"

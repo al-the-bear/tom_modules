@@ -20,16 +20,14 @@ dependencies:
     path: ../../xternal/tom_flutter_inappwebview/flutter_inappwebview
 
   # The fallback's words, read by id at the package's root-level scope.
-  tom_core_kernel_base:
-    path: ../../core/tom_core_kernel_base
+  tom_core_kernel_base: ^1.4.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   # The package's own texts installed in tests, and the coverage checks.
-  tom_resource_testing:
-    path: ../../core/tom_resource_testing
+  tom_resource_testing: ^0.8.2
 
 flutter:
   assets:

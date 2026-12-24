@@ -77,8 +77,8 @@ abstract interface class TomOfficePasswords {
   });
 }
 
-/// The password the user typed that opened the document
-/// ([TomOfficeEditorController.typedPassword]), for a host that offers to
+/// A password the user typed that opened the document (one of
+/// [TomOfficeEditorController.typedPasswords]), for a host that offers to
 /// remember it.
 @immutable
 final class TomOfficeTypedPassword {

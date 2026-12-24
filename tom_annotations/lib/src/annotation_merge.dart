@@ -88,8 +88,9 @@ class TomAnnotationMergeResult {
 ///
 /// * neither side changed it, or only one did → take that side, no conflict;
 /// * both changed it to the same thing → take it, no conflict;
-/// * both changed it differently → a surfaced conflict, auto-resolved by
-///   [_winner].
+/// * both changed it differently → a surfaced conflict, auto-resolved as
+///   [_mergeKind] says (the later stamp wins; a tie goes to the canonical
+///   order) and recorded as the conflict's [TomAnnotationConflict.winner].
 ///
 /// [base] is required rather than optional for the same reason it is in
 /// a document merge: a caller that cannot name the ancestor is merging blind,

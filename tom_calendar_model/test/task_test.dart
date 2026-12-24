@@ -4,6 +4,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_resource_testing/tom_resource_testing.dart';
 import 'package:tom_calendar_model/tom_calendar_model.dart';
 
 const _codec = ICalendarCodec(
@@ -22,6 +23,8 @@ String _todo(String properties) =>
     _ics('BEGIN:VTODO\r\nUID:t1\r\nSUMMARY:Task\r\n${properties}END:VTODO');
 
 void main() {
+  // The package's words, mounted under its name as an application mounts them.
+  setUp(() => PackageTexts.load('tom_calendar_model').install());
   group('the task value', () {
     test('a priority is 1 to 9, or none', () {
       for (final p in [1, 5, 9]) {

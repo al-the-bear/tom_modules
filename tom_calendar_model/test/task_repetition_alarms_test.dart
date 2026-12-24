@@ -5,6 +5,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_resource_testing/tom_resource_testing.dart';
 import 'package:tom_calendar_model/tom_calendar_model.dart';
 
 const _codec = ICalendarCodec(
@@ -48,6 +49,8 @@ List<String> _lines(String ics) {
 }
 
 void main() {
+  // The package's words, mounted under its name as an application mounts them.
+  setUp(() => PackageTexts.load('tom_calendar_model').install());
   group('TASKREP-1 writing', () {
     final lines = _lines(
       _codec.encode(tasks: [ICalendarTask(task: _repeated())]),

@@ -19,15 +19,12 @@ dependencies:
   tom_file_session:
     path: ../tom_file_session
   # The frame's words and grades (TomTexts, TomAuthorization).
-  tom_core_kernel_base:
-    path: ../../core/tom_core_kernel_base
+  tom_core_kernel_base: ^1.4.0
 
 dev_dependencies:
   # The text and authorization coverage checks.
-  tom_resource_testing:
-    path: ../../core/tom_resource_testing
+  tom_resource_testing: ^0.8.2
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  tom_file_system:
-    path: ../../basics/tom_file_system
+  tom_file_system: ^0.2.1

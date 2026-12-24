@@ -1,12 +1,24 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 ### Changed
 
 - **Breaking:** `ICalendarWarning.message` is an `Object`: this codec's own
   sentence (a `String`) or a text reference of the host application's, which
   the host resolves when it shows the report.
+- The package's sentences are its texts (webwork 05d_woneb17):
+  `lib/resources/tom_calendar_model_en.json`, read with Tom Core's `TomTexts`
+  under the package's top-level scope (`calendarModelScope`,
+  `CalendarModelWords`), where an application mounts the file. The time line
+  (`calendarDescribeTimes`), the repeat rule (`calendarDescribeRecurrence`,
+  one entry with `%{if}`, plural forms, and weekday and month names from the
+  date formatter) and every iCalendar import warning are entries; each takes
+  an optional `TomTexts` (`decode(..., texts:)` too). Without texts installed
+  a sentence shows its id with its values. The rule's ordinal weekdays read
+  `third-to-last` where they read `3rd-to-last`; the import warnings that
+  were built from pieces are whole sentences. Depends on
+  `tom_core_kernel_base` (which links in a browser).
 
 ## 0.2.0
 

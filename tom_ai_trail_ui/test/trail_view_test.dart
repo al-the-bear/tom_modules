@@ -328,7 +328,7 @@ void main() {
       find.byKey(Key('tom-ai-trail-copy-${tomTrailEntryKey(first)}')),
     );
     await tester.pump();
-    expect(copied.last, first.plainText);
+    expect(copied.last, tomAiTrailCopyText(first));
 
     await tester.tap(find.byKey(const Key('tom-ai-trail-tab-close-default')));
     await tester.pump();

@@ -4,15 +4,21 @@ description: >-
   an RRULE subset with live expansion, occurrence and series edits, a
   display time frame and clock, and a deterministic iCalendar (RFC 5545) codec
   for events and tasks.
-version: 0.2.0
+version: 0.3.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
   sdk: ^3.10.8
 
 dependencies:
+  # The package's words: lib/resources/tom_calendar_model_en.json read with
+  # Tom Core's text resources (TomTexts) under the package's scope.
+  tom_core_kernel_base: ^1.4.0
   uuid: ^4.0.0
 
 dev_dependencies:
   lints: ^6.0.0
+  # The text and authorization coverage checks and the texts the tests
+  # install.
+  tom_resource_testing: ^0.8.2
   test: ^1.25.6

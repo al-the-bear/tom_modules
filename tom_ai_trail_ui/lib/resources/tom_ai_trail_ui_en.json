@@ -107,8 +107,24 @@
         "one": "${sections} section",
         "other": "${sections|number} sections"
       },
+      "contextCharactersMessage": {
+        "one": "${characters} character",
+        "other": "${characters|number} characters"
+      },
       "thinkingText": {
         "label": "Thinking"
+      },
+      "unknownToolText": {
+        "label": "(unknown tool)"
+      },
+      "copyRunText": {
+        "label": "${purpose} via ${provider}%{if ${model}} (${model})%{endif} — ${at|dateTime:medium}%{if ${instruction}}\nUser: ${instruction}%{endif}%{if ${context}}\nContext: @{..contextSectionsMessage.${sections|plural}}, @{..contextCharactersMessage.${characters|plural}}%{endif}"
+      },
+      "copyThinkingText": {
+        "label": "Thinking:\n${text}"
+      },
+      "copyToolText": {
+        "label": "Tool %{if ${name}}${name}%{else}@{..unknownToolText.label}%{endif} ${arguments}\n%{if ${status} == 'running'}(running)%{elseif ${status} == 'failed'}Error: ${result}%{else}Result: ${result}%{endif}"
       },
       "toolRunningText": {
         "label": "running"
@@ -242,6 +258,15 @@
       },
       "removeBusyMessage": {
         "text": "A session cannot be removed while it has a run."
+      },
+      "nameMissingMessage": {
+        "text": "A session needs a name."
+      },
+      "questFolderTakenMessage": {
+        "text": "A session is already bound to that quest folder."
+      },
+      "unknownSessionMessage": {
+        "text": "There is no AI session \"${id}\"."
       }
     }
   }

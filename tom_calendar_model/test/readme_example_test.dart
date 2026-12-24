@@ -6,6 +6,7 @@ library;
 import 'dart:async';
 
 import 'package:test/test.dart';
+import 'package:tom_resource_testing/tom_resource_testing.dart';
 
 import '../example/readme_example.dart' as example;
 
@@ -21,6 +22,8 @@ List<String> _printed(void Function() body) {
 }
 
 void main() {
+  // The package's words, mounted under its name as an application mounts them.
+  setUp(() => PackageTexts.load('tom_calendar_model').install());
   test('the example expands a series, cancels an occurrence, says the times '
       'and round-trips the file', () {
     expect(_printed(example.main), [

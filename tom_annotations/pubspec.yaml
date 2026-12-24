@@ -17,19 +17,16 @@ dependencies:
   # Diagnostics, YAML emitters, hashing.
   tom_basics: ">=3.3.0"
   # The storage port and media a store reads and writes through.
-  tom_core_storage:
-    path: ../../core/tom_core_storage
+  tom_core_storage: ^0.1.8
   # The keyed three-way merge and the sync unit contract.
-  tom_core_sync:
-    path: ../../core_extension/tom_core_sync
+  tom_core_sync: ^0.1.0
   # Appointments, the payload of an appointment annotation.
   tom_calendar_model:
     path: ../tom_calendar_model
   # The shared todo model, the payload of a todo annotation.
   tom_todo_model: ^8.0.0
   # The GitHub Issues backend (github.dart).
-  tom_github_api:
-    path: ../../basics/tom_github_api
+  tom_github_api: ^1.7.0
   meta: ^1.15.0
   uuid: ^4.0.0
   yaml: ^3.1.0

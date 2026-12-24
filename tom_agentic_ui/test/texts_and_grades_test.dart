@@ -221,6 +221,40 @@ void main() {
       );
     });
 
+    testWidgets('readOnly narrows the panel to read under the host\'s '
+        'tooltip: nothing queues or sends, the answer stays shown; without '
+        'it the same panel queues', (tester) async {
+      final controller = await sendController();
+      final log = <String>[];
+      Widget readOnly(bool value) => ChatComposerPanel(
+        controller: controller,
+        onSendNow: (p) => log.add('sent: $p'),
+        onAddToQueue: (p) => log.add('queued: $p'),
+        profiles: const [ChatComposerProfile(id: 'p1', name: 'Engineer')],
+        readOnly: value,
+        readOnlyTooltip: 'Not for you',
+      );
+      await _pump(tester, () => readOnly(true));
+      expect(_textField(tester).readOnly, isTrue);
+      expect(_enabledByLabel(tester, 'Add to queue'), isFalse);
+      expect(_enabledByLabel(tester, 'Send now'), isFalse);
+      expect(find.byTooltip('Not for you'), findsNWidgets(3));
+      expect(
+        find.text('Send a prompt to the bound VS Code agent.'),
+        findsOneWidget,
+      );
+      expect(log, isEmpty);
+
+      await _pump(tester, () => readOnly(false));
+      expect(_textField(tester).readOnly, isFalse);
+      expect(find.byTooltip('Not for you'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'hello');
+      await tester.pump();
+      await tester.tap(find.text('Add to queue'));
+      await tester.pump();
+      expect(log, ['queued: hello']);
+    });
+
     testWidgets('Send now graded disabled says it is not permitted while '
         'queuing still works; the picker graded none is left out', (
       tester,
@@ -631,6 +665,31 @@ void main() {
           expect(controller.boundChoice, isNull);
         },
       );
+    });
+
+    testWidgets('readOnly narrows the picker to read under the host\'s '
+        'tooltip: the servers stay listed and the rescan shown, Bind binds '
+        'nothing', (tester) async {
+      final controller = await _connection(
+        bound: false,
+        servers: {19900: 'specs-ws'},
+      );
+      await controller.scan();
+      await _pump(
+        tester,
+        () => AgentConnectionPicker(
+          controller: controller,
+          readOnly: true,
+          readOnlyTooltip: 'Not for you',
+        ),
+      );
+      expect(find.text('specs-ws'), findsOneWidget);
+      expect(find.byTooltip('Rescan ports 19900–19909'), findsOneWidget);
+      expect(_enabledByLabel(tester, 'Bind'), isFalse);
+      expect(find.byTooltip('Not for you'), findsOneWidget);
+      await tester.tap(find.text('Bind'), warnIfMissed: false);
+      await tester.pump();
+      expect(controller.boundChoice, isNull);
     });
   });
 

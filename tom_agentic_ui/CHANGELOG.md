@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `ChatComposerPanel` and `AgentConnectionPicker` take `readOnly` and
+  `readOnlyTooltip`, as `PromptQueueView` does: a host whose own grade for
+  the view is lower narrows the panel's grade to `read`, so nothing queues,
+  sends, picks a profile or binds, under the host's not-permitted text, while
+  the answer and the servers stay readable and scrollable.
+
 ## 0.2.0
 
 - Texts and authorization: every user-visible text is an entry of

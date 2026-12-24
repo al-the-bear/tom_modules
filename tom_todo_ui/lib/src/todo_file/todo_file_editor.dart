@@ -25,6 +25,7 @@ import '../todo/todo_details.dart';
 import '../todo/todo_row.dart';
 import 'todo_aggregate.dart';
 import 'todo_file_controller.dart';
+import 'todo_references.dart';
 import 'todo_relocation.dart';
 import 'todo_validation.dart';
 
@@ -132,9 +133,16 @@ class TomTodoFileEditor extends TomStatefulWidget {
     this.readOnly = false,
     this.readOnlyTooltip,
     this.agentOffers,
+    this.references,
   });
 
   final TomTodoFileEditorHost host;
+
+  /// Where the records of the file's reference entries are read: a pointer
+  /// to a todo of another quest is shown as its record (title, status,
+  /// description, its quest named), never edited here. Null shows pointers
+  /// unresolved.
+  final TomTodoReferenceSource? references;
 
   /// The roles and guideline choices the details editor's *Agent* section
   /// offers, asked for when the editor opens; null offers nothing (both are
@@ -181,6 +189,11 @@ class _TodoFileEditorState extends TomState<TomTodoFileEditor> {
   final Map<String, FocusNode> _focus = {};
   final Map<String, GlobalKey> _rowKeys = {};
 
+  /// The file's pointers, resolved for the text in [_refsText].
+  TomTodoReferences _refs = TomTodoReferences.empty;
+  String? _refsText;
+  int _refsRun = 0;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -214,8 +227,11 @@ class _TodoFileEditorState extends TomState<TomTodoFileEditor> {
         ),
       );
       session.beforeSave = _beforeSave;
+      _controller!.addListener(_resolveReferences);
+      _refsText = null;
     }
     _controller!.readOnly = widget.readOnly;
+    _resolveReferences();
     final select = widget.host.takeSelection();
     if (select != null) {
       _selected = select;
@@ -240,6 +256,30 @@ class _TodoFileEditorState extends TomState<TomTodoFileEditor> {
       f.dispose();
     }
     super.dispose();
+  }
+
+  /// Resolves the file's pointers again when its text changed.
+  void _resolveReferences() {
+    final controller = _controller;
+    final source = widget.references;
+    if (controller == null || source == null || controller.file == null) {
+      return;
+    }
+    final text = controller.session.text;
+    if (text == _refsText) return;
+    _refsText = text;
+    final run = ++_refsRun;
+    final folders = controller.session.path.split('/');
+    unawaited(
+      TomTodoReferences.resolve(
+        source,
+        text: text,
+        fileName: controller.fileName,
+        fallbackQuest: folders.length > 1 ? folders[folders.length - 2] : null,
+      ).then((refs) {
+        if (mounted && run == _refsRun) setState(() => _refs = refs);
+      }),
+    );
   }
 
   /// The tooltip the locked controls carry, or null when nothing is locked
@@ -532,7 +572,7 @@ class _TodoFileEditorState extends TomState<TomTodoFileEditor> {
   ) {
     final entries = [
       for (final e in file.entries)
-        if (e.item == null || _matches(e.item!)) e,
+        if (e.item == null || _matches(_shownItem(e.item!))) e,
     ];
     // A wrap rather than a row: in a pane half a window wide the filters and
     // the transfer bar do not fit one line.
@@ -671,7 +711,9 @@ class _TodoFileEditorState extends TomState<TomTodoFileEditor> {
     final issues = controller.validation?.forTodo(entry.index) ?? const [];
     final todo = entry.item;
     final Widget body;
-    if (todo == null) {
+    if (todo != null && todo.isPointer) {
+      body = _pointerRow(context, todo);
+    } else if (todo == null) {
       body = ListTile(
         dense: true,
         leading: Icon(Icons.error_outline, color: scheme.error),
@@ -806,6 +848,154 @@ class _TodoFileEditorState extends TomState<TomTodoFileEditor> {
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  // ── reference entries ──────────────────────────────────────────────────
+
+  /// What the list filters a todo by: a pointer's record when it is
+  /// resolved, the todo itself otherwise.
+  TomItem _shownItem(TomItem todo) {
+    if (!todo.isPointer) return todo;
+    final res = _refs.of(todo.id);
+    return res != null && res.isResolved && !res.isDeleted
+        ? res.record!.item
+        : todo;
+  }
+
+  /// A reference entry: its record (title, status, description, its quest
+  /// named) when it resolves, else the pointer with what the resolver
+  /// found. A tap opens the record in its quest where the host can, and
+  /// otherwise says where it lives: the pointer is never edited here.
+  Widget _pointerRow(BuildContext context, TomItem pointer) {
+    final scheme = Theme.of(context).colorScheme;
+    final res = _refs.of(pointer.id);
+    final (quest, id) = TomTodoResolver.qualify(
+      pointer.ref!,
+      _refs.quest ?? '',
+    );
+    void open() => _openRecord(context, quest, id);
+    final openButton = TomIconButton(
+      key: Key('tom-todo-file-pointer-open-${pointer.id}'),
+      tomId: 'todoFile.pointer.openIconButton',
+      params: {'quest': quest},
+      icon: const Icon(Icons.open_in_new, size: 18),
+      onPressed: open,
+    );
+    if (res != null && res.isResolved && !res.isDeleted) {
+      final record = res.record!;
+      final item = record.item;
+      return ListTile(
+        key: Key('tom-todo-file-pointer-${pointer.id}'),
+        dense: true,
+        leading: TomTodoStatusIcon(status: item.status),
+        // The record's title and description are data.
+        title: Text(item.headline.isEmpty ? item.id : item.headline),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TomText(
+              tomId: 'todoFile.pointer.referenceText',
+              params: {
+                'quest': record.quest,
+                'id': item.id,
+                'status': tomTodoStatusText(texts, item.status),
+              },
+            ),
+            if (item.description case final description?
+                when description.trim().isNotEmpty)
+              Text(
+                description.trim(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            for (final finding in res.findings)
+              Text(
+                _findingText(finding),
+                style: TextStyle(color: scheme.tertiary, fontSize: 12),
+              ),
+          ],
+        ),
+        trailing: openButton,
+        onTap: open,
+      );
+    }
+    final findings = res?.findings ?? const <TomTodoFinding>[];
+    return ListTile(
+      key: Key('tom-todo-file-pointer-${pointer.id}'),
+      dense: true,
+      leading: Icon(Icons.link_off, color: scheme.error),
+      // The reference is data.
+      title: Text(pointer.ref!),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (res == null)
+            TomText(
+              tomId: 'todoFile.pointer.notResolvedText',
+              params: {'ref': pointer.ref},
+            ),
+          for (final finding in findings)
+            Text(
+              _findingText(finding),
+              key: Key('tom-todo-file-pointer-finding-${pointer.id}'),
+              style: TextStyle(color: scheme.error, fontSize: 12),
+            ),
+        ],
+      ),
+      trailing: openButton,
+      onTap: open,
+    );
+  }
+
+  /// What the resolver found, in the package's words.
+  String _findingText(TomTodoFinding finding) => switch (finding.code) {
+    TomTodoFindingCode.refMissing => texts.text(
+      'todoFile.pointer.missingMessage.text',
+      params: {
+        'ref': finding.chain.isEmpty ? finding.todo : finding.chain.last,
+      },
+    ),
+    TomTodoFindingCode.refDeleted => texts.text(
+      'todoFile.pointer.deletedMessage.text',
+      params: {
+        'ref': finding.chain.isEmpty ? finding.todo : finding.chain.last,
+      },
+    ),
+    TomTodoFindingCode.refToRef => texts.text(
+      'todoFile.pointer.toPointerMessage.text',
+      params: {'ref': finding.chain.length > 1 ? finding.chain[1] : ''},
+    ),
+    TomTodoFindingCode.refStale => texts.text(
+      'todoFile.pointer.renamedMessage.text',
+      params: {
+        'ref': finding.chain.isEmpty ? finding.todo : finding.chain.last,
+      },
+    ),
+    _ => texts.text(
+      'todoFile.pointer.otherMessage.text',
+      params: {'finding': finding.message},
+    ),
+  };
+
+  /// Opens record [id] of [quest] where the host can; otherwise says that
+  /// it lives there.
+  void _openRecord(BuildContext context, String quest, String id) {
+    final open = widget.references?.openRecord;
+    if (open != null) {
+      open(quest, id);
+      return;
+    }
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      TomSnackBar(
+        key: const Key('tom-todo-file-pointer-elsewhere'),
+        content: Text(
+          texts.text(
+            'todoFile.pointer.elsewhereMessage.text',
+            params: {'quest': quest, 'id': id},
+          ),
+        ),
       ),
     );
   }

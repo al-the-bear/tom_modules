@@ -1,9 +1,26 @@
 // The README example, compiled: a weekly series, its occurrences, one of them
 // cancelled, the times said in words, and an iCalendar round trip carrying a
 // task beside the event.
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:tom_calendar_model/tom_calendar_model.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomTextResourceProvider;
 
 void main() {
+  // The sentences are the package's texts (lib/resources/
+  // tom_calendar_model_en.json); an application installs its assembled file
+  // at start, here the package's own.
+  TomTextResourceProvider.setAppResourceProvider(
+    TomTextResourceProvider.from(
+      jsonDecode(
+            File('lib/resources/tom_calendar_model_en.json').readAsStringSync(),
+          )
+          as Map<String, dynamic>,
+    ),
+  );
+
   final standup = CalendarAppointment(
     id: 'standup',
     title: 'Standup',

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- The trail's words that `tom_llm` 0.2.0 no longer says (webwork 05d_woneb17): `tomAiTrailCopyText` (what *Copy* and *Copy all* put on the clipboard, per entry, from `entry.copyRunText`, `copyThinkingText`, `copyToolText` and the summary's and notices' texts), `tomAiTrailNoticeLine` (the notice line the view shows) and `tomAiTrailSessionErrorText` (a busy session, the session registry's refusals — `session.nameMissingMessage`, `questFolderTakenMessage`, `unknownSessionMessage` — or a caller's own sentence). A tool result whose call was trimmed away is named `entry.unknownToolText`.
+
 ## 0.2.1
 
 - The trail's Markdown (`tom_file_editors`' `TomMarkdownBody`) is made in `tom_file_editors`' scope at the root (`TomFileEditorTexts.atRoot`), where the hosts mount its words.
