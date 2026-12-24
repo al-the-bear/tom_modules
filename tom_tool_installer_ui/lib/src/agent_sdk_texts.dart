@@ -5,7 +5,8 @@
 /// what its installer, its checks and its Node probe say
 /// ([agentSdkMessageText]), where a Node search looked and what it found
 /// ([agentSdkNodeFindingsText]), and why the AI provider's availability gate
-/// is shut ([agentSdkUnavailabilityText]).
+/// is shut ([agentSdkUnavailabilityText]), and why a run failed
+/// ([agentSdkRunCauseText]).
 ///
 /// Web-safe: it reads values, never the machine.
 library;
@@ -307,8 +308,62 @@ String agentSdkMessageText(AgentSdkMessage message, {TomScope? scope}) {
     AgentSdkMessageCode.noServerReachable => texts.text(
       'agentSdk.noServerReachableMessage.text',
     ),
+    AgentSdkMessageCode.credentialRejected => texts.text(
+      'agentSdk.credentialRejectedMessage.text',
+      params: {'status': p['status']},
+    ),
+    AgentSdkMessageCode.runFailed => texts.text(
+      'agentSdk.runFailedMessage.text',
+    ),
+    AgentSdkMessageCode.messageUnreadable => texts.text(
+      'agentSdk.messageUnreadableMessage.text',
+      params: {'error': p['error']},
+    ),
+    AgentSdkMessageCode.transportFailed => texts.text(
+      'agentSdk.transportFailedMessage.text',
+      params: {'type': p['type']},
+    ),
+    AgentSdkMessageCode.runStalled => texts.text(
+      'agentSdk.runStalledMessage.text',
+      params: {'seconds': p['seconds']},
+    ),
+    AgentSdkMessageCode.sessionStartFailed => texts.text(
+      'agentSdk.sessionStartFailedMessage.text',
+      params: {'session': p['session'], 'type': p['type']},
+    ),
+    AgentSdkMessageCode.sessionStopped => texts.text(
+      'agentSdk.sessionStoppedMessage.text',
+      params: {'session': p['session']},
+    ),
+    AgentSdkMessageCode.sessionFailed => texts.text(
+      'agentSdk.sessionFailedMessage.text',
+      params: {'session': p['session'], 'error': p['error']},
+    ),
+    AgentSdkMessageCode.sessionClosed => texts.text(
+      'agentSdk.sessionClosedMessage.text',
+      params: {'session': p['session']},
+    ),
   };
 }
+
+/// A run error's [cause] (what `LlmRunError.cause` carries, made by
+/// [agentSdkRunCause]) in the user's words: an [AgentSdkMessage] worded by
+/// [agentSdkMessageText], the gate's account by [agentSdkUnavailabilityText].
+/// Null for a cause of another vocabulary or a code this version does not
+/// know; the caller then shows the run error's own message. Read under
+/// [scope] as [agentSdkMessageText] reads.
+String? agentSdkRunCauseText(LlmCause cause, {TomScope? scope}) =>
+    switch (agentSdkFromRunCause(cause)) {
+      final AgentSdkMessage message => agentSdkMessageText(
+        message,
+        scope: scope,
+      ),
+      final LlmUnavailability unavailability => agentSdkUnavailabilityText(
+        unavailability,
+        scope: scope,
+      ),
+      _ => null,
+    };
 
 /// Where a Node search looked and what it found
 /// (`LlmNodeResolution.findings`), in the user's words: one clause per

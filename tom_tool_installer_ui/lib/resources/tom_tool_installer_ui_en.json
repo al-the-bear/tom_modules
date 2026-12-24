@@ -369,6 +369,33 @@
       "noServerReachableMessage": {
         "text": "No AI server could be reached."
       },
+      "credentialRejectedMessage": {
+        "text": "The AI provider rejected the credential (HTTP ${status}). Check the API key or sign-in the AI server uses."
+      },
+      "runFailedMessage": {
+        "text": "The AI server reported a failed run."
+      },
+      "messageUnreadableMessage": {
+        "text": "The AI server sent something that could not be read: ${error}"
+      },
+      "transportFailedMessage": {
+        "text": "The AI connection failed (${type}). The details were written to the diagnostics log."
+      },
+      "runStalledMessage": {
+        "text": "The AI server accepted the request and then sent nothing for ${seconds} seconds."
+      },
+      "sessionStartFailedMessage": {
+        "text": "The ${session} AI session could not start (${type})."
+      },
+      "sessionStoppedMessage": {
+        "text": "The ${session} AI session stopped."
+      },
+      "sessionFailedMessage": {
+        "text": "The ${session} AI session failed (${error})."
+      },
+      "sessionClosedMessage": {
+        "text": "The ${session} AI session was closed."
+      },
       "nodeFindings": {
         "absentMessage": {
           "text": "\"${path}\" does not exist%{if ${setting}} (the Node.js path setting)%{endif}"

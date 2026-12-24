@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1
+
+- A run error's cause in the user's words (webwork agentsdkreasons3):
+  `agentSdkRunCauseText` words an `LlmCause` made by `agentSdkRunCause` — an
+  `AgentSdkMessage` through `agentSdkMessageText`, the gate's account through
+  `agentSdkUnavailabilityText` — and answers null for any other. Entries for
+  `tom_tool_installer` 0.4.1's run and session codes (`credentialRejected`,
+  `runFailed`, `messageUnreadable`, `transportFailed`, `runStalled`,
+  `sessionStartFailed`, `sessionStopped`, `sessionFailed`, `sessionClosed`).
+
 ## 0.3.0
 
 - The Agent SDK side's values in the user's words (webwork
