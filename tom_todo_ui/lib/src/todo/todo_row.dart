@@ -231,11 +231,11 @@ class _TomTodoRowState extends TomState<TomTodoRow> {
       // The row's width decides where the badges go. On a narrow row (a phone,
       // a 260 px annotation panel) they take a line of their own under the
       // title, full width, so the title keeps the row; a title squeezed beside
-      // them read 'Draft the bud…' at 390 lp (wonetestb11). On a wide row they
+      // them read 'Draft the bud…' at 390 lp. On a wide row they
       // sit beside the title, capped at half of it: a `Wrap` placed in a `Row`
       // as a non-flex child is given no width limit, so it never wrapped — a
       // row with a due date, an estimate and three tags ran 450 px past a
-      // desktop pane's edge (woneqrc7).
+      // desktop pane's edge.
       child: LayoutBuilder(
         builder: (context, constraints) => scope.runInScope(() {
           final narrow = constraints.maxWidth < TomTodoRow._stackedBadgesBelow;

@@ -305,7 +305,7 @@ abstract base class TomAnnotationStoreBase implements TomAnnotationStore {
   /// marked loaded, so the very next mutation walks the whole scope again —
   /// and the walk is the expensive thing this class exists to do once
   /// (§6.1.1: two paginated walks, one of them a search). That is not a
-  /// hypothetical: the first run of the woneprpb20 scale suite primed its
+  /// hypothetical: the first run of the annotation scale suite primed its
   /// store this way and reported a cold store and a warm store costing the
   /// same. The measurement was telling the truth about a setup that was
   /// wrong, and a performance claim a caller cannot reproduce is worse than
@@ -550,7 +550,7 @@ abstract base class TomAnnotationStoreBase implements TomAnnotationStore {
   /// writing beside it.
   Future<void>? _flushing;
 
-  /// **Serialised, not shared** — the opposite of [load]'s fix (woneprpc71),
+  /// **Serialised, not shared** — the opposite of what [load] does,
   /// and for a reason that is the same measurement read the other way. Two
   /// callers arriving while a flush was in flight both snapshotted the same
   /// dirty set and both called [persist] on it: for the sidecar a wasted
@@ -628,7 +628,7 @@ abstract base class TomAnnotationStoreBase implements TomAnnotationStore {
   ///
   /// Awaited only when there is something to append. A mutator that yielded
   /// after its emit for nothing would let a write a listener started land
-  /// before the mutator returned, which is not what WONEPRPC118-7 pins.
+  /// before the mutator returned, which the store's journal tests forbid.
   Future<void>? _journalledOrNot(TomAnnotationChange change) {
     final journal = pendingJournal;
     if (journal == null || !containerIsSynced) return null;

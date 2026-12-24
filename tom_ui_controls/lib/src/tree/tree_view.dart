@@ -180,7 +180,7 @@ class _TreeViewState<T> extends State<TreeView<T>> {
   /// Compute indent guide types for every (row, level) pair.
   ///
   /// For each visible node at depth D the result contains a list of length D
-  /// describing the guide type at each level 0 … D-1.
+  /// describing the guide type at each level from 0 to D minus 1.
   ///
   /// Uses a bottom-to-top scan per level — O(N × maxDepth).
   List<List<_GuideType>> _computeGuides(List<TreeNode<T>> visible) {

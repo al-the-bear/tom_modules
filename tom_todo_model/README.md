@@ -186,6 +186,7 @@ dependency change id, `DEP-<n>` (`tomDependencyChangeIdPattern`,
 `tomIsDependencyChangeId`).
 
 **What `check()` refuses on one item:**
+
 - a `group_kind` on a todo that is no group; a release todo without
   `release` or `product`; a release phase todo without `release_phase`; a
   candidates group without `product`; a change-set group without `release`
@@ -202,6 +203,7 @@ dependency change id, `DEP-<n>` (`tomDependencyChangeIdPattern`,
 **The resolver.** `TomTodoResolver` reads the todo files directly through a
 `TomTodoSource` (`TomTodoMemorySource` holds texts in memory), live files
 first, then the `-archived` and `-deleted` siblings:
+
 - `resolve(quest, id)`: a reference entry to its record, a rename stub (a
   cancelled `<old>: renamed to <new>` entry in a `-deleted` file) to the new
   id. Findings: `refMissing`, `refDeleted`, `refStale`, `refToRef`;
@@ -301,7 +303,8 @@ consumer-first:
 2. **The consumers.** Every reader moves to the new release before any writer
    writes a new key.
 3. **The schema.** When the release changes the shape of a todo, the workspace
-   todo schema `_ai/schemas/yaml/todo.schema.json` changes with it, and the
+   todo schema (`todo.schema.json`, kept with the workspace's AI state) changes
+   with it, and the
    release publishes it into `tom_binaries`: its `$id` is set to the raw URL of
    the new version (a new minor for an additive change, a new major for a
    breaking one), then, in a clone of `tom_binaries`,

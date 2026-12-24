@@ -59,7 +59,7 @@ owner), the password to modify was not given, or LibreOffice reports
 | LibreOfficeKit interface | `lib/src/lok/lok_api.dart` | `LokRuntime`, `LokOffice`, `LokDocument`, the callback names; the tests' fake implements them |
 | FFI | `lib/src/lok/ffi_lok.dart`, `trampoline.dart`, `lok_bindings.g.dart` | the implementation over the FFIgen bindings, with the `nSize` check before optional calls |
 | C trampoline | `src/lok_trampoline.c`, built by `hook/build.dart` | `lok_init_2` exported, the callback that copies each payload before Dart reads it, the password answer |
-| First spike | `tool/spike/` | spike code, kept until todo later24 removes it |
+| First spike | `tool/spike/` | spike code, kept until the host replaces it |
 
 ## Entry points
 

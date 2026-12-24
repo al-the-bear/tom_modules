@@ -175,7 +175,8 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
   /// anchor → the entity tag of the thread as last read, and the thread it
   /// tagged. A **cache**, deliberately apart from [_base], which is the merge
   /// ancestor: the two coincide only until a merge adopts a colleague's
-  /// change, and woneprpc72 showed they must stay apart. A `304` hands back
+  /// change, and a live measurement showed they must stay apart. A `304`
+  /// hands back
   /// the cached thread; our own writes drop both, because a tag kept across
   /// `_syncComments` would answer `304` about a thread we just changed.
   final Map<String, String> _threadEtags = {};
@@ -364,7 +365,7 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
   /// This is the warm index §6.1.1 permits a resolution to trust, and it is
   /// built from the *marker* rather than from the family label deliberately.
   /// A label-built index cannot answer the question the per-section search
-  /// asks: a transferred issue arrives with its labels dropped (WONEPRP6-30
+  /// asks: a transferred issue arrives with its labels dropped (a live test
   /// measures exactly that), so it is absent from the label walk and present
   /// in the repository. An index that missed it would turn "the label found
   /// nothing" into "no issue exists" and create a duplicate — losing §6.1's
@@ -859,7 +860,7 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
     _markerIndexComplete = false;
     _needsLabelRestore.clear();
 
-    // **Wait out the consistency window before returning** (woneprpc76).
+    // **Wait out the consistency window before returning.**
     //
     // D11 §5 states retirement as an observable — "a freshly constructed store
     // of the source backend on the same folder loads zero buckets" — and that
@@ -875,7 +876,7 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
     // its wait once per flush rather than once per section — a retirement of
     // three hundred sections waits one window, not three hundred. The constant
     // is the same one, so the standing scale check that re-validates it
-    // (woneprpc73) re-validates this too.
+    // re-validates this too.
     //
     // A poll would return a second or two sooner and cost a request per
     // section to find that out; on a large retirement that is hundreds of
@@ -883,7 +884,7 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
     //
     // The surprise the measurement removed: the **search** index cleared as
     // fast as the label list. A neutralised body propagates in seconds, where
-    // a newly created one can take minutes (woneprpc73 measured search holding
+    // a newly created one can take minutes (a measurement found search holding
     // 283 of 460 markered issues) — so a retirement does not have to outwait
     // the lag that makes creation expensive.
     if (listConsistencyWindow > Duration.zero) {
@@ -1006,9 +1007,9 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
   /// already answered every section. With an incomplete one, exactly two —
   /// the marker search the edit makes when it loads the section, and the
   /// confirming negative after this wait. The flush's first pass asks the
-  /// label only and never searches. It used to search too, and that was the
-  /// third search a 50-section import measured live (woneprpc141: 1 → 2,
-  /// 10 → 20, 50 → ~150): the edit's cached negative expires after
+  /// label only and never searches. A first pass that searched too would be
+  /// the third search a 50-section import measured live (1 → 2, 10 → 20,
+  /// 50 → ~150): the edit's cached negative expires after
   /// [listConsistencyWindow], fifty edits that each pay for a search outlast
   /// it, and so the first pass searched again for an answer the second pass
   /// was always going to ask for after the wait. Re-measured live on
@@ -1091,11 +1092,12 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
     return _fetchComments(anchor, number);
   }
 
-  /// The thread, read **conditionally** (D11 §6.1.1 as amended, woneprpd90).
+  /// The thread, read **conditionally** (D11 §6.1.1).
   ///
-  /// The request is spent either way — this is the read woneprpc72 showed
-  /// must not be skipped — but a `304` costs no quota and carries no body,
-  /// and it witnesses the thread itself rather than the issue around it.
+  /// The request is spent either way — this is the read a live measurement
+  /// showed must not be skipped — but a `304` costs no quota and carries no
+  /// body, and it witnesses the thread itself rather than the issue around
+  /// it.
   Future<List<TomComment>> _fetchComments(String anchor, int number) async {
     final result = await _guard(
       anchor,
@@ -1200,7 +1202,7 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
   /// a folder is retired (D11 §5): the scale suite grows its repository by
   /// ~130 issues a run and GitHub cannot delete one, so the only way down is
   /// this, per surplus issue, and a second copy of these steps would be the
-  /// one that stopped agreeing with the walk and the search (woneprpd91).
+  /// one that stopped agreeing with the walk and the search.
   @visibleForTesting
   Future<void> retireIssue({
     required String anchor,
@@ -1596,7 +1598,7 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
     // Asked for, so a throttle is asked through — an instant this side chose,
     // short, and retired by an answer — and a quota or a block is not: a quota
     // refuses until its stated reset, and sending into a block is what extends
-    // it. The D28 §8 "Sync now" draws the same line (woneprpd86), so the two
+    // it. The D28 §8 "Sync now" draws the same line, so the two
     // indicators do not answer one refusal two ways.
     final waiting = pause;
     if (waiting != null && waiting.kind != TomRateLimitKind.throttle) {

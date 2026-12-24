@@ -218,8 +218,7 @@ class TomAnnotationMigrationReport {
 }
 
 /// A retirement refused because the GitHub Issues source holds sections that
-/// none of the folder's open documents hold (D11 §5, woneprpd96 and woneqr24
-/// amendments).
+/// none of the folder's open documents hold (D11 §5).
 ///
 /// Only a migration **out of GitHub Issues** can be refused this way. An
 /// Issues store holds every annotated section of its repository, not of its

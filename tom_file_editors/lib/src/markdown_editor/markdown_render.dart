@@ -485,7 +485,7 @@ class _Painter {
   }
 
   /// The code-block palette: the usual syntax hues, each moved in lightness
-  /// until it reads at AA on the block's background (wonetestb4) — the
+  /// until it reads at AA on the block's background — the
   /// light-theme orange and olive were under 4.5:1 on
   /// `surfaceContainerHighest`.
   Map<String, Color> _palette() {

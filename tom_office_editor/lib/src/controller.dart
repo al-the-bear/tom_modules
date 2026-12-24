@@ -1785,7 +1785,7 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// where it was pressed, it goes on as a click; moved, the whole gesture
   /// is dropped. A press on a spreadsheet cell cursor's fill handle is
   /// dropped as a whole. Selecting text or cells by dragging from
-  /// elsewhere works as before.
+  /// elsewhere still works.
   void mouse(
     OfficeMouseEventType type,
     int x,

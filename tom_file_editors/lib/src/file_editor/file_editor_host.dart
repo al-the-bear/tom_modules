@@ -16,7 +16,7 @@ abstract interface class TomFileEditorHost {
   /// The editing session of the file shown.
   ForgeFileSession get session;
 
-  /// The file's name, as history entries name it (`Edit notes.md`).
+  /// The file's name, as history entries name it (`Edit main.dart`).
   String get name;
 
   /// The file's absolute path — what a schema reference in it is resolved
