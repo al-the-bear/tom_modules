@@ -45,6 +45,15 @@ worded from the detector's `LibreOfficeInstallation.reasonCode` and
 `reasonParams` (`reasons.<code>Message`; `libreOfficeReasonText` for other
 widgets), the developer's `reason` only when there is no code.
 
+The Agent SDK server's installer says what it says as values
+(`AgentSdkMessage`, `tom_tool_installer`), and this package words them for
+whoever shows them: `agentSdkMessageText` (one entry per code,
+`agentSdk.<code>Message`), `agentSdkNodeFindingsText` (where a Node search
+looked and what it found, `agentSdk.nodeFindings.*`) and
+`agentSdkUnavailabilityText` (why the AI provider's gate is shut, from
+`LlmProvider.unavailability`, `agentSdk.unavailable.*`). They read under the
+scope given (default the current one) by the same rule as the widgets.
+
 ## Tests
 
 ```sh
