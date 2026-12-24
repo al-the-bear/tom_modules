@@ -19,6 +19,7 @@ import 'package:tom_todo_model/tom_todo_model.dart';
 
 import '../todo/todo_agent.dart';
 import '../todo/todo_badges.dart';
+import 'todo_references.dart';
 
 /// Where the aggregate view reads its todo files from, as one host has them.
 abstract interface class TomTodoAggregateSource {
@@ -115,9 +116,14 @@ Stream<List<TomAggregateTodo>> tomScanTodoFiles(
 /// package's own, [tomTodoUiScope], when that is none): the `aggregate.*`
 /// elements; a filter graded `none` is left out.
 class TomTodoAggregateView extends TomStatefulWidget {
-  TomTodoAggregateView({super.key, required this.source});
+  TomTodoAggregateView({super.key, required this.source, this.references});
 
   final TomTodoAggregateSource source;
+
+  /// Where the records of reference entries are read: a pointer row shows
+  /// its record (title, status, its quest named); null shows pointers
+  /// unresolved.
+  final TomTodoReferenceSource? references;
 
   /// The scope it was constructed in, or the package's own at the root.
   @override
@@ -132,6 +138,10 @@ class _AggregateState extends TomState<TomTodoAggregateView> {
   late final TomTexts texts = TomTexts(widget.constructionScope);
 
   final List<TomAggregateTodo> _todos = [];
+
+  /// The pointers among [_todos], resolved once the walk ended: keyed
+  /// `<quest>/<id>`.
+  Map<String, TomTodoResolution> _refs = const {};
   StreamSubscription<List<TomAggregateTodo>>? _scan;
   bool _scanning = false;
 
@@ -173,12 +183,35 @@ class _AggregateState extends TomState<TomTodoAggregateView> {
           },
           onDone: () {
             if (mounted) setState(() => _scanning = false);
+            unawaited(_resolveReferences());
           },
         );
   }
 
+  Future<void> _resolveReferences() async {
+    final source = widget.references;
+    if (source == null) return;
+    final pointers = [
+      for (final row in _todos)
+        if (row.todo.isPointer && row.quest != null) (row.quest!, row.todo),
+    ];
+    final refs = await TomTodoReferences.resolveAll(source, pointers);
+    if (mounted) setState(() => _refs = refs);
+  }
+
+  /// The record a pointer row stands for, when it resolves to a live or
+  /// archived one; null for any other row.
+  TomTodoLocated? _recordOf(TomAggregateTodo row) {
+    if (!row.todo.isPointer) return null;
+    final res = _refs['${row.quest}/${row.todo.id}'];
+    return res != null && res.isResolved && !res.isDeleted ? res.record : null;
+  }
+
+  /// What a row shows and is filtered by: a pointer's record, else the todo.
+  TomItem _shown(TomAggregateTodo row) => _recordOf(row)?.item ?? row.todo;
+
   bool _matches(TomAggregateTodo row) {
-    final t = row.todo;
+    final t = _shown(row);
     if (_status != null && t.status != _status) return false;
     if (_priority != null && t.priority != _priority) return false;
     if (_quest != null && row.quest != _quest) return false;
@@ -338,28 +371,55 @@ class _AggregateState extends TomState<TomTodoAggregateView> {
             itemCount: rows.length,
             itemBuilder: (context, i) => scope.runInScope(() {
               final row = rows[i];
-              final t = row.todo;
+              final t = _shown(row);
+              final record = _recordOf(row);
               // The title, the id, the path and the tags are data.
               return ListTile(
-                key: Key('tom-todo-aggregate-row-${t.id}'),
+                key: Key('tom-todo-aggregate-row-${row.todo.id}'),
                 dense: true,
-                leading: TomTodoStatusIcon(status: t.status),
+                leading: row.todo.isPointer && record == null
+                    ? Icon(
+                        Icons.link_off,
+                        size: 18,
+                        color: theme.colorScheme.error,
+                      )
+                    : TomTodoStatusIcon(status: t.status),
                 title: Text(
-                  t.headline.isEmpty ? (t.description ?? '') : t.headline,
+                  row.todo.isPointer && record == null
+                      ? row.todo.ref!
+                      : t.headline.isEmpty
+                      ? (t.description ?? '')
+                      : t.headline,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                subtitle: Text(
-                  [
-                    t.id,
-                    row.path,
-                    if (t.priority != null)
-                      tomTodoPriorityText(texts, t.priority),
-                    if (t.tags.isNotEmpty) t.tags.join(', '),
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                subtitle: row.todo.isPointer && record == null
+                    ? TomText(
+                        key: Key('tom-todo-aggregate-pointer-${row.todo.id}'),
+                        tomId: 'aggregate.unresolvedPointerText',
+                        params: {'ref': row.todo.ref, 'path': row.path},
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      )
+                    : row.todo.isPointer
+                    ? TomText(
+                        key: Key('tom-todo-aggregate-pointer-${row.todo.id}'),
+                        tomId: 'aggregate.pointerText',
+                        params: {'ref': row.todo.ref, 'path': row.path},
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      )
+                    : Text(
+                        [
+                          t.id,
+                          row.path,
+                          if (t.priority != null)
+                            tomTodoPriorityText(texts, t.priority),
+                          if (t.tags.isNotEmpty) t.tags.join(', '),
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                 onTap: () => widget.source.openTodo(row.path, t.id),
               );
             }),

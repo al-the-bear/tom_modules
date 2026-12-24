@@ -4,7 +4,7 @@ description: >-
   editor, the checklist editor over a list of todos, and the editor of a
   *.todo.yaml file with validation, archive and delete, and the aggregate
   over a folder's todo files. License: BSD-3-Clause.
-version: 0.6.0
+version: 0.7.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:

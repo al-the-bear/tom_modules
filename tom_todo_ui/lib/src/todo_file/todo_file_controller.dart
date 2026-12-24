@@ -129,14 +129,22 @@ class TomTodoFileController extends ChangeNotifier {
 
   /// Writes [edited] over todo [index] as one history entry. The todo's
   /// `updated` date is stamped when anything else changed.
+  ///
+  /// A reference entry (a pointer to a todo of another quest) is never
+  /// written: its record lives in its own quest, and the pointer stays as
+  /// it is written ([isPointer]).
   void write(int index, TomItem edited, String label) {
     if (readOnly) return;
     final file = _file!;
     final before = file.entries[index].item!;
-    if (before == edited) return;
+    if (before.isPointer || before == edited) return;
     final stamped = edited.copy()..updated = today;
     session.edit(file.withItem(index, stamped), label);
   }
+
+  /// Whether todo [index] is a reference entry: shown as its record, never
+  /// edited here.
+  bool isPointer(int index) => _file?.entries[index].item?.isPointer ?? false;
 
   /// Checks or unchecks todo [index].
   /// Completing records the date and [author] as the completer; reopening
