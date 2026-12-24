@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0
+
+- The Agent SDK side's values in the user's words (webwork
+  agentsdkreasons1), `lib/src/agent_sdk_texts.dart`:
+  `agentSdkMessageText` words an `AgentSdkMessage` of `tom_tool_installer`
+  0.3.0 (one entry per `AgentSdkMessageCode`, `agentSdk.<code>Message`: the
+  Node probe, the CLI choice, staging, the release gate, the post-install
+  check, the install's failures and progress, the install state);
+  `agentSdkNodeFindingsText` words a Node search's `LlmNodeFinding` values
+  (`agentSdk.nodeFindings.*`); `agentSdkUnavailabilityText` words
+  `LlmProvider.unavailability` (`agentSdk.unavailable.*`): each transport's
+  message, else its own sentence, else "not reachable". New dependency:
+  `tom_llm`.
+- Words for the transports' own reasons (`tom_tool_installer`'s new codes:
+  the standalone server's start, the hosted VS Code CLI server,
+  `noServerReachable`), so the gate's whole account and its notice reach the
+  user in the reader's words (webwork agentsdkreasons2).
+
 ## 0.2.0
 
 - The words are `lib/resources/tom_tool_installer_ui_en.json` and the

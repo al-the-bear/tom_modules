@@ -20,6 +20,7 @@ import 'package:tom_llm/tom_llm.dart';
 import 'package:tom_ui_support/tom_ui_support.dart';
 import 'docked_run.dart';
 import 'trail_scope.dart';
+import 'trail_words.dart';
 
 /// Where a session's trail file is written, as the panel header says it
 ///. Supplied by the root, which owns the trail files.
@@ -405,7 +406,9 @@ class TomAiTrailController extends ChangeNotifier {
     final all = _selected == null;
     return [
       for (final entry in entries)
-        all ? '[${entry.sessionId}] ${entry.plainText}' : entry.plainText,
+        all
+            ? '[${entry.sessionId}] ${tomAiTrailCopyText(entry)}'
+            : tomAiTrailCopyText(entry),
     ].join('\n\n');
   }
 

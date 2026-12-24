@@ -19,19 +19,16 @@ dependencies:
   # The browser halves (web.dart).
   web: ^1.1.0
   # TomTexts: where a print job went, in the reader's words.
-  tom_core_kernel_base:
-    path: ../../core/tom_core_kernel_base
+  tom_core_kernel_base: ^1.4.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   # The coverage checks: the package's code holds no text and names no
   # interactive element.
-  tom_resource_testing:
-    path: ../../core/tom_resource_testing
+  tom_resource_testing: ^0.8.2
   flutter_lints: ^6.0.0
-  tom_test_support:
-    path: ../../basics/tom_test_support
+  tom_test_support: ^0.10.0
 
 flutter:
   uses-material-design: true

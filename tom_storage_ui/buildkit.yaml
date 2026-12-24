@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
 # buildkit configuration of tom_storage_ui
 
-project_id: TOMSTORAGEUI
+project_id: TSTOUI
 natures: [tom-framework]

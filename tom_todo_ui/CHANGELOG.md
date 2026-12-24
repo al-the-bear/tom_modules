@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.0
+
+- **Reference entries:** a pointer `{id, ref: <quest>/<id>}` in a todo file is
+  shown as its record (title, status, description, its quest named),
+  resolved through `tom_todo_model`'s `TomTodoResolver` over the todo files
+  a host gives (`TomTodoReferenceSource`; `TomTodoQuestsFolderSource` over a
+  workspace's `_ai/quests/`, `TomTodoReferences.resolve` / `resolveAll`).
+  A pointer that does not resolve (missing, deleted, a pointer to a
+  pointer) is shown as the pointer with the resolver's finding. A pointer is
+  never edited here: `TomTodoFileController.write` refuses it
+  (`isPointer`), and a tap on it opens the record in its quest where the
+  host can (`openRecord`), else says where it lives. `TomTodoFileEditor`
+  and `TomTodoAggregateView` take the source as `references`.
+- **Processes:** the details show each `processes` entry of a todo
+  read-only: the process, its owner and run, its position (each level's
+  phase, step and substep with their iterations, `tomTodoProcessPosition`)
+  or its status, and its history.
+
 ## 0.6.0
 
 - A part constructed outside a `tom_todo_ui` scope (at the root, or inside another package's widget such as the board's card) reads its words under the package's own scope at the root (`tomTodoUiScopeFor`). The row's title and the details' tag field draw their hint without a label (`row.titleHintText`, `details.tagHintText`; graded as `row.titleField`, `details.tagField`), so they keep their line. The todo-file editor's source view and the details' Markdown answer are `tom_file_editors`' (`TomFileEditorTexts.atRoot`).

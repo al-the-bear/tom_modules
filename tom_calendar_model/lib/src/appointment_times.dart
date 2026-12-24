@@ -6,7 +6,10 @@
 /// recorded; and, on a screen, the wall clock of the **device** reading it.
 library;
 
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart' show TomTexts;
+
 import 'appointment.dart';
+import 'calendar_model_texts.dart';
 import 'calendar_editing.dart';
 import 'recurrence.dart';
 
@@ -21,15 +24,24 @@ import 'recurrence.dart';
 /// created in is one frame, not two.
 ///
 /// An all-day appointment is a date and has no frame.
+///
+/// The words are the package's texts ([CalendarModelWords]): [texts] when
+/// given, else where the application mounts the package.
 String calendarDescribeTimes(
   CalendarAppointment appointment, {
   CalendarTimeFrame? local,
+  TomTexts? texts,
 }) {
+  final words = CalendarModelWords(texts);
   final a = appointment;
   if (a.allDay) {
-    final from = CalendarAppointment.encodeDate(a.start);
-    final to = CalendarAppointment.encodeDate(a.end);
-    return from == to ? '$from (all day)' : '$from – $to (all day)';
+    final oneDay =
+        CalendarAppointment.encodeDate(a.start) ==
+        CalendarAppointment.encodeDate(a.end);
+    return words.text(
+      'times.allDayText.label',
+      params: {'from': a.start, 'to': oneDay ? null : a.end},
+    );
   }
 
   final localOffset = local?.offsetAt(a.start);
@@ -37,178 +49,156 @@ String calendarDescribeTimes(
       ? null
       : CalendarAppointment.parseOffset(a.createdIn!);
 
-  final parts = <String>[
-    '${_range(a, Duration.zero)} UTC'
-        '${localOffset == Duration.zero ? ' (local)' : ''}',
+  final frames = [
+    _frame(
+      a,
+      Duration.zero,
+      kind: 'utc',
+      localIsUtc: localOffset == Duration.zero,
+    ),
   ];
   if (localOffset != null && localOffset != Duration.zero) {
-    parts.add(
-      '${_range(a, localOffset)} local '
-      '(UTC${CalendarAppointment.encodeOffset(localOffset)})',
+    frames.add(
+      _frame(
+        a,
+        localOffset,
+        kind: 'local',
+        offset: CalendarAppointment.encodeOffset(localOffset),
+      ),
     );
   }
   if (createdOffset != null &&
       createdOffset != Duration.zero &&
       createdOffset != localOffset) {
-    parts.add(
-      '${_range(a, createdOffset)} where created '
-      '(UTC${a.createdIn})',
-    );
+    frames.add(_frame(a, createdOffset, kind: 'created', offset: a.createdIn));
   }
-  return parts.join(' · ');
+  return words.text('times.timesText.label', params: {'frames': frames});
+}
+
+/// One frame of the time line: the start and end as that frame's wall clock
+/// (shown in UTC by the text), whether it is a moment or a range on one day,
+/// the clock's pattern, and the frame's offset.
+Map<String, Object?> _frame(
+  CalendarAppointment a,
+  Duration shift, {
+  required String kind,
+  String? offset,
+  bool localIsUtc = false,
+}) {
+  final start = a.start.add(shift);
+  final end = a.end.add(shift);
+  return {
+    'kind': kind,
+    'start': start,
+    'end': end,
+    'instant': a.start == a.end,
+    'sameDay':
+        start.year == end.year &&
+        start.month == end.month &&
+        start.day == end.day,
+    'clock': start.second == 0 && end.second == 0 ? 'HH:mm' : 'HH:mm:ss',
+    'offset': offset,
+    'localIsUtc': localIsUtc,
+  };
 }
 
 /// [appointment]'s recurrence as a sentence, for print — or the
 /// empty string when it does not repeat.
 ///
 /// `Repeats every 2 weeks on Monday and Wednesday, 6 times; except
-/// 2026-07-24 08:30 UTC.` A rule outside the recurrence subset is not paraphrased
-///: it is quoted verbatim as a custom rule.
+/// 2026-07-24 08:30 UTC.` A rule outside the recurrence subset is not
+/// paraphrased: it is quoted verbatim as a custom rule.
 ///
 /// The days a rule names are **UTC** days and are said as such, so the
-/// sentence is the same on every machine, like the rest of a printout.
-String calendarDescribeRecurrence(CalendarAppointment appointment) {
+/// sentence is the same on every machine, like the rest of a printout. The
+/// sentence is one text of the package ([CalendarModelWords]), weekday and
+/// month names from the date formatter.
+String calendarDescribeRecurrence(
+  CalendarAppointment appointment, {
+  TomTexts? texts,
+}) {
+  final words = CalendarModelWords(texts);
   final a = appointment;
   final raw = a.recurrence;
   if (raw == null) return '';
   final rule = a.recurrenceRule;
-  if (rule == null) return 'Repeats by a custom rule: $raw';
-
-  final n = rule.interval;
-  String every(String one, String many) =>
-      n == 1 ? 'every $one' : 'every $n $many';
-  final buffer = StringBuffer('Repeats ');
-  switch (rule.freq) {
-    case CalendarRecurrenceFreq.daily:
-      buffer.write(every('day', 'days'));
-    case CalendarRecurrenceFreq.weekly:
-      buffer.write(every('week', 'weeks'));
-      if (rule.byDay.isNotEmpty) {
-        final days = [for (final d in rule.byDay) _weekdayNames[d.weekday - 1]];
-        buffer.write(' on ${_joinWords(days)}');
-      }
-    case CalendarRecurrenceFreq.monthly:
-      buffer.write(every('month', 'months'));
-      buffer.write(_dayInMonth(rule));
-    case CalendarRecurrenceFreq.yearly:
-      buffer.write(every('year', 'years'));
-      if (rule.byMonth != null) {
-        buffer.write(' in ${_monthNames[rule.byMonth! - 1]}');
-        buffer.write(_dayInMonth(rule));
-      }
+  if (rule == null) {
+    return words.text('recurrence.customText.label', params: {'rule': raw});
   }
-  if (rule.count != null) {
-    buffer.write(rule.count == 1 ? ', once' : ', ${rule.count} times');
-  } else if (rule.until != null) {
-    buffer.write(', until ${_instant(rule.until!, a.allDay)}');
-  }
-  if (a.exceptions.isNotEmpty) {
-    final excepted = [for (final e in a.exceptions) _instant(e, a.allDay)];
-    buffer.write('; except ${_joinWords(excepted)}');
-  }
-  return buffer.toString();
+  final weekly = rule.freq == CalendarRecurrenceFreq.weekly;
+  final yearly = rule.freq == CalendarRecurrenceFreq.yearly;
+  final monthly = rule.freq == CalendarRecurrenceFreq.monthly;
+  final day = monthly || (yearly && rule.byMonth != null)
+      ? _dayInMonth(rule)
+      : const _DayInMonth();
+  return words.text(
+    'recurrence.ruleText.label',
+    params: {
+      'freq': rule.freq.name,
+      'interval': rule.interval,
+      'days': [
+        if (weekly)
+          for (final d in rule.byDay) _weekday(d.weekday),
+      ],
+      'month': yearly && rule.byMonth != null
+          ? DateTime.utc(2024, rule.byMonth!)
+          : null,
+      'fallbackDay': day.fallbackDay,
+      'workingDay': day.workingDay,
+      'lastDay': day.lastDay,
+      'monthDay': day.monthDay,
+      'weekday': day.weekday,
+      'ordinal': day.ordinal,
+      'count': rule.count,
+      'until': rule.count == null ? rule.until : null,
+      'allDay': a.allDay,
+      'exceptions': a.exceptions,
+    },
+  );
 }
 
-/// A date for an all-day series, a UTC date-time for a timed one.
-String _instant(DateTime t, bool allDay) =>
-    allDay ? _date(t) : '${_date(t)} ${_clock(t)} UTC';
-
-const _weekdayNames = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
-
-String _joinWords(List<String> words) => words.length <= 1
-    ? words.join()
-    : '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}';
-
-String _ordinal(int n) => switch (n) {
-  -1 => 'last',
-  -2 => 'second-to-last',
-  1 => 'first',
-  2 => 'second',
-  3 => 'third',
-  4 => 'fourth',
-  5 => 'fifth',
-  _ when n < 0 => '${_nth(-n)}-to-last',
-  _ => _nth(n),
-};
-
-String _nth(int n) {
-  final suffix = (n % 100 >= 11 && n % 100 <= 13)
-      ? 'th'
-      : switch (n % 10) {
-          1 => 'st',
-          2 => 'nd',
-          3 => 'rd',
-          _ => 'th',
-        };
-  return '$n$suffix';
-}
-
-String _monthDay(int day) => day > 0 ? 'day $day' : 'the ${_ordinal(day)} day';
+/// A date on [weekday] (1 Monday … 7 Sunday), for the formatter's name.
+DateTime _weekday(int weekday) => DateTime.utc(2024, 1, weekday);
 
 /// The day of the month a monthly rule, or a yearly rule with its month,
-/// names: ` on day 15`, ` on the second Tuesday`, ` on the last day`,
-/// ` on day 31, or the last day of a shorter month`, ` on the first working
-/// day`; empty for the start's day.
-String _dayInMonth(CalendarRecurrenceRule rule) {
+/// names, as the sentence's values: a day 29–31 falling back to a shorter
+/// month's last, the first or last working day, the last day, a day, or an
+/// ordinal weekday; none for the start's day.
+_DayInMonth _dayInMonth(CalendarRecurrenceRule rule) {
   if (rule.bySetPos != null && rule.byMonthDay.isNotEmpty) {
-    return ' on day ${rule.byMonthDay.last}, or the last day of a shorter '
-        'month';
+    return _DayInMonth(fallbackDay: rule.byMonthDay.last);
   }
   if (rule.bySetPos != null) {
-    return ' on the ${rule.bySetPos! > 0 ? 'first' : 'last'} working day';
+    return _DayInMonth(workingDay: rule.bySetPos! > 0 ? 'first' : 'last');
   }
   if (rule.byMonthDay.isNotEmpty) {
-    return ' on ${_monthDay(rule.byMonthDay.single)}';
+    final day = rule.byMonthDay.single;
+    return day < 0
+        ? const _DayInMonth(lastDay: true)
+        : _DayInMonth(monthDay: day);
   }
   if (rule.byDay.isNotEmpty) {
     final d = rule.byDay.single;
-    return ' on the ${_ordinal(d.ordinal!)} ${_weekdayNames[d.weekday - 1]}';
+    return _DayInMonth(weekday: _weekday(d.weekday), ordinal: d.ordinal);
   }
-  return '';
+  return const _DayInMonth();
 }
 
-const _monthNames = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
+/// The values [_dayInMonth] gives the sentence; at most one is set.
+class _DayInMonth {
+  const _DayInMonth({
+    this.fallbackDay,
+    this.workingDay,
+    this.lastDay = false,
+    this.monthDay,
+    this.weekday,
+    this.ordinal,
+  });
 
-/// `2026-07-22 09:00–10:00`, or both dates when the end is on another day.
-String _range(CalendarAppointment a, Duration offset) {
-  final start = a.start.add(offset);
-  final end = a.end.add(offset);
-  if (a.start == a.end) return '${_date(start)} ${_clock(start)}';
-  final sameDay =
-      start.year == end.year &&
-      start.month == end.month &&
-      start.day == end.day;
-  return sameDay
-      ? '${_date(start)} ${_clock(start)}–${_clock(end)}'
-      : '${_date(start)} ${_clock(start)} – ${_date(end)} ${_clock(end)}';
+  final int? fallbackDay;
+  final String? workingDay;
+  final bool lastDay;
+  final int? monthDay;
+  final DateTime? weekday;
+  final int? ordinal;
 }
-
-String _p2(int v) => v.toString().padLeft(2, '0');
-
-String _date(DateTime t) =>
-    '${t.year.toString().padLeft(4, '0')}-${_p2(t.month)}-${_p2(t.day)}';
-
-String _clock(DateTime t) => t.second == 0
-    ? '${_p2(t.hour)}:${_p2(t.minute)}'
-    : '${_p2(t.hour)}:${_p2(t.minute)}:${_p2(t.second)}';

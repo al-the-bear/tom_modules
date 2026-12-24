@@ -19,10 +19,26 @@ import 'agent_connection_controller.dart';
 /// `full` binding is disabled with the not-permitted text while the servers
 /// stay listed. The rescan (`connection.rescanIconButton`, tagged `external`)
 /// and the bind button (`connection.bindButton`) have elements of their own.
+/// A host whose own grade for the picker is lower (a view the user may only
+/// read) says so with [readOnly]: the picker's grade is then at most `read`.
 class AgentConnectionPicker extends TomStatelessWidget {
-  AgentConnectionPicker({super.key, required this.controller});
+  AgentConnectionPicker({
+    super.key,
+    required this.controller,
+    this.readOnly = false,
+    this.readOnlyTooltip,
+  });
 
   final AgentConnectionController controller;
+
+  /// Whether the user may only read the picker: its grade is narrowed to
+  /// `read`, so nothing is bound, while the servers stay listed and a rescan
+  /// (which only reads) still runs.
+  final bool readOnly;
+
+  /// The text of the bind buttons a grade below `full` or [readOnly]
+  /// disables. Null: the package's not-permitted text.
+  final String? readOnlyTooltip;
 
   /// The first and last port of the bridge range the scan probes.
   static const int _firstPort = 19900;
@@ -35,7 +51,8 @@ class AgentConnectionPicker extends TomStatelessWidget {
 
   @override
   Widget buildContent(BuildContext context) {
-    final grade = _texts.grade('connection.agentConnectionPanel');
+    final panel = _texts.grade('connection.agentConnectionPanel');
+    final grade = readOnly ? panel.narrow(TomAuthState.read) : panel;
     if (!grade.isVisible) return const SizedBox.shrink();
     final theme = Theme.of(context);
     return AnimatedBuilder(
@@ -166,7 +183,7 @@ class AgentConnectionPicker extends TomStatelessWidget {
     final bind = _texts.grade('connection.bindButton').narrow(panel);
     final notPermitted = bind.isInteractive
         ? null
-        : _texts.text('common.notPermittedText.label');
+        : readOnlyTooltip ?? _texts.text('common.notPermittedText.label');
     return ListView.separated(
       itemCount: controller.servers.length,
       separatorBuilder: (_, _) => const Divider(height: 1),

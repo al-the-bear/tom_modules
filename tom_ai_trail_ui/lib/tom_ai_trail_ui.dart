@@ -8,3 +8,4 @@ export 'src/trail/session_picker.dart';
 export 'src/trail/trail_controller.dart';
 export 'src/trail/trail_scope.dart';
 export 'src/trail/trail_view.dart';
+export 'src/trail/trail_words.dart';

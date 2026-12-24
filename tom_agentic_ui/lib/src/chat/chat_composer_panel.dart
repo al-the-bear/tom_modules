@@ -46,6 +46,8 @@ class ChatComposerProfile {
 /// selectable and scrollable). Each control has an element of its own too
 /// (`composer.addToQueueButton`, `composer.sendNowButton`,
 /// `composer.profileSelect`, `composer.promptField`, `composer.previewTile`).
+/// A host whose own grade for the panel is lower (a view the user may only
+/// read) says so with [readOnly]: the panel's grade is then at most `read`.
 class ChatComposerPanel extends TomStatefulWidget {
   ChatComposerPanel({
     super.key,
@@ -56,6 +58,8 @@ class ChatComposerPanel extends TomStatefulWidget {
     this.profiles = const <ChatComposerProfile>[],
     this.selectedProfileId,
     this.onProfileSelected,
+    this.readOnly = false,
+    this.readOnlyTooltip,
   });
 
   /// The send controller supplying the streamed answer and busy/reconnect state.
@@ -80,6 +84,15 @@ class ChatComposerPanel extends TomStatefulWidget {
 
   /// Called when the user picks a different profile (null = cleared).
   final ValueChanged<String?>? onProfileSelected;
+
+  /// Whether the user may only read the panel: its grade is narrowed to
+  /// `read`, so nothing queues, sends or picks a profile, while the answer
+  /// stays readable, selectable and scrollable.
+  final bool readOnly;
+
+  /// The text of the controls a grade below `full` or [readOnly] disables.
+  /// Null: the package's not-permitted text.
+  final String? readOnlyTooltip;
 
   /// The scope it was constructed in, or the package's own at the root.
   @override
@@ -145,9 +158,20 @@ class _ChatComposerPanelState extends TomState<ChatComposerPanel> {
 
   String get _text => _input.text.trim();
 
+  /// The panel's grade: its element's, narrowed to `read` under
+  /// [ChatComposerPanel.readOnly].
+  TomAuthState get _panelGrade {
+    final grade = texts.grade('composer.chatComposerPanel');
+    return widget.readOnly ? grade.narrow(TomAuthState.read) : grade;
+  }
+
+  /// The text of a control a grade disables.
+  String get _notPermitted =>
+      widget.readOnlyTooltip ?? texts.text('common.notPermittedText.label');
+
   /// Whether the user may change the panel's state: queue, send, pick a
   /// profile.
-  bool get _editable => texts.grade('composer.chatComposerPanel').isInteractive;
+  bool get _editable => _panelGrade.isInteractive;
 
   void _sendNow() {
     final prompt = _text;
@@ -165,7 +189,7 @@ class _ChatComposerPanelState extends TomState<ChatComposerPanel> {
 
   @override
   Widget buildContent(BuildContext context) {
-    final grade = texts.grade('composer.chatComposerPanel');
+    final grade = _panelGrade;
     if (!grade.isVisible) return const SizedBox.shrink();
     final theme = Theme.of(context);
     return AnimatedBuilder(
@@ -237,7 +261,7 @@ class _ChatComposerPanelState extends TomState<ChatComposerPanel> {
     TomAuthState panel,
   ) {
     final hasText = _text.isNotEmpty;
-    final notPermitted = texts.text('common.notPermittedText.label');
+    final notPermitted = _notPermitted;
     final promptGrade = TomAuthorization.resolveAuth(
       texts.path('composer.promptField'),
     ).narrow(panel);
@@ -348,7 +372,7 @@ class _ChatComposerPanelState extends TomState<ChatComposerPanel> {
       ),
     );
     return tomAgenticLockedTip(
-      grade.isInteractive ? null : texts.text('common.notPermittedText.label'),
+      grade.isInteractive ? null : _notPermitted,
       picker,
     );
   }

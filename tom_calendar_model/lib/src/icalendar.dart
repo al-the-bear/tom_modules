@@ -16,9 +16,11 @@ library;
 
 import 'dart:convert';
 
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart' show TomTexts;
 import 'package:uuid/uuid.dart';
 
 import 'appointment.dart';
+import 'calendar_model_texts.dart';
 import 'recurrence.dart';
 import 'task.dart';
 
@@ -416,8 +418,11 @@ class ICalendarCodec {
   ///
   /// Never throws on foreign input: an unusable component is skipped and
   /// reported rather than aborting the whole import.
-  ICalendarImport decode(String ics) {
-    final report = _WarningReport();
+  ///
+  /// The warnings are said in [texts] when given, else in the package's
+  /// texts where the application mounts them ([CalendarModelWords]).
+  ICalendarImport decode(String ics, {TomTexts? texts}) {
+    final report = _WarningReport(CalendarModelWords(texts));
     final decoded = <_DecodedEvent>[];
     final tasks = <ICalendarTask>[];
 
@@ -561,9 +566,15 @@ class ICalendarCodec {
       if (master != null && master.appointment.allDay != d.recurrenceIdIsDate) {
         report.add(
           ICalendarWarningKind.skippedComponent,
-          'the override of $seriesId at $stamp names its occurrence as a '
-          '${d.recurrenceIdIsDate ? 'date' : 'date-time'}, but the series is '
-          '${master.appointment.allDay ? 'all-day' : 'timed'}; it was skipped',
+          report.words.text(
+            'import.overrideFormText.label',
+            params: {
+              'series': seriesId,
+              'stamp': stamp,
+              'overrideIsDate': d.recurrenceIdIsDate,
+              'seriesAllDay': master.appointment.allDay,
+            },
+          ),
           uid: seriesId,
           dedupe: 'override-form|$seriesId|$stamp',
         );
@@ -593,9 +604,10 @@ class ICalendarCodec {
         if (!a.exceptions.contains(rid)) a.exceptions = [...a.exceptions, rid];
         report.add(
           ICalendarWarningKind.detachedOccurrence,
-          'the occurrence of $seriesId at $stamp is overridden; it was added '
-          'to the series\' EXDATE and imported as the standalone appointment '
-          '$newId',
+          report.words.text(
+            'import.overrideDetachedText.label',
+            params: {'series': seriesId, 'stamp': stamp, 'id': newId},
+          ),
           uid: seriesId,
           dedupe: 'override|$seriesId|$stamp',
         );
@@ -610,10 +622,10 @@ class ICalendarCodec {
         );
         report.add(
           ICalendarWarningKind.detachedOccurrence,
-          'the occurrence of $seriesId at $stamp is overridden, and the series '
-          'is not in this file; the override was imported as the standalone '
-          'appointment $newId, and the occurrence joins the series\' EXDATE '
-          'where the calendar holds it',
+          report.words.text(
+            'import.overrideWithoutSeriesText.label',
+            params: {'series': seriesId, 'stamp': stamp, 'id': newId},
+          ),
           uid: seriesId,
           dedupe: 'override|$seriesId|$stamp',
         );
@@ -636,10 +648,13 @@ class ICalendarCodec {
     final dtStart = byName['DTSTART']?.first;
     final summary = byName['SUMMARY']?.first.value;
     if (dtStart == null || summary == null) {
+      final missing = dtStart == null ? 'DTSTART' : 'SUMMARY';
       report.add(
         ICalendarWarningKind.skippedComponent,
-        'VEVENT ${rawUid ?? '(no UID)'} has no '
-        '${dtStart == null ? 'DTSTART' : 'SUMMARY'} and was skipped',
+        report.words.text(
+          'import.eventMissingText.label',
+          params: {'uid': rawUid, 'property': missing},
+        ),
         uid: rawUid,
         dedupe: 'skipped|VEVENT|${rawUid ?? properties.length}',
       );
@@ -649,7 +664,13 @@ class ICalendarCodec {
     final uid = rawUid == null ? _mintUid(report) : _unescape(rawUid);
     for (final name in byName.keys) {
       if (!_eventProperties.contains(name)) {
-        report.dropped(name, 'the $name property is not modelled');
+        report.dropped(
+          name,
+          report.words.text(
+            'import.droppedPropertyText.label',
+            params: {'name': name},
+          ),
+        );
       }
     }
 
@@ -659,20 +680,23 @@ class ICalendarCodec {
     if (start == null) {
       report.add(
         ICalendarWarningKind.skippedComponent,
-        'VEVENT $uid has an unreadable DTSTART "${dtStart.value}"',
+        report.words.text(
+          'import.unreadableStartText.label',
+          params: {'uid': uid, 'value': dtStart.value},
+        ),
         uid: uid,
         dedupe: 'skipped|VEVENT|$uid',
       );
       return null;
     }
 
-    /// Skips this component, naming why: an import may lose a
-    /// component the model cannot hold, but never quietly and never by
-    /// aborting the rest of the file.
-    Null skip(String why) {
+    /// Skips this component with [message], which names why: an import may
+    /// lose a component the model cannot hold, but never quietly and never
+    /// by aborting the rest of the file.
+    Null skip(String message) {
       report.add(
         ICalendarWarningKind.skippedComponent,
-        'VEVENT $uid $why; the model cannot hold it and it was skipped',
+        message,
         uid: uid,
         dedupe: 'skipped|VEVENT|$uid',
       );
@@ -683,7 +707,12 @@ class ICalendarCodec {
     final dtEnd = byName['DTEND']?.first;
     if (dtEnd != null) {
       if (allDay && !dtEnd.isDate) {
-        return skip('is all-day but has a timed DTEND "${dtEnd.value}"');
+        return skip(
+          report.words.text(
+            'import.allDayTimedText.label',
+            params: {'uid': uid, 'property': 'DTEND', 'value': dtEnd.value},
+          ),
+        );
       }
       final decoded = _decodeInstant(
         dtEnd,
@@ -702,7 +731,12 @@ class ICalendarCodec {
         final parsed = _parseDuration(duration);
         if (parsed != null) {
           if (allDay && parsed.inSeconds % Duration.secondsPerDay != 0) {
-            return skip('is all-day but has a timed DURATION "$duration"');
+            return skip(
+              report.words.text(
+                'import.allDayTimedText.label',
+                params: {'uid': uid, 'property': 'DURATION', 'value': duration},
+              ),
+            );
           }
           // An all-day DURATION ends where the exclusive DTEND would, so it
           // takes the same step back to the last included day: `P1D` is one
@@ -720,8 +754,10 @@ class ICalendarCodec {
         CalendarRecurrenceRule.tryParse(recurrence, start: start) == null) {
       report.add(
         ICalendarWarningKind.unsupportedRecurrence,
-        'RRULE "$recurrence" is outside the supported subset; it is kept '
-        'verbatim but renders as a single occurrence',
+        report.words.text(
+          'import.unsupportedRuleText.label',
+          params: {'rule': recurrence},
+        ),
         uid: uid,
         dedupe: 'rrule|$uid',
       );
@@ -731,7 +767,12 @@ class ICalendarCodec {
     for (final exdate in byName['EXDATE'] ?? const <_Property>[]) {
       for (final value in exdate.value.split(',')) {
         if (allDay && !exdate.withValue(value).isDate) {
-          return skip('is all-day but has a timed EXDATE "$value"');
+          return skip(
+            report.words.text(
+              'import.allDayTimedText.label',
+              params: {'uid': uid, 'property': 'EXDATE', 'value': value},
+            ),
+          );
         }
         final decoded = _decodeInstant(
           exdate.withValue(value),
@@ -753,8 +794,10 @@ class ICalendarCodec {
       } on FormatException {
         report.add(
           ICalendarWarningKind.droppedProperty,
-          '$extensionPrefix-CREATED-IN "$createdIn" is not an offset; the event is '
-          'imported without it.',
+          report.words.text(
+            'import.createdInText.label',
+            params: {'prefix': extensionPrefix, 'value': createdIn},
+          ),
           uid: uid,
           dedupe: 'created-in|$uid',
         );
@@ -775,8 +818,10 @@ class ICalendarCodec {
       recurrenceIdIsDate = rawRecurrenceId.isDate;
       if (recurrenceId == null) {
         return skip(
-          'has an unreadable RECURRENCE-ID '
-          '"${rawRecurrenceId.value}"',
+          report.words.text(
+            'import.unreadableRecurrenceIdText.label',
+            params: {'uid': uid, 'value': rawRecurrenceId.value},
+          ),
         );
       }
     }
@@ -798,7 +843,12 @@ class ICalendarCodec {
     } on ArgumentError catch (error) {
       // The checks above name every case known to reach here; this is the
       // guarantee that an unforeseen one costs one component, not the file.
-      return skip('is not a valid appointment (${error.message})');
+      return skip(
+        report.words.text(
+          'import.invalidAppointmentText.label',
+          params: {'uid': uid, 'error': '${error.message}'},
+        ),
+      );
     }
     return _DecodedEvent(
       ICalendarEvent(
@@ -825,7 +875,10 @@ class ICalendarCodec {
     if (summary == null) {
       report.add(
         ICalendarWarningKind.skippedComponent,
-        'VTODO ${rawUid ?? '(no UID)'} has no SUMMARY and was skipped',
+        report.words.text(
+          'import.taskMissingSummaryText.label',
+          params: {'uid': rawUid},
+        ),
         uid: rawUid,
         dedupe: 'skipped|VTODO|${rawUid ?? properties.length}',
       );
@@ -835,7 +888,13 @@ class ICalendarCodec {
     final uid = rawUid == null ? _mintUid(report) : _unescape(rawUid);
     for (final name in byName.keys) {
       if (!_taskProperties.contains(name)) {
-        report.dropped(name, 'the $name property is not modelled');
+        report.dropped(
+          name,
+          report.words.text(
+            'import.droppedPropertyText.label',
+            params: {'name': name},
+          ),
+        );
       }
     }
 
@@ -847,8 +906,10 @@ class ICalendarCodec {
       if (mapped == null) {
         report.dropped(
           'STATUS',
-          'the VTODO status "$rawStatus" is not recognised; treated as '
-              'NEEDS-ACTION',
+          report.words.text(
+            'import.taskStatusText.label',
+            params: {'status': rawStatus},
+          ),
         );
       } else {
         status = mapped;
@@ -877,9 +938,14 @@ class ICalendarCodec {
         if (tzid != null || rawDue.value.trim().endsWith('Z')) {
           report.add(
             ICalendarWarningKind.assumedUtc,
-            'DUE "${rawDue.value.trim()}" is '
-            '${tzid == null ? 'in UTC' : 'in TZID=$tzid'}; a task\'s due time '
-            'is a wall clock, and ${wall.$2} was kept as it',
+            report.words.text(
+              'import.dueZoneText.label',
+              params: {
+                'value': rawDue.value.trim(),
+                'tzid': tzid,
+                'kept': wall.$2,
+              },
+            ),
             uid: uid,
             dedupe: 'tz|$uid|due',
           );
@@ -992,7 +1058,10 @@ class ICalendarCodec {
         if (!_alarmProperties.contains(name)) {
           report.dropped(
             'VALARM $name',
-            'the $name property of an alarm is not modelled',
+            report.words.text(
+              'import.alarmPropertyText.label',
+              params: {'name': name},
+            ),
           );
         }
       }
@@ -1000,7 +1069,10 @@ class ICalendarCodec {
       if (trigger == null) {
         report.add(
           ICalendarWarningKind.skippedComponent,
-          'an alarm of VTODO $uid has no TRIGGER and was skipped',
+          report.words.text(
+            'import.alarmNoTriggerText.label',
+            params: {'uid': uid},
+          ),
           uid: uid,
           dedupe: 'alarm-trigger|$uid|${out.length}',
         );
@@ -1021,8 +1093,10 @@ class ICalendarCodec {
       if (!absolute && offset == null) {
         report.add(
           ICalendarWarningKind.skippedComponent,
-          'an alarm of VTODO $uid has a TRIGGER that could not be read and '
-          'was skipped',
+          report.words.text(
+            'import.alarmTriggerText.label',
+            params: {'uid': uid},
+          ),
           uid: uid,
           dedupe: 'alarm-trigger|$uid|${out.length}',
         );
@@ -1076,8 +1150,14 @@ class ICalendarCodec {
     } on FormatException catch (error) {
       report.dropped(
         '$extensionPrefix-FIELDS',
-        '$extensionPrefix-FIELDS of VTODO $uid could not be read: '
-            '${error.message}',
+        report.words.text(
+          'import.fieldsText.label',
+          params: {
+            'prefix': extensionPrefix,
+            'uid': uid,
+            'error': '${error.message}',
+          },
+        ),
       );
       return null;
     }
@@ -1092,7 +1172,7 @@ class ICalendarCodec {
     final uid = const Uuid().v4();
     report.add(
       ICalendarWarningKind.mintedUid,
-      'a component carried no UID; "$uid" was minted for it',
+      report.words.text('import.mintedUidText.label', params: {'uid': uid}),
       uid: uid,
       dedupe: 'minted|$uid',
     );
@@ -1151,11 +1231,10 @@ class ICalendarCodec {
       final tzid = property.parameters['TZID'];
       report.add(
         ICalendarWarningKind.assumedUtc,
-        tzid == null
-            ? '${property.name} "$value" carries no timezone (floating time); '
-                  'there is no timezone database and it was taken as UTC'
-            : '${property.name} "$value" is in TZID=$tzid; there is no '
-                  'timezone database and took it as UTC',
+        report.words.text(
+          'import.assumedUtcText.label',
+          params: {'property': property.name, 'value': value, 'tzid': tzid},
+        ),
         uid: uid,
         dedupe: 'tz|$uid|$occurrence',
       );
@@ -1328,6 +1407,11 @@ class _Property {
 /// and a timezone assumption once per component rather than once per date
 /// field.
 class _WarningReport {
+  _WarningReport(this.words);
+
+  /// The package's words the warnings are said in.
+  final CalendarModelWords words;
+
   final _seen = <String>{};
   final warnings = <ICalendarWarning>[];
 
@@ -1349,7 +1433,7 @@ class _WarningReport {
   /// [dropped] so a component and a property of the same name each report.
   void droppedComponent(String name) => add(
     ICalendarWarningKind.droppedProperty,
-    'the $name component is not modelled',
+    words.text('import.droppedComponentText.label', params: {'name': name}),
     dedupe: 'component|$name',
   );
 }

@@ -26,6 +26,7 @@ import 'package:tom_ui_support/tom_ui_support.dart';
 
 import 'docked_run.dart';
 import 'trail_controller.dart';
+import 'trail_words.dart';
 
 /// How many characters of a tool result show before *Expand*.
 const int tomTrailResultPreview = 600;
@@ -657,7 +658,7 @@ class _Entry extends TomStatelessWidget {
             onPressed: () => _copy(
               context,
               controller,
-              entry.plainText,
+              tomAiTrailCopyText(entry, texts),
               texts.text('trail.copiedMessage.text'),
             ),
           ),
@@ -877,11 +878,18 @@ class _ToolCard extends TomStatelessWidget {
                 Icon(Icons.build_outlined, size: 14, color: scheme.secondary),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(
-                    entry.name,
-                    style: theme.textTheme.labelLarge,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  // A result whose call was trimmed away has no name.
+                  child: entry.name.isEmpty
+                      ? TomText(
+                          tomId: 'entry.unknownToolText',
+                          style: theme.textTheme.labelLarge,
+                          overflow: TextOverflow.ellipsis,
+                        )
+                      : Text(
+                          entry.name,
+                          style: theme.textTheme.labelLarge,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                 ),
                 statusIcon,
                 const SizedBox(width: 4),
@@ -948,41 +956,8 @@ class _Notice extends TomStatelessWidget {
 
   _Notice({required this.entry});
 
-  /// The line in the reader's words: a session opening or closing, a retry
-  /// and a stall are worded from their values; a notice and an error are the
-  /// far end's message, shown as it came.
-  String _line(TomTexts texts) => switch (entry.event) {
-    LlmSessionOpened(:final sessionKind) => texts.text(
-      'notice.sessionOpenedText.label',
-      params: {
-        'session': entry.sessionId,
-        'quest': sessionKind == LlmSessionKind.quest,
-      },
-    ),
-    LlmSessionClosed(:final reason, :final message) =>
-      reason == LlmSessionCloseReason.failed
-          ? texts.text(
-              'notice.sessionFailedText.label',
-              params: {'session': entry.sessionId, 'message': message},
-            )
-          : texts.text(
-              'notice.sessionClosedText.label',
-              params: {'session': entry.sessionId, 'message': message},
-            ),
-    LlmRetry(:final attempt, :final delay, :final cause) => texts.text(
-      'notice.retryText.label',
-      params: {
-        'attempt': attempt,
-        'delay': delay == null ? null : delay.inMilliseconds / 1000,
-        'cause': cause,
-      },
-    ),
-    LlmStall(:final silence) => texts.text(
-      'notice.stallText.label',
-      params: {'silence': silence.inMilliseconds / 1000},
-    ),
-    _ => entry.message,
-  };
+  /// The line in the reader's words ([tomAiTrailNoticeLine]).
+  String _line(TomTexts texts) => tomAiTrailNoticeLine(entry, texts);
 
   @override
   Widget buildContent(BuildContext context) {
@@ -1303,7 +1278,12 @@ Future<void> _sessionMenu(
         await c.removeSession(id);
       } on LlmSessionException catch (e) {
         if (context.mounted) {
-          _notice(context, c, kind: 'ai-session', message: e.message);
+          _notice(
+            context,
+            c,
+            kind: 'ai-session',
+            message: tomAiTrailSessionErrorText(e)!,
+          );
         }
       }
   }
@@ -1330,7 +1310,12 @@ Future<void> _newSession(BuildContext context, TomAiTrailController c) async {
     await c.createSession(result.$1, questFolder: result.$2);
   } on LlmSessionException catch (e) {
     if (context.mounted) {
-      _notice(context, c, kind: 'ai-session', message: e.message);
+      _notice(
+        context,
+        c,
+        kind: 'ai-session',
+        message: tomAiTrailSessionErrorText(e)!,
+      );
     }
   }
 }

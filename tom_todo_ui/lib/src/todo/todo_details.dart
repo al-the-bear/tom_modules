@@ -22,6 +22,7 @@ import 'package:tom_todo_model/tom_todo_model.dart';
 
 import 'package:tom_file_editors/tom_file_editors.dart';
 
+import '../todo_file/todo_references.dart';
 import 'todo_agent.dart';
 import 'todo_badges.dart';
 
@@ -698,6 +699,9 @@ class _TodoDetailsEditorState extends TomState<_TodoDetailsEditor> {
                 _scopeTile(),
                 _referencesTile(),
                 _record(theme),
+                if ((_draft.workflow?.processes ?? const <TomTodoProcess>[])
+                    .isNotEmpty)
+                  _processes(theme),
                 const SizedBox(height: 16),
               ],
             ),
@@ -1085,6 +1089,76 @@ class _TodoDetailsEditorState extends TomState<_TodoDetailsEditor> {
             params: {'value': _draft.completedBy ?? '—'},
             style: style,
           ),
+        ],
+      ),
+    );
+  }
+
+  /// The processes started on the todo (`processes`), read-only: each its
+  /// process, owner and run, its position (or a state-only process's
+  /// status) and its history, newest last. The process engine moves them;
+  /// a save keeps them as they are.
+  Widget _processes(ThemeData theme) {
+    final small = theme.textTheme.bodySmall;
+    return Padding(
+      key: const Key('tom-todo-details-processes'),
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TomText(
+            tomId: 'details.processesText',
+            style: theme.textTheme.labelLarge,
+          ),
+          for (final process
+              in (_draft.workflow?.processes ?? const <TomTodoProcess>[]))
+            Padding(
+              key: Key('tom-todo-details-process-${process.process}'),
+              padding: const EdgeInsets.only(top: 4, left: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TomText(
+                    tomId: 'details.process.nameText',
+                    params: {
+                      'process': process.process,
+                      'owner': process.owner ?? '—',
+                      'run': process.run ?? '—',
+                    },
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  if (process.status case final status?)
+                    TomText(
+                      tomId: 'details.process.statusText',
+                      params: {'status': status},
+                      style: small,
+                    )
+                  else
+                    TomText(
+                      tomId: 'details.process.positionText',
+                      params: {
+                        'position': tomTodoProcessPosition(process.position),
+                      },
+                      style: small,
+                    ),
+                  if (process.history.isNotEmpty) ...[
+                    TomText(tomId: 'details.process.historyText', style: small),
+                    for (final move in process.history)
+                      TomText(
+                        tomId: 'details.process.moveText',
+                        params: {
+                          'at': move.at,
+                          'by': move.by ?? '—',
+                          'to':
+                              move.status ??
+                              tomTodoProcessPosition(move.position),
+                        },
+                        style: small,
+                      ),
+                  ],
+                ],
+              ),
+            ),
         ],
       ),
     );

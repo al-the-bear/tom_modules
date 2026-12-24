@@ -13,8 +13,7 @@ dependencies:
   tom_ui_controls:
     path: ..
   # The text resources main installs before the first widget.
-  tom_core_kernel_base:
-    path: ../../../core/tom_core_kernel_base
+  tom_core_kernel_base: ^1.4.0
 
 dev_dependencies:
   flutter_test:

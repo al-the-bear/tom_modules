@@ -20,8 +20,7 @@ dev_dependencies:
     sdk: flutter
   # The coverage checks: the package's code holds no text and names no
   # interactive element.
-  tom_resource_testing:
-    path: ../../core/tom_resource_testing
+  tom_resource_testing: ^0.8.2
   flutter_lints: ^6.0.0
 
 flutter:
