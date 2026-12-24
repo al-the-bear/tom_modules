@@ -13,11 +13,9 @@ environment:
 
 dependencies:
   # The undo stack the session's history runs on.
-  tom_undo:
-    path: ../../basics/tom_undo
+  tom_undo: ^0.3.0
   # The file-system contract the session reads and writes through.
-  tom_file_system:
-    path: ../../basics/tom_file_system
+  tom_file_system: ^0.2.1
   meta: ^1.16.0
   # The SHA-256 of a binary file's revision (io.dart).
   crypto: ^3.0.0

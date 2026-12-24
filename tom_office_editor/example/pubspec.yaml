@@ -18,8 +18,7 @@ dependencies:
   tom_office_editor:
     path: ..
   # Installs the assembled texts (TomTextResourceProvider).
-  tom_core_kernel_base:
-    path: ../../../core/tom_core_kernel_base
+  tom_core_kernel_base: ^1.4.0
   tom_ui_support:
     path: ../../tom_ui_support
 

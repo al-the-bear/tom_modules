@@ -19,8 +19,7 @@ dependencies:
   # Path arithmetic.
   path: ^1.9.0
   # The wait policy and the browser suite.
-  tom_test_support:
-    path: ../../basics/tom_test_support
+  tom_test_support: ^0.10.0
   tom_ui_support:
     path: ../tom_ui_support
 

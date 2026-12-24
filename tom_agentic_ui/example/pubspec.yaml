@@ -13,23 +13,19 @@ dependencies:
     sdk: flutter
   tom_agentic_ui:
     path: ..
-  tom_core_agentic:
-    path: ../../../core_extension/tom_core_agentic
+  tom_core_agentic: ^5.0.0
   # The in-memory workspace the example's connection and session stores use.
-  tom_file_system:
-    path: ../../../basics/tom_file_system
+  tom_file_system: ^0.2.1
   # Installs the assembled texts (TomTextResourceProvider) and constructs the
   # views in the scope they are mounted under (TomScope).
-  tom_core_kernel_base:
-    path: ../../../core/tom_core_kernel_base
+  tom_core_kernel_base: ^1.4.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   # The package's texts installed in the tests.
-  tom_resource_testing:
-    path: ../../../core/tom_resource_testing
+  tom_resource_testing: ^0.8.2
 
 flutter:
   uses-material-design: true
