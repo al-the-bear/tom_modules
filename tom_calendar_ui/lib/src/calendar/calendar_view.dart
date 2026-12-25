@@ -11,10 +11,11 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
+import 'package:tom_ui_support/tom_ui_support.dart';
 import 'package:tom_calendar_model/tom_calendar_model.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
     show TomAuthorization, TomResourceContext, TomScope, TomTexts;
@@ -66,12 +67,11 @@ class TomCalendarOccurrence {
 
 /// One edit of a host's appointment list: [transform] applied to the list as
 /// stored, recorded under [label].
-typedef TomCalendarEdit =
-    void Function(
-      String label,
-      List<CalendarAppointment> Function(List<CalendarAppointment> current)
-      transform,
-    );
+typedef TomCalendarEdit = void Function(
+  String label,
+  List<CalendarAppointment> Function(List<CalendarAppointment> current)
+  transform,
+);
 
 /// What a host does through a calendar that is not a callback of its own:
 /// adding an appointment on the selected day, for a host that offers it in a
@@ -408,27 +408,30 @@ class _TomCalendarViewState extends TomCalendarViewState {
                   _formatButton(CalendarFormat.week),
                 ],
               ),
-              TableCalendar<TomCalendarOccurrence>(
-                firstDay: _firstDay,
-                lastDay: _lastDay,
-                focusedDay: _focusedDay,
-                calendarFormat: _calendarFormat,
-                // Every colour from the scheme; month and weekday names in
-                // the reader's language, the one the texts are rendered in.
-                locale: tomCalendarLocale(),
-                headerStyle: tomCalendarHeaderStyle(theme),
-                calendarStyle: tomCalendarStyle(theme),
-                daysOfWeekStyle: tomCalendarDaysOfWeekStyle(theme),
-                selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-                eventLoader: _onSquare,
-                onDaySelected: _onDaySelected,
-                calendarBuilders: CalendarBuilders(
-                  singleMarkerBuilder: (context, day, occurrence) =>
-                      scope.runInScope(() => _marker(context, occurrence)),
+              // table_calendar is built on the in-SDK Material library.
+              TomLegacyMaterialHost(
+                child: TableCalendar<TomCalendarOccurrence>(
+                  firstDay: _firstDay,
+                  lastDay: _lastDay,
+                  focusedDay: _focusedDay,
+                  calendarFormat: _calendarFormat,
+                  // Every colour from the scheme; month and weekday names in
+                  // the reader's language, the one the texts are rendered in.
+                  locale: tomCalendarLocale(),
+                  headerStyle: tomCalendarHeaderStyle(theme),
+                  calendarStyle: tomCalendarStyle(theme),
+                  daysOfWeekStyle: tomCalendarDaysOfWeekStyle(theme),
+                  selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
+                  eventLoader: _onSquare,
+                  onDaySelected: _onDaySelected,
+                  calendarBuilders: CalendarBuilders(
+                    singleMarkerBuilder: (context, day, occurrence) =>
+                        scope.runInScope(() => _marker(context, occurrence)),
+                  ),
+                  onFormatChanged: (format) =>
+                      setState(() => _calendarFormat = format),
+                  onPageChanged: (focusedDay) => _focusedDay = focusedDay,
                 ),
-                onFormatChanged: (format) =>
-                    setState(() => _calendarFormat = format),
-                onPageChanged: (focusedDay) => _focusedDay = focusedDay,
               ),
               // The selected day's list: tapping a row edits or opens it, and
               // the trailing menu carries the occurrence actions.

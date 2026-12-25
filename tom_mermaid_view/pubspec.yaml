@@ -9,12 +9,13 @@ version: 0.2.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.0.0
-  flutter: ">=3.10.0"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # The webview the diagram renders in (the tom_flutter_inappwebview fork).
   flutter_inappwebview:
     path: ../../xternal/tom_flutter_inappwebview/flutter_inappwebview

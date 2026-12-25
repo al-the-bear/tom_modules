@@ -23,9 +23,8 @@ class TomZetaOfficeCache implements TomZetaOfficeFiles {
   TomZetaOfficeCache({
     String? folder,
     this.cdn = defaultCdn,
-    HttpClient? client,
-  }) : folder = folder ?? defaultFolder(),
-       _client = client;
+    this._client,
+  }) : folder = folder ?? defaultFolder();
 
   /// allotropia's CDN, the latest release.
   static const defaultCdn = 'https://cdn.zetaoffice.net/zetaoffice_latest/';

@@ -17,7 +17,7 @@ built on them use these controls.
 ## Usage
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_ui_controls/tom_ui_controls.dart';
 
 final tree = TreeController<String>(

@@ -8,18 +8,20 @@ version: 0.2.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.10.8
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # The platform keychain behind TomPlatformSecretStore (desktop.dart).
   flutter_secure_storage: ^10.0.0
   # The key material, secret store port and storage outcomes.
   tom_core_storage: ^0.1.8
   # Texts and authorization: the dialogs and the sign-in item read their
   # texts by id under the scope they are shown in.
-  tom_flutter_ui: ^1.20.0
+  tom_flutter_ui: ^2.0.0
   # TomTexts and TomScope: the texts read outside a component.
   tom_core_kernel_base: ^1.4.0
 

@@ -7,11 +7,13 @@ publish_to: none
 version: 0.1.0
 
 environment:
-  sdk: ^3.10.8
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   tom_file_session:
     path: ../../tom_file_session
   tom_file_system: ^0.2.1

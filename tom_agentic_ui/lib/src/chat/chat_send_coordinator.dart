@@ -18,11 +18,9 @@ class ChatSendCoordinator {
     required this.send,
     required this.trail,
     PromptCompose? compose,
-    void Function(String turnId)? onTurnBegin,
-    void Function()? onTurnEnd,
-  }) : _compose = compose ?? _identity,
-       _onTurnBegin = onTurnBegin,
-       _onTurnEnd = onTurnEnd;
+    this._onTurnBegin,
+    this._onTurnEnd,
+  }) : _compose = compose ?? _identity;
 
   /// The transport that streams the answer (§7).
   final AgentSendController send;

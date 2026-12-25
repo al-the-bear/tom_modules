@@ -6,15 +6,16 @@ description: >-
   run's progress and result. LibreOffice's install help is its first user.
   License: BSD-3-Clause.
 version: 0.3.1
-publish_to: none
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.10.8
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # The descriptors, routes and runs the widgets show.
   tom_tool_installer: ^0.4.1
   # The Node search's findings and the provider's unavailability, worded
@@ -22,7 +23,7 @@ dependencies:
   tom_llm: ^0.2.1
   # Texts and authorization of the widgets, read by id under the scope they
   # are constructed in.
-  tom_flutter_ui: ^1.20.0
+  tom_flutter_ui: ^2.0.0
   tom_core_kernel_base: ^1.4.0
 
 dev_dependencies:

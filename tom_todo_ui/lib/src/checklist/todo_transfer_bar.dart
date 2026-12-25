@@ -2,7 +2,7 @@
 /// the checklist and a todo file's host draw them.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 /// The selection actions: a toggle for selecting rows, the count while

@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.0.0
+
+### Changed — the presets' ids and the package's words
+
+- **Breaking:** `ForgeFilterPreset.name` is gone. A preset has an `id`, what a
+  filter choice stores (a user preset's name, a built-in's stable id:
+  `ForgeBuiltInPresets.allFilesId`, `textFilesId`, `questFolderId`), and
+  `label([TomTexts])`, the name shown: a user preset's as typed, a built-in's
+  from `lib/resources/tom_file_session_en.json`. `ForgeBuiltInPresets.allFilesName`
+  and its siblings are gone; `presetIdOf` reads a choice stored under the old
+  English name as the built-in's id, and `reservesName` says whether a user
+  preset may take a name.
+- The session's refusals, read-only reasons and notice and the merge's
+  history label are the package's texts too, read when they are handed over
+  (`refusal`, `readOnlyReason`, `takeNotice()` keep their types).
+- `FileSessionWords` and `fileSessionScope`: the package's texts, read under
+  its top-level scope. It takes `tom_core_kernel_base` ^1.5.1.
+
 ## 1.12.0
 
 ### Changed — on tom_todo_model 8

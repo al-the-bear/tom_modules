@@ -9,11 +9,13 @@ publish_to: none
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.10.8
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # The host both PDF views share (TomPdfViewHost), the notice bar and the
   # toolbar row, the debug flag.
   tom_pdf_editor:
@@ -31,7 +33,7 @@ dependencies:
   web: ^1.1.0
   # Texts and authorization of the view, read by id under the scope it is
   # constructed in.
-  tom_flutter_ui: ^1.20.0
+  tom_flutter_ui: ^2.0.0
   tom_core_kernel_base: ^1.4.0
 
 dev_dependencies:

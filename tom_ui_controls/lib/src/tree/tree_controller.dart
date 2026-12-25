@@ -28,11 +28,11 @@ class TreeController<T> extends ChangeNotifier {
   /// Cached visible-node list, invalidated on structural changes.
   List<TreeNode<T>>? _visibleCache;
 
-  /// Creates a tree controller with the given [roots].
+  /// Creates a tree controller with the given [_roots].
   ///
   /// The initial expansion state is synchronised from each node's
   /// [TreeNode.isExpanded] property.
-  TreeController({required List<TreeNode<T>> roots}) : _roots = roots {
+  TreeController({required this._roots}) {
     // Sync initial expand state from tree nodes
     for (var node in _allNodes) {
       if (node.isExpanded) _expandedIds.add(node.id);

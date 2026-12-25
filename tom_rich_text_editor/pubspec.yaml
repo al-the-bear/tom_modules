@@ -14,7 +14,8 @@ repository: https://github.com/al-the-bear/tom_modules
 publish_to: none
 
 environment:
-  sdk: ^3.10.8
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   # Published 6.2.0 + compatibility commits only, maintained in our fork per
@@ -28,6 +29,7 @@ dependencies:
   collection: ^1.19.0
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # The editor's own block components read the EditorState this way; the
   # ones written here do the same.
   provider: ^6.0.5
@@ -36,7 +38,7 @@ dependencies:
   # Texts and authorization, read by id under the scope a component is
   # constructed in.
   tom_core_kernel_base: ^1.4.0
-  tom_flutter_ui: ^1.20.0
+  tom_flutter_ui: ^2.0.0
   # The editing-surface marker a host reads the focused body through.
   tom_ui_support:
     path: ../tom_ui_support

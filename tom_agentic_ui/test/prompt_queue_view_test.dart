@@ -1,7 +1,7 @@
 // PromptQueueView for a user who may only read the queue: its items stay
 // shown, the controls that change the queue or send a prompt are disabled
 // under the host's tooltip.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_agentic_ui/tom_agentic_ui.dart';
 import 'package:tom_core_agentic/tom_core_agentic.dart';

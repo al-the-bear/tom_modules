@@ -71,6 +71,13 @@ filter is stored as settings.
 folder*. The hiding rules close each list, because with the last match
 deciding a later `include` would otherwise show what they hide.
 
+A preset's `id` is what a filter choice stores: a user preset's name, a
+built-in's stable id (`allFiles`, `textFiles`, `questFolder`), never shown.
+`label()` is the name shown: a user preset's as typed, a built-in's from the
+package's texts. `ForgeBuiltInPresets.presetIdOf` reads a choice stored under
+a built-in's English name, from before the ids, as the built-in's id, and
+`reservesName` refuses a user preset named like a built-in.
+
 ### The `.env` codec — `ForgeEnvFile`
 
 A `.env` file as entries, commented-out entries, section comments and inline
@@ -183,6 +190,18 @@ await webview.loadUrl(site.uriOf('host/zeta.html'));
 // ... when the tab closes:
 await site.close();
 ```
+
+## Words
+
+What the package hands a user — the built-in presets' names, the session's
+refusals, read-only reasons and notices, the merge's history label — is in
+`lib/resources/tom_file_session_en.json` (the workspace guideline `i18n.md`),
+read with Tom Core's `TomTexts` under the package's top-level scope
+(`fileSessionScope`) when it is handed over. An application mounts the package
+under its name in its assembled resources (`buildkit :tom-resources`); without
+texts installed an id shows its path. A rule's `describe()` is the rules text's
+syntax, read back by the parser, and stays as it is in every language. The
+package draws no interactive element, so it has no authorization file.
 
 ## License
 

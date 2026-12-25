@@ -5,15 +5,17 @@ description: >-
   tells a host which text field its clipboard and text commands act on, the
   notice queue, and running a change after the frame being built. License:
   BSD-3-Clause.
-version: 0.1.1
+version: 0.2.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.10.8
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
 
 dev_dependencies:
   flutter_test:

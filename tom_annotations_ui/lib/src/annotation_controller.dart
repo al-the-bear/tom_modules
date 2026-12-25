@@ -263,9 +263,8 @@ class TomOrphanedSource {
     required this.scope,
     required this.backend,
     required Set<String> sectionIds,
-    required Future<void> Function(TomOrphanedSource) retire,
-  }) : sectionIds = Set.unmodifiable(sectionIds),
-       _retire = retire;
+    required this._retire,
+  }) : sectionIds = Set.unmodifiable(sectionIds);
 
   /// How many sections it still stores for.
   int get sections => sectionIds.length;
@@ -384,10 +383,9 @@ class TomBackendMigration {
     required this.to,
     required this.report,
     required this.pinPersisted,
-    required TomAnnotationStore source,
-    required Future<void> Function(TomBackendMigration) settle,
-  }) : _source = source,
-       _settle = settle;
+    required this._source,
+    required this._settle,
+  });
 
   /// True once the source has been retired or abandoned.
   @visibleForTesting
@@ -585,7 +583,7 @@ class TomAnnotationController extends ChangeNotifier {
     required this.scopeFor,
     required TomAnnotationStoreFactory createStore,
     TomCollaborationConverter? convertContainer,
-    TomCollaborationSyncUnitFactory? syncUnits,
+    this._syncUnits,
     this.sync,
     this.diagnostics = const TomNullDiagnostics(),
     this.persistSettings,
@@ -594,7 +592,6 @@ class TomAnnotationController extends ChangeNotifier {
     TomScope? scope,
   }) : _factory = createStore,
        _convert = convertContainer,
-       _syncUnits = syncUnits,
        _texts = TomTexts(
          scope ??
              TomScope.withScope('tom_annotations_ui', () => TomScope.current),

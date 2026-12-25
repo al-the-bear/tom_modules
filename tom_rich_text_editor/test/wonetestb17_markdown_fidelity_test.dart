@@ -8,10 +8,11 @@ library;
 
 import 'package:appflowy_editor/appflowy_editor.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_rich_text_editor/tom_rich_text_editor.dart';
+import 'package:tom_ui_support/tom_ui_support.dart';
 
 /// Parses [markdown], lets [edit] change the document, writes it back.
 String _edited(String markdown, void Function(Document document) edit) {
@@ -82,6 +83,7 @@ Future<List<String>> _mount(WidgetTester tester, String markdown,
     {ValueChanged<String>? onOpenLink}) async {
   final emitted = <String>[];
   await tester.pumpWidget(MaterialApp(
+    builder: tomLegacyMaterialBuilder,
     home: Scaffold(
       body: TomMarkdownWysiwyg(
         markdown: markdown,

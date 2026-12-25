@@ -8,7 +8,7 @@
 /// reads its texts by id under the scope the board was constructed in.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_board/tom_board.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_query/tom_query.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'validation_badge.dart' show ValidationTheme;
 import 'validation_error.dart';

@@ -426,6 +426,57 @@ void main() {
       );
     });
 
+    test('a finished group may hold no members: a release phase whose work '
+        'needed no member todo ends completed without comprised_of', () {
+      for (final status in [TomTodoStatus.completed, TomTodoStatus.cancelled]) {
+        TomItem(
+          id: 'relph',
+          status: status,
+          workflow: TomItemWorkflow(
+            groupKind: TomTodoGroupKind.releasePhase,
+            releasePhase: 'phase7',
+          ),
+        );
+        TomItem(
+          id: 'rel',
+          status: status,
+          workflow: TomItemWorkflow(
+            groupKind: TomTodoGroupKind.release,
+            release: 'p@1.0.1',
+            product: 'p',
+          ),
+        );
+      }
+      // Still open and without members: no group at all.
+      for (final status in [
+        TomTodoStatus.notStarted,
+        TomTodoStatus.inProgress,
+        TomTodoStatus.blocked,
+      ]) {
+        expect(
+          () => TomItem(
+            id: 'relph',
+            status: status,
+            workflow: TomItemWorkflow(
+              groupKind: TomTodoGroupKind.releasePhase,
+              releasePhase: 'phase7',
+            ),
+          ),
+          refused('on a group only'),
+          reason: status.wire,
+        );
+      }
+      // A finished group still needs its keys.
+      expect(
+        () => TomItem(
+          id: 'relph',
+          status: TomTodoStatus.completed,
+          workflow: TomItemWorkflow(groupKind: TomTodoGroupKind.releasePhase),
+        ),
+        refused('needs release_phase'),
+      );
+    });
+
     test('a release todo needs release and product', () {
       expect(
         () => group(

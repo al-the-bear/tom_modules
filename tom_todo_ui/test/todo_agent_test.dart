@@ -2,7 +2,7 @@
 // the role and the guidelines in their three modes, shown as stored, set
 // from the editor, a row that cannot mix modes, the host's offers, the
 // grades, the badges and the reader of a workspace's offers.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 import 'package:tom_file_system/tom_file_system.dart';

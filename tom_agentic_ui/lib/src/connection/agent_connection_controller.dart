@@ -14,9 +14,8 @@ import 'package:tom_core_agentic/tom_core_agentic.dart';
 class AgentConnectionController extends ChangeNotifier {
   AgentConnectionController({
     BridgeConnectionService? service,
-    required BridgeChoiceStore store,
-  })  : _service = service ?? BridgeConnectionService(),
-        _store = store;
+    required this._store,
+  })  : _service = service ?? BridgeConnectionService();
 
   final BridgeConnectionService _service;
   final BridgeChoiceStore _store;

@@ -7,18 +7,20 @@ version: 0.2.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.10.8
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # The key material, secret store port and storage outcomes.
   tom_core_storage: ^0.1.8
   # The sync states and status the indicator presents.
   tom_core_sync: ^0.1.0
   # Texts and authorization: the merge view reads its texts by id under the
   # scope it is shown in.
-  tom_flutter_ui: ^1.20.0
+  tom_flutter_ui: ^2.0.0
   # TomTexts: the sync presentation's words, read outside a widget.
   tom_core_kernel_base: ^1.4.0
 

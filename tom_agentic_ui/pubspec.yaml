@@ -8,11 +8,13 @@ version: 0.2.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.10.8
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # The agent layer: provider and model API, prompt queue, trail and profile
   # models, the placeholder engine, the bridge connection scan and store.
   tom_core_agentic: ^5.0.0
@@ -20,7 +22,7 @@ dependencies:
   tom_basics: ^3.3.0
   # Texts and authorization of the views and controllers, read by id under
   # the scope they are constructed in.
-  tom_flutter_ui: ^1.20.0
+  tom_flutter_ui: ^2.0.0
   tom_core_kernel_base: ^1.4.0
 
 dev_dependencies:

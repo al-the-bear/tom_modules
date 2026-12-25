@@ -2,6 +2,8 @@
 
 ## 0.3.1
 
+- First version on pub.dev, for `tom_ai_trail_ui`, which words a run error's cause through it.
+- Flutter 3.50 and Dart 3.14: the widgets are built on `package:material_ui` instead of the Material library inside the Flutter SDK; the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.
 - A run error's cause in the user's words (webwork agentsdkreasons3):
   `agentSdkRunCauseText` words an `LlmCause` made by `agentSdkRunCause` — an
   `AgentSdkMessage` through `agentSdkMessageText`, the gate's account through

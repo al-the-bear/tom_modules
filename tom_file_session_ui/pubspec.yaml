@@ -5,16 +5,17 @@ description: >-
   read-only, deleted on disk, changed on disk). Light: Flutter and
   tom_file_session only, so both tom_file_editors and Tom Forge's kit and
   adapters take it. License: BSD-3-Clause.
-version: 0.2.0
+version: 0.3.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.10.8
-  flutter: ">=1.17.0"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # The editing session the binding follows.
   tom_file_session:
     path: ../tom_file_session

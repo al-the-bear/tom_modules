@@ -4,15 +4,17 @@ description: >-
   interface, the source editor, the text and .env editors, YAML and Markdown
   highlighting, the schema cache, and a Markdown renderer for reading files
   and short texts. License: BSD-3-Clause.
-version: 0.3.0
+version: 0.4.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.10.8
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # The schema a YAML file names, compiled once.
   json_schema: ^5.2.2
   # The Markdown AST the renderer draws.
@@ -35,7 +37,7 @@ dependencies:
     path: ../tom_file_session_ui
   # Texts and authorization of the editors, read by id under the scope they
   # are constructed in.
-  tom_flutter_ui: ^1.20.0
+  tom_flutter_ui: ^2.0.0
   tom_core_kernel_base: ^1.4.0
 
 dev_dependencies:
