@@ -46,3 +46,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Flutter plugin registrants: rewritten by `flutter pub get`, and this
+# package's pubspec.lock is not tracked (workspace_tooling DP-part-hygiene-1).
+**/GeneratedPluginRegistrant.*
+**/generated_plugin_registrant.*
+**/generated_plugins.cmake

@@ -23,7 +23,7 @@ import 'container_codec.dart';
 /// make every document save in that folder move the sidecar's head, so the two
 /// units would fight over one compare-and-swap and the sidecar would pull on
 /// every unrelated document save. Addressing the file directly gives it the
-/// independent revision the woneprp11 §9 amendment already established for
+/// independent revision D1 §9 already gives
 /// documents — a head is the object sha of a *path*, which is exactly what
 /// makes many containers on one branch independent units.
 ///
@@ -49,10 +49,10 @@ import 'container_codec.dart';
 /// **Either §4.1 form.** The container's serialization is a
 /// [TomCollaborationContainerCodec], so the plaintext and the encrypted
 /// sidecar are the same unit with a different codec rather than two units —
-/// which is what puts an encrypted folder on the D28 §4 scheduler at all. Its
-/// store's internal compare-and-swap was previously the only thing converging
-/// it, and a mechanism the scheduler cannot see never **pulls**: a remote
-/// annotation arrived only when this device happened to write.
+/// which is what puts an encrypted folder on the D28 §4 scheduler at all.
+/// Without it the store's internal compare-and-swap would be the only thing
+/// converging it, and a mechanism the scheduler cannot see never **pulls**: a
+/// remote annotation would arrive only when this device happened to write.
 ///
 /// The locator is **derived from the codec's form**, never passed alongside it.
 /// The two can therefore not disagree, which matters because a mismatch fails

@@ -13,7 +13,7 @@
 ///
 /// ## Why it is not a document mutation
 ///
-/// Both of D11's options were on the table (woneprpd21). A new mutation kind
+/// Both of D11's options were on the table. A new mutation kind
 /// that names a store is a D2 §2.3 spec change, and it puts a store reference
 /// inside a type whose whole contract is "the document computes its own
 /// inverses". A second recorder the shell has to drain in the right order is

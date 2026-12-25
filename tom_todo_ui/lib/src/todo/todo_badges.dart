@@ -242,7 +242,7 @@ class TomTodoBadgeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // The hue names the facet; its lightness is moved until the text reads on
-    // the chip, in either theme (wonetestb4).
+    // the chip, in either theme.
     final chip = tomTintedChip(color, Theme.of(context).colorScheme.surface);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -260,7 +260,7 @@ class TomTodoBadgeChip extends StatelessWidget {
           ],
           // Flexible, because a `Wrap` wraps *between* badges, never
           // inside one: a single badge wider than the line — a long tag at
-          // double text scale on a 238 px card — overflowed (woneqrc7).
+          // double text scale on a 238 px card — overflowed.
           Flexible(
             child: Text(
               text,
