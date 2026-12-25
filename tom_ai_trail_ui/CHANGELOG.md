@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1
+
+- A run error's line is worded from its cause (webwork agentsdkreasons3):
+  `tomAiTrailNoticeLine` (and *Copy*) words `LlmRunError.cause` through
+  `tom_tool_installer_ui`'s `agentSdkRunCauseText`; a run error without a
+  cause, or with one of a vocabulary nobody words, shows its message as it
+  came (the far end's own text). Depends on `tom_tool_installer_ui`, whose
+  texts an application mounts beside this package's.
+
 ## 0.3.0
 
 - The trail's words that `tom_llm` 0.2.0 no longer says (webwork 05d_woneb17): `tomAiTrailCopyText` (what *Copy* and *Copy all* put on the clipboard, per entry, from `entry.copyRunText`, `copyThinkingText`, `copyToolText` and the summary's and notices' texts), `tomAiTrailNoticeLine` (the notice line the view shows) and `tomAiTrailSessionErrorText` (a busy session, the session registry's refusals — `session.nameMissingMessage`, `questFolderTakenMessage`, `unknownSessionMessage` — or a caller's own sentence). A tool result whose call was trimmed away is named `entry.unknownToolText`.

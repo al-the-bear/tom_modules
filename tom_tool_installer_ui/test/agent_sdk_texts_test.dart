@@ -50,6 +50,9 @@ const _params = <String, Object?>{
   'count': 2,
   'ports': [19900, 19901],
   'port': 19900,
+  'status': 401,
+  'session': 'chat',
+  'type': 'StateError',
 };
 
 void _expectWorded(String text, String what) {
@@ -303,6 +306,48 @@ void main() {
       expect(
         agentSdkUnavailabilityText(const LlmUnavailability([])),
         'AI features are unavailable: no AI server could be reached.',
+      );
+    });
+  });
+
+  group('agentSdkRunCauseText', () {
+    test('AGENTSDKREASONS3-UI-1: a run error\'s cause is worded as its '
+        'message or the gate\'s account', () {
+      expect(
+        agentSdkRunCauseText(
+          agentSdkRunCause(
+            const AgentSdkMessage(AgentSdkMessageCode.credentialRejected, {
+              'status': 401,
+            }),
+          )!,
+        ),
+        agentSdkMessageText(
+          const AgentSdkMessage(AgentSdkMessageCode.credentialRejected, {
+            'status': 401,
+          }),
+        ),
+      );
+      expect(
+        agentSdkRunCauseText(
+          const LlmCause('agentSdk.sessionStopped', {'session': 'chat'}),
+        ),
+        'The chat AI session stopped.',
+      );
+      const gate = LlmUnavailability([
+        LlmUnavailableTransport(transportId: 'hosted', reason: 'refused'),
+      ]);
+      expect(
+        agentSdkRunCauseText(agentSdkRunCause(gate)!),
+        agentSdkUnavailabilityText(gate),
+      );
+    });
+
+    test('AGENTSDKREASONS3-UI-2: a cause of another vocabulary has no words '
+        'here', () {
+      expect(agentSdkRunCauseText(const LlmCause('other.thing')), isNull);
+      expect(
+        agentSdkRunCauseText(const LlmCause('agentSdk.noSuchCode')),
+        isNull,
       );
     });
   });

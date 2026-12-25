@@ -58,7 +58,7 @@ typedef TomAnnotationStoreFactory =
     );
 
 /// Builds the D28 §9 sync unit for a folder's collaboration container, or
-/// returns null when this build cannot sync it (woneprpc65).
+/// returns null when this build cannot sync it.
 ///
 /// A composition-root decision for the same reason the store factory is: the
 /// encrypted codec is the host's, and which storage backends exist is the
@@ -223,8 +223,7 @@ class TomAnnotationError {
   String toString() => 'TomAnnotationError(${scope.folder}: $error)';
 }
 
-/// A backend that still holds annotations for a folder it no longer serves
-/// (woneprpc75).
+/// A backend that still holds annotations for a folder it no longer serves.
 ///
 /// §5 makes retirement a deliberate, unhurried second act, and the handle that
 /// performs it — [TomBackendMigration] — lives in an in-memory map. Close
@@ -289,7 +288,7 @@ class TomOrphanedSource {
   ///
   /// Settled after the act for the reason [TomBackendMigration.retireSource]
   /// is: a retirement the transport refused has not happened, and must stay
-  /// retryable (woneprpc74).
+  /// retryable.
   ///
   /// [heldSections] bounds it the way it bounds that method: an Issues store
   /// holds its whole repository, so one holding a section no open document of
@@ -311,7 +310,7 @@ class TomOrphanedSource {
       'TomOrphanedSource(${scope.folder}, ${backend.wire}, $sections)';
 }
 
-/// What asking a folder's non-serving backends turned up (woneprpc75).
+/// What asking a folder's non-serving backends turned up.
 ///
 /// [unreachable] is the half that makes the answer honest. A probe that could
 /// not ask — GitHub unreachable, a P8 key missing — must not read as "nothing
@@ -399,8 +398,8 @@ class TomBackendMigration {
   /// Idempotent, because the panel's confirmation and a stale rebuild can both
   /// reach it, and a second retirement of a spent store is not a second fact.
   ///
-  /// **Settled after the retirement, not before** (woneprpc74). Marking it
-  /// first made a *failed* retirement permanent: the flag said the verdict was
+  /// **Settled after the retirement, not before.** Marking it first would make
+  /// a *failed* retirement permanent: the flag said the verdict was
   /// taken, so every later attempt returned early and the source could never be
   /// retired — while the migration stayed in the registry, because the settle
   /// callback had not run either. A retirement is the one act §5 says cannot be
@@ -549,7 +548,7 @@ class TomAnnotationController extends ChangeNotifier {
   /// Copies that have not yet been retired or abandoned, one per folder.
   final Map<TomAnnotationScope, TomBackendMigration> _migrations = {};
 
-  /// The last [probeSources] result per folder (woneprpc75).
+  /// The last [probeSources] result per folder.
   ///
   /// Memoised because the probe is a **storage read** — on the Issues backend a
   /// paginated family-label walk — and the surface that reads it rebuilds
@@ -609,7 +608,7 @@ class TomAnnotationController extends ChangeNotifier {
   final TomTexts _texts;
 
   /// Puts [entry]'s collaboration container under the D28 §9 loop, if this
-  /// build can (woneprpc65).
+  /// build can.
   ///
   /// The whole of the sidecar's membership, and the reason it is a method
   /// rather than three lines in `_open`: a folder's store is replaced by a §5
@@ -621,7 +620,7 @@ class TomAnnotationController extends ChangeNotifier {
   ///
   /// A folder with no container (the Issues backend) has no CAS object and no
   /// head, so the loop has nothing to compare. It joins as a **retry**
-  /// instead (woneprpd75): its D11 §7.3 queue is tried again on every tick
+  /// instead: its D11 §7.3 queue is tried again on every tick
   /// that finds something in it, so an annotation written offline reaches the
   /// service once it can, with nobody having to ask.
   void _trackSync(TomAnnotationScope scope, _FolderEntry entry) {
@@ -813,7 +812,7 @@ class TomAnnotationController extends ChangeNotifier {
       if (open.holders <= 0 || _disposed) {
         // Every document that wanted this folder closed again while it was
         // loading — or the controller itself was disposed under the load, a
-        // Forge module deactivated with a document still opening (woneqrb1).
+        // Forge module deactivated with a document still opening.
         // The store is correct and useless; dropping it here is what keeps
         // "the last document in a folder disposes exactly one store" true
         // even when the last close beats the first load.
@@ -1020,7 +1019,7 @@ class TomAnnotationController extends ChangeNotifier {
   TomSourceProbe? sourceProbe(TomAnnotationScope scope) => _probes[scope];
 
   /// Ask every backend [scope] could serve, except the one serving it, whether
-  /// it still holds annotations for the folder (woneprpc75).
+  /// it still holds annotations for the folder.
   ///
   /// **Run on demand, not on every folder open.** On the Issues backend this is
   /// a paginated family-label walk, and an interrupted migration is rare while

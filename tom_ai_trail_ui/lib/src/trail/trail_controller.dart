@@ -471,7 +471,7 @@ class TomAiTrailController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    // Not awaited (woneprpd20): a cancel takes effect when it is called.
+    // Not awaited: a cancel takes effect when it is called.
     unawaited(_records?.cancel());
     unawaited(_changes?.cancel());
     unawaited(_registryChanges?.cancel());

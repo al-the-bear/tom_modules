@@ -1,5 +1,5 @@
 /// The issue extension (`issue:`): an issue item kept in a quest's
-/// `issues*.todo.yaml` file (build_tom `issues_in_quests.md` § 2.3).
+/// `issues*.todo.yaml` file, one per product or one for the quest itself.
 library;
 
 import 'extension_fields.dart';

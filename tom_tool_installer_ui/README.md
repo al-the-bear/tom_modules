@@ -51,7 +51,9 @@ whoever shows them: `agentSdkMessageText` (one entry per code,
 `agentSdk.<code>Message`), `agentSdkNodeFindingsText` (where a Node search
 looked and what it found, `agentSdk.nodeFindings.*`) and
 `agentSdkUnavailabilityText` (why the AI provider's gate is shut, from
-`LlmProvider.unavailability`, `agentSdk.unavailable.*`). They read under the
+`LlmProvider.unavailability`, `agentSdk.unavailable.*`), and
+`agentSdkRunCauseText` (why a run failed, from `LlmRunError.cause`: either of
+the two, or null for a cause of another vocabulary). They read under the
 scope given (default the current one) by the same rule as the widgets.
 
 ## Tests
