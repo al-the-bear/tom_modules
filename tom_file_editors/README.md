@@ -53,7 +53,7 @@ Flutter, `json_schema`, `markdown`, `path`, `tom_basics`, `tom_core_kernel_base`
 ## Usage
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_file_system/io.dart';
 import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_file_editors/tom_file_editors.dart';

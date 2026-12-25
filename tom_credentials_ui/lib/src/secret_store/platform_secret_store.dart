@@ -40,8 +40,8 @@ class TomPlatformSecretStore implements TomSecretStore {
 
   const TomPlatformSecretStore({
     required this.keyPrefix,
-    FlutterSecureStorage storage = _platformStorage,
-  }) : _storage = storage;
+    this._storage = _platformStorage,
+  });
 
   String _key(String handle) => '$keyPrefix$handle';
 

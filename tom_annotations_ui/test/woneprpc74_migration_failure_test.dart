@@ -30,7 +30,7 @@
 /// have, which is whether their annotations are still there.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_annotations/tom_annotations.dart';
 import 'package:tom_annotations_ui/tom_annotations_ui.dart';

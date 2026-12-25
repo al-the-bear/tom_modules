@@ -7,7 +7,7 @@
 /// colour scheme's, chosen for AA contrast on the surface the grid sits on.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 /// The calendar grid's day styles for [theme].

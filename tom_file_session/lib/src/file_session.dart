@@ -14,6 +14,8 @@ import 'package:tom_basics/utilities.dart';
 import 'package:tom_file_system/tom_file_system.dart';
 import 'package:tom_undo/tom_undo.dart';
 
+import 'file_session_words.dart';
+
 /// Larger than this opens read-only.
 const int forgeReadOnlyAbove = 2 * 1024 * 1024;
 
@@ -150,19 +152,20 @@ class ForgeFileSession {
   ForgeFileSessionState _state = ForgeFileSessionState.loading;
   ForgeFileSessionState get state => _state;
 
-  String? _refusal;
+  _SessionText? _refusal;
 
-  /// Why the file was not opened, when [state] is `refused`.
-  String? get refusal => _refusal;
+  /// Why the file was not opened, when [state] is `refused`, in the reader's
+  /// language (read when asked, never kept as a resolved text).
+  String? get refusal => _refusal?.read();
 
   String _text = '';
   String _saved = '';
   TomTextEncoding _encoding = TomTextEncoding.utf8;
   TomFileRevision? _revision;
-  String? _readOnly;
+  _SessionText? _readOnly;
   ForgeFileExternalChange? _external;
   bool _deletedOnDisk = false;
-  String? _notice;
+  _SessionText? _notice;
 
   final TomUndoStack<ForgeFileHistoryEntry> _history = TomUndoStack(
     maxEntries: forgeFileHistoryDepth,
@@ -177,7 +180,7 @@ class ForgeFileSession {
   TomFileRevision? get revision => _revision;
 
   /// Why the file cannot be edited, or null when it can.
-  String? get readOnlyReason => _readOnly;
+  String? get readOnlyReason => _readOnly?.read();
 
   /// Unsaved edits.
   bool get dirty => _state == ForgeFileSessionState.ready && _text != _saved;
@@ -188,12 +191,12 @@ class ForgeFileSession {
   /// The file was deleted on disk; Save recreates it.
   bool get deletedOnDisk => _deletedOnDisk;
 
-  /// A one-off message for the editor ("Reloaded: changed on disk"); the
-  /// reader takes it.
+  /// A one-off message for the editor (that the file was reloaded because it
+  /// changed on disk), in the reader's language; the reader takes it.
   String? takeNotice() {
     final n = _notice;
     _notice = null;
-    return n;
+    return n?.read();
   }
 
   /// Consulted before a save writes — an editor that validates refuses while
@@ -229,26 +232,27 @@ class ForgeFileSession {
       }
       if (entry.size > forgeRefuseAbove) {
         _refuse(
-          'This file is ${(entry.size / (1024 * 1024)).toStringAsFixed(1)}'
-          ' MiB; files larger than 50 MiB are not opened.',
+          _SessionText('session.tooLargeMessage.text', {
+            'size': (entry.size / (1024 * 1024)).toStringAsFixed(1),
+          }),
         );
         return;
       }
       final content = await fileSystem.read(uri);
       if (_isBinary(path.split('/').last, content.bytes)) {
-        _refuse('This is not a text file, and there is no editor for it.');
+        _refuse(const _SessionText('session.notTextMessage.text'));
         return;
       }
       _adopt(content);
       _state = ForgeFileSessionState.ready;
     } on Object catch (e) {
-      _refuse('This file could not be read: $e');
+      _refuse(_SessionText('session.readFailedMessage.text', {'error': e}));
       return;
     }
     _notifyListeners();
   }
 
-  void _refuse(String reason) {
+  void _refuse(_SessionText reason) {
     _refusal = reason;
     _state = ForgeFileSessionState.refused;
     _notifyListeners();
@@ -263,10 +267,9 @@ class ForgeFileSession {
     _revision = content.revision;
     _deletedOnDisk = false;
     _readOnly = content.bytes.length > forgeReadOnlyAbove
-        ? 'This file is larger than 2 MiB and is shown read-only.'
+        ? const _SessionText('session.largeReadOnlyMessage.text')
         : !decoded.encoding.writable
-        ? 'This file is not UTF-8 or UTF-16 and is shown read-only, as '
-              'Latin-1.'
+        ? const _SessionText('session.latin1ReadOnlyMessage.text')
         : null;
   }
 
@@ -276,7 +279,9 @@ class ForgeFileSession {
   /// and follow each other within [forgeFileTypingPause] merge into one
   /// entry, so one Undo takes back a burst of typing rather than a letter.
   void edit(String newText, String label, {String? group}) {
-    if (_readOnly != null) throw StateError(_readOnly!);
+    if (_readOnly != null) {
+      throw StateError('The session is read-only (${_readOnly!.id})');
+    }
     if (newText == _text) return;
     final now = DateTime.now();
     final last = _history.nextUndo;
@@ -476,7 +481,7 @@ class ForgeFileSession {
       _adopt(content);
       _history.clear();
       _external = null;
-      _notice = 'Reloaded: changed on disk';
+      _notice = const _SessionText('session.reloadedMessage.text');
       _notifyListeners();
       return;
     }
@@ -512,7 +517,9 @@ class ForgeFileSession {
   Future<ForgeFileSaveOutcome> saveMerged(String merged) async {
     final change = _external;
     if (change == null) return save();
-    if (merged != _text) edit(merged, 'Merge with the file on disk');
+    if (merged != _text) {
+      edit(merged, FileSessionWords().text('session.mergeAction.label'));
+    }
     keepMine();
     return save();
   }
@@ -525,4 +532,15 @@ class ForgeFileSession {
     _history.clear();
     _notifyListeners();
   }
+}
+
+/// A text of the session as a reference: an id of the package's texts with
+/// its parameters, read when it is handed to the reader.
+class _SessionText {
+  const _SessionText(this.id, [this.params = const {}]);
+
+  final String id;
+  final Map<String, Object?> params;
+
+  String read() => FileSessionWords().text(id, params: params);
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- Flutter 3.50 and Dart 3.14: the widgets are built on `package:material_ui` instead of the Material library inside the Flutter SDK; the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.
+
 ## 0.3.0
 
 - `TomFileEditorTexts.inPackageScope` (a host constructs the package's components below its own scope) and `TomFileEditorTexts.atRoot` (a component of another package that embeds the find bar, the source view or the Markdown renderer constructs it at the root, where every host mounts the package, since a Tom widget builds in its own scope). The find bar's field is `find.querySearchField`.

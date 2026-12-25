@@ -25,7 +25,7 @@ Flutter, `tom_file_editors`, `tom_llm`, `tom_ui_support`.
 ## Usage
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_llm/tom_llm.dart';
 import 'package:tom_ai_trail_ui/tom_ai_trail_ui.dart';
 

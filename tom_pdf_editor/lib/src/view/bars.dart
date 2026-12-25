@@ -5,7 +5,7 @@
 /// toolbar's row. Both fit any width the editor is given.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A notice above the document (read-only, encrypted, changed or deleted on
 /// disk), with its [actions].

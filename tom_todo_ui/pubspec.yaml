@@ -8,11 +8,13 @@ version: 0.7.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.10.8
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # Path arithmetic.
   path: ^1.9.0
   # The protected-clipboard port and the shared utilities.
@@ -30,7 +32,7 @@ dependencies:
     path: ../tom_ui_support
   # Texts and authorization of the checklist and the transfer bar, read by
   # id under the scope they are constructed in.
-  tom_flutter_ui: ^1.20.0
+  tom_flutter_ui: ^2.0.0
   tom_core_kernel_base: ^1.4.0
   # A new todo's id.
   uuid: ^4.0.0

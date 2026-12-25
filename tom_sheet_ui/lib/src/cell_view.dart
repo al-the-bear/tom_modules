@@ -1,10 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_formula/tom_formula.dart';
 
 /// Draws what an embedded cell holds: the host's object, at [address].
-typedef TomSheetEmbeddedCellBuilder =
-    Widget Function(BuildContext context, CellAddress address, Object embedded);
+typedef TomSheetEmbeddedCellBuilder = Widget Function(
+  BuildContext context,
+  CellAddress address,
+  Object embedded,
+);
 
 /// One spreadsheet cell as the grid draws it.
 ///

@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.0.1
+
+- A finished group (completed or cancelled) may hold no members. A release
+  phase todo whose work needed no member todo, or an emergency release todo
+  that filed no release phase todos, ends `completed` without `comprised_of`,
+  and the release tools write it so; such a record was refused with `is on a
+  group only`. An open `group_kind` todo without members is still refused.
+
 ## 8.0.0
 
 - **Breaking: `TomTodoScope.project` is removed.** A scope names its projects

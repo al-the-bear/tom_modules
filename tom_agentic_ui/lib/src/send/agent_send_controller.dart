@@ -61,12 +61,10 @@ class AgentSendController extends ChangeNotifier {
     required this.connection,
     this.config = const AgentSendConfig(),
     this.interruptRetryPrefix = AgentProfile.defaultInterruptRetryPrefix,
-    List<Duration> reconnectBackoff = defaultReconnectBackoff,
-    required SpecSessionStore sessionStore,
+    this._reconnectBackoff = defaultReconnectBackoff,
+    required this._sessionStore,
     AgentSdkClientFactory? clientFactory,
-  }) : _reconnectBackoff = reconnectBackoff,
-       _sessionStore = sessionStore,
-       _clientFactory = clientFactory ?? connectAgentSdkClient;
+  }) : _clientFactory = clientFactory ?? connectAgentSdkClient;
 
   /// The shared connection controller; its bound choice supplies the bridge
   /// host/port the send connects to, and its bound workspace lets the reconnect

@@ -1,7 +1,7 @@
 // Fenced code in the Markdown renderer is highlighted by tom_text_highlight
 // for the languages it knows, in the renderer's palette; other languages are
 // plain. The source editor takes a SyntaxHighlighter.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_file_editors/tom_file_editors.dart';
 

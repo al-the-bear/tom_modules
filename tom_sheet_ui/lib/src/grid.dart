@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:pluto_grid/pluto_grid.dart';
@@ -23,12 +23,11 @@ import 'row_header.dart';
 
 /// A host that draws a cell's context menu: given the cell, the position in
 /// global coordinates and the cell's commands; answers whether it drew one.
-typedef TomSheetContextMenu =
-    Future<bool> Function(
-      CellAddress cell,
-      Offset position,
-      List<TomSheetCommand> commands,
-    );
+typedef TomSheetContextMenu = Future<bool> Function(
+  CellAddress cell,
+  Offset position,
+  List<TomSheetCommand> commands,
+);
 
 /// What a host does with a grid that is not a callback of its own: the
 /// active cell, the selection and the cell's commands.
@@ -789,36 +788,38 @@ class TomSheetGridState extends TomState<TomSheetGrid> {
     ];
     // Rebuild the grid from scratch on every edit: cell renderers read the
     // engine, so a fresh build shows recalculated values.
-    final grid = PlutoGrid(
-      key: ValueKey(_generation),
-      columns: columns,
-      rows: plutoRows,
-      configuration: PlutoGridConfiguration(
-        style: tomSheetGridStyle(Theme.of(context)),
-        shortcut: PlutoGridShortcut(actions: _shortcuts()),
-        // A grid that is no editor — embedded in a host, or a version shown
-        // for comparison — is narrower than its columns more often than not,
-        // and nobody hovers a view to find out it scrolls: its scrollbars are
-        // always drawn, so a clipped column is discoverable.
-        scrollbar: PlutoGridScrollbarConfig(isAlwaysShown: !editable),
+    final grid = TomLegacyMaterialHost(
+      child: PlutoGrid(
+        key: ValueKey(_generation),
+        columns: columns,
+        rows: plutoRows,
+        configuration: PlutoGridConfiguration(
+          style: tomSheetGridStyle(Theme.of(context)),
+          shortcut: PlutoGridShortcut(actions: _shortcuts()),
+          // A grid that is no editor — embedded in a host, or a version shown
+          // for comparison — is narrower than its columns more often than not,
+          // and nobody hovers a view to find out it scrolls: its scrollbars are
+          // always drawn, so a clipped column is discoverable.
+          scrollbar: PlutoGridScrollbarConfig(isAlwaysShown: !editable),
+        ),
+        onLoaded: (event) {
+          _detachSelection();
+          final manager = event.stateManager;
+          _stateManager = manager;
+          _restoreActive(manager);
+          manager.addListener(_onManagerChanged);
+        },
+        onRowSecondaryTap: (event) {
+          final address = _addressOf(event.cell.column.field, event.rowIdx);
+          if (address == null) return;
+          unawaited(_showCommands(address, event.offset));
+        },
+        onChanged: (event) {
+          final address = _addressOf(event.column.field, event.rowIdx);
+          if (address == null) return;
+          applyRawEdit(address, event.value?.toString() ?? '');
+        },
       ),
-      onLoaded: (event) {
-        _detachSelection();
-        final manager = event.stateManager;
-        _stateManager = manager;
-        _restoreActive(manager);
-        manager.addListener(_onManagerChanged);
-      },
-      onRowSecondaryTap: (event) {
-        final address = _addressOf(event.cell.column.field, event.rowIdx);
-        if (address == null) return;
-        unawaited(_showCommands(address, event.offset));
-      },
-      onChanged: (event) {
-        final address = _addressOf(event.column.field, event.rowIdx);
-        if (address == null) return;
-        applyRawEdit(address, event.value?.toString() ?? '');
-      },
     );
     // A column resize is a drag on the header; it is stored when the pointer
     // lifts, so the whole drag is one edit.

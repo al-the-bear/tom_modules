@@ -15,7 +15,7 @@
 /// delete slide, image, chart, shapes, slide setup, comments and notes view.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:tom_office_protocol/tom_office_protocol.dart'
     show OfficeDocType;

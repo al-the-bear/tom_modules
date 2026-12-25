@@ -10,12 +10,13 @@ publish_to: none
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.11.0
-  flutter: ">=1.17.0"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # The locators of each tier (TomGitHubLocator, TomGitLocator), the
   # storage location and the storage outcomes.
   tom_core_storage: ^0.1.8
@@ -26,7 +27,7 @@ dependencies:
   tom_basics: ">=3.3.0"
   # Texts and authorization: the components read their texts by id under
   # the scope the dialogs are shown in.
-  tom_flutter_ui: ^1.20.0
+  tom_flutter_ui: ^2.0.0
   # TomTexts: texts outside widgets, read under the module's scope.
   tom_core_kernel_base: ^1.4.0
 

@@ -2,7 +2,7 @@
 // editor's colours, give every visible character the style the source
 // editor's own YAML and Markdown highlighters gave it. The former
 // highlighters are kept below, verbatim, as the reference.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_file_editors/tom_file_editors.dart';
 

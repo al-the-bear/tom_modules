@@ -2,7 +2,7 @@
 /// access-token step and reported the same way whichever it was.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_credentials_ui/tom_credentials_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';

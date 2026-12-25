@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- Flutter 3.50 and Dart 3.14: the widgets are built on `package:material_ui` instead of the Material library inside the Flutter SDK; the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.
 - Texts and authorization (webwork 05d_woneb8): the key prompt, the key fields and key step, the token dialog and the sign-in item read their texts from `lib/resources/tom_credentials_ui_en.json` as `tom_flutter_ui` components under the scope they are constructed in, and declare their elements in `tom_credentials_ui_auth.json` (the key, token and sign-in elements tagged `secret`, sign out `destructive`). The key step's choices are tiles graded by their ids (`step.defaultKeyTile`, `step.ownKeyTile`).
 - `TomKeyFields`, `TomKeyStep` and `TomSignInIndicator` are no longer `const` (they capture their scope); `TomKeyStep.defaultKeyLabel` and `noDefaultKeyLabel` are nullable, the package's words when null. The sign-in item opens the token dialog in its own scope.
 

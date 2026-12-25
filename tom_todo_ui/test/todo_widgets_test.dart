@@ -3,7 +3,7 @@
 /// the checkbox cannot, and the editor returns an edited copy.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_todo_ui/tom_todo_ui.dart';
 import 'package:tom_ui_support/tom_ui_support.dart';

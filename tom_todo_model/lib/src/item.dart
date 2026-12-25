@@ -1900,12 +1900,17 @@ class TomItem {
   /// has `release_phase`, a candidates group has `product`, a change-set
   /// group has `release` and `product`, and `phases` is
   /// on a group and lists every member of `comprised_of` exactly once.
+  ///
+  /// A finished group (completed or cancelled) may hold no members: a release
+  /// phase whose work needed no member todo, or an emergency release that
+  /// filed no release phase todos, ends so, and the extension writes it so.
+  /// Open and without members, a `group_kind` todo is no group at all.
   void _checkGroupRules() {
     final wf = workflow;
     if (wf == null) return;
     final kind = wf.groupKind;
     if (kind != null) {
-      if (!hasMembers) {
+      if (!hasMembers && !status.isTerminal) {
         throw FormatException(
           'Todo "group_kind: ${kind.wire}" is on a group only: "$id" has status ${status.wire} and no members',
         );

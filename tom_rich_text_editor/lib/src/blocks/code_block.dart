@@ -18,7 +18,7 @@
 library;
 
 import 'package:appflowy_editor/appflowy_editor.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
@@ -289,9 +289,8 @@ class _TomCodeBlockComponentWidgetState
             textAlign: textAlign,
             placeholderText: placeholderText,
             textSpanDecorator: (textSpan) => textSpan.updateTextStyle(
-              textStyleWithTextSpan(
-                textSpan: textSpan,
-              ).copyWith(fontFamily: 'monospace'),
+              textStyleWithTextSpan(textSpan: textSpan)
+                  .copyWith(fontFamily: 'monospace'),
             ),
             placeholderTextSpanDecorator: (textSpan) =>
                 textSpan.updateTextStyle(

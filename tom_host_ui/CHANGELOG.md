@@ -2,6 +2,7 @@
 
 ## 0.1.2
 
+- Flutter 3.50 and Dart 3.14: the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.
 - Where a print job went is a text (`lib/resources/tom_host_ui_en.json`), read under the scope the print call starts in (webwork 05d_woneb8). The package draws no interactive element, so it has no authorization file; both coverage tests state it.
 
 ## 0.1.1

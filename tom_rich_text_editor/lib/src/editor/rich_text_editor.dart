@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:appflowy_editor/appflowy_editor.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
     show TomAuthorization, TomTexts;
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
@@ -441,41 +441,43 @@ class _TomRichTextEditorState extends TomState<TomRichTextEditor> {
     // 16 px as the pane narrows, and a resize never jumps.
     return LayoutBuilder(
       builder: (context, constraints) => scope.runInScope(
-        () => AppFlowyEditor(
-          key: ValueKey(widget.identity),
-          editorState: _editorState,
-          editable: _editable,
-          // Every colour and the font come from the theme: the package's
-          // own default is black text, invisible on a dark surface.
-          editorStyle: tomRichTextEditorStyle(
-            Theme.of(context),
-            padding: EdgeInsets.symmetric(
-              horizontal: tomRichTextEditorMargin(constraints.maxWidth),
-            ),
-            // The editor paints its own text and does not read MediaQuery,
-            // so the user's text scale reaches it only through this field.
-            textScaleFactor: MediaQuery.textScalerOf(context).scale(1),
-          ),
-          characterShortcutEvents: _characterShortcuts(),
-          commandShortcutEvents: _commands,
-          blockComponentBuilders: {
-            ...standardBlockComponentBuilderMap,
-            // The todo checkbox and quote bar in the theme's colours.
-            ...tomRichTextThemedBlockBuilders(
+        () => TomLegacyMaterialHost(
+          child: AppFlowyEditor(
+            key: ValueKey(widget.identity),
+            editorState: _editorState,
+            editable: _editable,
+            // Every colour and the font come from the theme: the package's
+            // own default is black text, invisible on a dark surface.
+            editorStyle: tomRichTextEditorStyle(
               Theme.of(context),
+              padding: EdgeInsets.symmetric(
+                horizontal: tomRichTextEditorMargin(constraints.maxWidth),
+              ),
+              // The editor paints its own text and does not read MediaQuery,
+              // so the user's text scale reaches it only through this field.
               textScaleFactor: MediaQuery.textScalerOf(context).scale(1),
             ),
-            // The two blocks the editor package does not draw. Without them
-            // a stored one is the package's generic placeholder, and the
-            // tool bar has nothing to make.
-            tomCodeBlockNodeType: TomCodeBlockComponentBuilder(
-              configuration: standardBlockComponentConfiguration,
-            ),
-            tomPageBreakNodeType: TomPageBreakBlockComponentBuilder(
-              configuration: standardBlockComponentConfiguration,
-            ),
-            for (final plugin in widget.plugins) plugin.type: plugin.builder,
-          },
+            characterShortcutEvents: _characterShortcuts(),
+            commandShortcutEvents: _commands,
+            blockComponentBuilders: {
+              ...standardBlockComponentBuilderMap,
+              // The todo checkbox and quote bar in the theme's colours.
+              ...tomRichTextThemedBlockBuilders(
+                Theme.of(context),
+                textScaleFactor: MediaQuery.textScalerOf(context).scale(1),
+              ),
+              // The two blocks the editor package does not draw. Without them
+              // a stored one is the package's generic placeholder, and the
+              // tool bar has nothing to make.
+              tomCodeBlockNodeType: TomCodeBlockComponentBuilder(
+                configuration: standardBlockComponentConfiguration,
+              ),
+              tomPageBreakNodeType: TomPageBreakBlockComponentBuilder(
+                configuration: standardBlockComponentConfiguration,
+              ),
+              for (final plugin in widget.plugins) plugin.type: plugin.builder,
+            },
+          ),
         ),
       ),
     );

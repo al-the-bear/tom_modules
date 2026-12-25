@@ -20,11 +20,10 @@ import '../chat/chat_send_coordinator.dart';
 class PromptQueueController extends ChangeNotifier {
   PromptQueueController({
     required this.coordinator,
-    required PromptQueueStore store,
+    required this._store,
     String Function()? newId,
     String Function()? now,
-  }) : _store = store,
-       _newId = newId ?? _defaultId,
+  }) : _newId = newId ?? _defaultId,
        _now = now ?? _defaultNow;
 
   /// Dispatches a prompt through the bridge and records it in the trail.

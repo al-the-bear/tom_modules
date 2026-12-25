@@ -2,6 +2,8 @@
 
 ## 0.7.0
 
+- Flutter 3.50 and Dart 3.14: the widgets are built on `package:material_ui` instead of the Material library inside the Flutter SDK; the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.
+- The notice that a pointer's record is in another quest is shown through `tomShowNotice`.
 - **Reference entries:** a pointer `{id, ref: <quest>/<id>}` in a todo file is
   shown as its record (title, status, description, its quest named),
   resolved through `tom_todo_model`'s `TomTodoResolver` over the todo files
