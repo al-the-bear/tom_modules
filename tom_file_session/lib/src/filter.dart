@@ -4,7 +4,10 @@ library;
 
 import 'package:tom_basics/utilities.dart';
 import 'package:meta/meta.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart' show TomTexts;
 import 'package:tom_todo_model/tom_todo_model.dart';
+
+import 'file_session_words.dart';
 
 /// What the filter knows about one entry when it decides.
 class ForgeFilterSubject {
@@ -239,17 +242,42 @@ class ForgeFilter {
   ]);
 }
 
-/// A named filter.
+/// A named filter: one of the user's, or a built-in ([ForgeBuiltInPresets]).
 class ForgeFilterPreset {
-  final String name;
+  /// What a filter choice stores to name it: a user preset's name, a
+  /// built-in's stable id (`allFiles`), which is never shown.
+  final String id;
   final ForgeFilter filter;
 
   /// Whether it is one of the three that cannot be deleted.
   final bool builtIn;
 
-  const ForgeFilterPreset(this.name, this.filter, {this.builtIn = false});
+  /// The user's preset named [name] (its [id]).
+  const ForgeFilterPreset(String name, this.filter)
+    : id = name,
+      builtIn = false;
 
-  Map<String, Object?> encode() => {'name': name, 'rules': filter.encode()};
+  const ForgeFilterPreset._builtIn(this.id, this.filter) : builtIn = true;
+
+  /// The name shown for it: a user preset's name as typed, a built-in's
+  /// name in the reader's language (the package's texts, read from [texts]
+  /// when given).
+  String label([TomTexts? texts]) {
+    if (!builtIn) return id;
+    final words = FileSessionWords(texts);
+    return switch (id) {
+      ForgeBuiltInPresets.allFilesId => words.text(
+        'filterPresets.allFilesOption.label',
+      ),
+      ForgeBuiltInPresets.textFilesId => words.text(
+        'filterPresets.textFilesOption.label',
+      ),
+      _ => words.text('filterPresets.questFolderOption.label'),
+    };
+  }
+
+  /// A user preset as the settings keep it; a built-in is never stored.
+  Map<String, Object?> encode() => {'name': id, 'rules': filter.encode()};
 
   static ForgeFilterPreset? decode(Object? value) {
     if (value is! Map) return null;
@@ -261,11 +289,35 @@ class ForgeFilterPreset {
 
 /// The built-in presets, in the order a picker lists them.
 abstract final class ForgeBuiltInPresets {
-  static const allFilesName = 'All files';
-  @visibleForTesting
-  static const textFilesName = 'Text files';
-  @visibleForTesting
-  static const questFolderName = 'Tom quest folder';
+  /// **All files**'s id.
+  static const allFilesId = 'allFiles';
+
+  /// **Text files**'s id.
+  static const textFilesId = 'textFiles';
+
+  /// **Tom quest folder**'s id.
+  static const questFolderId = 'questFolder';
+
+  /// The English names the built-ins were stored under before they had ids,
+  /// with the id each stands for: a stored choice that names one still
+  /// selects its preset ([presetIdOf]).
+  static const _storedNames = {
+    'All files': allFilesId,
+    'Text files': textFilesId,
+    'Tom quest folder': questFolderId,
+  };
+
+  /// The preset id a stored filter choice names: a built-in's id for one of
+  /// the English names choices were stored under before the ids, else
+  /// [stored] itself.
+  static String presetIdOf(String stored) => _storedNames[stored] ?? stored;
+
+  /// Whether a user preset may not be named [name]: it is a built-in's id,
+  /// a built-in's shown name (in [texts]' language) or a name a stored
+  /// choice reads as a built-in ([presetIdOf]).
+  static bool reservesName(String name, [TomTexts? texts]) =>
+      _storedNames.containsKey(name) ||
+      all.any((b) => b.id == name || b.label(texts) == name);
 
   static const _allFilesRules = <ForgeFilterRule>[
     ForgeHiddenRule(show: false),
@@ -279,24 +331,22 @@ abstract final class ForgeBuiltInPresets {
     'py', 'toml', 'ini', 'csv',
   ];
 
-  static final allFiles = ForgeFilterPreset(
-    allFilesName,
+  static final allFiles = ForgeFilterPreset._builtIn(
+    allFilesId,
     const ForgeFilter(_allFilesRules),
-    builtIn: true,
   );
 
   /// **All files**'s three rules come **last**: with the last match
   /// deciding, a hiding rule placed before `exclude: **` would be overridden
   /// by it, and the browser would descend into `.git`.
   @visibleForTesting
-  static final textFiles = ForgeFilterPreset(
-    textFilesName,
+  static final textFiles = ForgeFilterPreset._builtIn(
+    textFilesId,
     ForgeFilter([
       ForgeGlobRule('**', include: false),
       ForgeExtensionRule(_textExtensions, include: true),
       ..._allFilesRules,
     ]),
-    builtIn: true,
   );
 
   /// Patterns only: no folder of the workspace is named, so the preset
@@ -305,8 +355,8 @@ abstract final class ForgeBuiltInPresets {
   /// `include: **/*.yaml` would otherwise show the archived todo siblings
   /// again, and `exclude: **` would undo the hidden-folder rule.
   @visibleForTesting
-  static final questFolder = ForgeFilterPreset(
-    questFolderName,
+  static final questFolder = ForgeFilterPreset._builtIn(
+    questFolderId,
     ForgeFilter([
       ForgeGlobRule('**', include: false),
       for (final glob in const [
@@ -333,7 +383,6 @@ abstract final class ForgeBuiltInPresets {
       const ForgeHiddenRule(show: false),
       const ForgeGitignoredRule(show: false),
     ]),
-    builtIn: true,
   );
 
   static List<ForgeFilterPreset> get all => [allFiles, textFiles, questFolder];

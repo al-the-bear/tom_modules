@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_resource_testing/tom_resource_testing.dart';
 import 'package:tom_basics/utilities.dart';
 import 'package:tom_file_system/io.dart';
 import 'package:tom_file_session/tom_file_session.dart';
@@ -58,6 +59,11 @@ _Setup _local() {
 }
 
 void main() {
+  // The session's messages are the package's texts, installed as an
+  // application mounts them (i18n.md).
+  setUp(() => installTexts(PackageTexts.load('tom_file_session').mountedAt()));
+  tearDown(clearTexts);
+
   for (final make in [_memory, _local]) {
     late _Setup s;
     Future<ForgeFileSession> open(String path) async {
