@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Peter Nicolai Alexis Kyaw
 // SPDX-License-Identifier: BSD-3-Clause
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_tool_installer/tom_tool_installer.dart';
 import 'package:tom_tool_installer_ui/tom_tool_installer_ui.dart';

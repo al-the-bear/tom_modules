@@ -3,7 +3,7 @@
 /// does not edit, the custom-recurrence badge, the grades and the controller.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:tom_calendar_model/tom_calendar_model.dart';

@@ -4,15 +4,17 @@ description: >-
   loads real fonts and checks content, contrast and machine paths before
   comparing pixels, and a wait for a network-backed action (tester.pumpUntil).
   License: BSD-3-Clause.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.10.8
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # The comparator, matchers and tester the harness builds on.
   flutter_test:
     sdk: flutter

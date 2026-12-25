@@ -10,12 +10,13 @@ publish_to: none
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.11.0
-  flutter: ">=1.17.0"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # The sheet model: the sheet, its codec, row and column shifts, the cell
   # operations.
   tom_sheet:
@@ -39,7 +40,7 @@ dependencies:
     path: ../tom_ui_support
   # Texts and authorization: the components read their texts by id under
   # the scope the grid is constructed in.
-  tom_flutter_ui: ^1.20.0
+  tom_flutter_ui: ^2.0.0
   # TomTexts: the command labels, texts outside widgets, read under the
   # grid's scope.
   tom_core_kernel_base: ^1.4.0

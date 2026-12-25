@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Flutter 3.50 and Dart 3.14: the widgets are built on `package:material_ui` instead of the Material library inside the Flutter SDK; the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.
+
 ## 0.2.0
 
 - The frame reads its words from `lib/resources/tom_file_session_ui_en.json` at the root under the package's name, whatever scope the editor that shows it was constructed in; the history label of a save is the package's word too. The session's own refusal and read-only notice are shown as they come.

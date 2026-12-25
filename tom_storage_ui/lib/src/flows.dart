@@ -6,7 +6,7 @@
 /// refusal with "Try again" where trying again can help.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
     show TomScope, TomTexts;

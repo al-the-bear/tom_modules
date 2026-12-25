@@ -43,15 +43,14 @@ class TomSignIn extends ChangeNotifier implements TomTokenKeeper {
 
   TomTokenListing? _signedIn;
 
-  /// Wraps [keeper], the store the application keeps tokens in, and reads from
+  /// Wraps [_keeper], the store the application keeps tokens in, and reads from
   /// it whether [host] is signed in already — an application may start with a
   /// credential.
   TomSignIn({
     required this.host,
-    required TomTokenKeeper keeper,
-    String? sessionNote,
-  }) : _keeper = keeper,
-       _sessionNote = sessionNote {
+    required this._keeper,
+    this._sessionNote,
+  }) {
     unawaited(_refresh());
   }
 

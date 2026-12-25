@@ -11,7 +11,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
     show TomScope, TomTexts;
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
@@ -987,15 +987,13 @@ class _TodoFileEditorState extends TomState<TomTodoFileEditor> {
       open(quest, id);
       return;
     }
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      TomSnackBar(
-        key: const Key('tom-todo-file-pointer-elsewhere'),
-        content: Text(
-          texts.text(
-            'todoFile.pointer.elsewhereMessage.text',
-            params: {'quest': quest, 'id': id},
-          ),
-        ),
+    tomShowNotice(
+      ScaffoldMessenger.maybeOf(context),
+      kind: 'todo-pointer-elsewhere',
+      key: const Key('tom-todo-file-pointer-elsewhere'),
+      message: texts.text(
+        'todoFile.pointer.elsewhereMessage.text',
+        params: {'quest': quest, 'id': id},
       ),
     );
   }

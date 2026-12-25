@@ -9,20 +9,25 @@ version: 0.3.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.10.8
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # The recurrence rule, time frame and clock the fields edit.
   tom_calendar_model:
     path: ../tom_calendar_model
   # The grid of the calendar view.
   intl: ^0.20.2
   table_calendar: ^3.2.0
+  # Hosts table_calendar, which is built on the in-SDK Material library.
+  tom_ui_support:
+    path: ../tom_ui_support
   # Texts and authorization of the calendar view, read by id under the scope
   # it is constructed in.
-  tom_flutter_ui: ^1.20.0
+  tom_flutter_ui: ^2.0.0
   tom_core_kernel_base: ^1.4.0
   # A new appointment's id.
   uuid: ^4.0.0

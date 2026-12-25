@@ -2,6 +2,7 @@
 
 ## 0.3.1
 
+- Flutter 3.50 and Dart 3.14: the widgets are built on `package:material_ui` instead of the Material library inside the Flutter SDK; the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.
 - A run error's line is worded from its cause (webwork agentsdkreasons3):
   `tomAiTrailNoticeLine` (and *Copy*) words `LlmRunError.cause` through
   `tom_tool_installer_ui`'s `agentSdkRunCauseText`; a run error without a

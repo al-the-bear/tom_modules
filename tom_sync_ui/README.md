@@ -26,7 +26,7 @@ Flutter, `tom_core_storage`, `tom_core_sync`.
 ## Usage
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_sync_ui/tom_sync_ui.dart';
 
 class NoteRow extends TomMergeRow {

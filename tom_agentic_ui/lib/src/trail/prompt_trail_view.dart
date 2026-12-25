@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_agentic/tom_core_agentic.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
     show ScopeCapture, TomScope, TomTexts;

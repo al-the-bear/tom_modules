@@ -24,7 +24,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// How long a notice saying [message] stays: four seconds for a sentence,
 /// one more for every further ten words, at most ten.
@@ -97,9 +97,11 @@ class _NoticeQueue {
 
   void _add(ScaffoldMessengerState messenger, _Shown entry) {
     _entries.add(entry);
-    unawaited(messenger
-        .showSnackBar(entry.bar)
-        .closed
-        .then((_) => _entries.remove(entry)));
+    unawaited(
+      messenger
+          .showSnackBar(entry.bar)
+          .closed
+          .then((_) => _entries.remove(entry)),
+    );
   }
 }

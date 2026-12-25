@@ -15,7 +15,7 @@ import 'dart:async';
 
 import 'package:appflowy_editor/appflowy_editor.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
@@ -27,6 +27,8 @@ import '../editor/editor_state.dart';
 import '../editor/editor_style.dart';
 import '../editor/rich_text_editor.dart';
 import 'markdown_codec.dart';
+
+import 'package:tom_ui_support/tom_ui_support.dart';
 
 /// A Markdown file edited in place.
 ///
@@ -202,30 +204,32 @@ class TomMarkdownWysiwygState extends TomState<TomMarkdownWysiwyg> {
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       textScaleFactor: MediaQuery.textScalerOf(context).scale(1),
     );
-    return AppFlowyEditor(
-      key: ObjectKey(_state),
-      editorState: _state,
-      editable: grade.isInteractive,
-      // Enter inside a code block stays inside it, as in the rich-text editor.
-      commandShortcutEvents: _commands,
-      characterShortcutEvents: [
-        tomInsertNewLineInCodeBlock,
-        ...standardCharacterShortcutEvents,
-      ],
-      blockComponentBuilders: {
-        ...standardBlockComponentBuilderMap,
-        ...tomRichTextThemedBlockBuilders(
-          theme,
-          textScaleFactor: style.textScaleFactor,
-        ),
-        // A fenced code block, and the source the editor keeps as written.
-        tomCodeBlockNodeType: TomCodeBlockComponentBuilder(
-          configuration: standardBlockComponentConfiguration,
-        ),
-      },
-      editorStyle: widget.onOpenLink == null
-          ? style
-          : style.copyWith(textSpanDecorator: _linkDecorator),
+    return TomLegacyMaterialHost(
+      child: AppFlowyEditor(
+        key: ObjectKey(_state),
+        editorState: _state,
+        editable: grade.isInteractive,
+        // Enter inside a code block stays inside it, as in the rich-text editor.
+        commandShortcutEvents: _commands,
+        characterShortcutEvents: [
+          tomInsertNewLineInCodeBlock,
+          ...standardCharacterShortcutEvents,
+        ],
+        blockComponentBuilders: {
+          ...standardBlockComponentBuilderMap,
+          ...tomRichTextThemedBlockBuilders(
+            theme,
+            textScaleFactor: style.textScaleFactor,
+          ),
+          // A fenced code block, and the source the editor keeps as written.
+          tomCodeBlockNodeType: TomCodeBlockComponentBuilder(
+            configuration: standardBlockComponentConfiguration,
+          ),
+        },
+        editorStyle: widget.onOpenLink == null
+            ? style
+            : style.copyWith(textSpanDecorator: _linkDecorator),
+      ),
     );
   }
 

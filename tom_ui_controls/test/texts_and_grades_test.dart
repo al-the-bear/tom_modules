@@ -7,7 +7,7 @@
 /// `lib/resources/tom_ui_controls_auth.json` declares.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 import 'package:tom_resource_testing/tom_resource_testing.dart';

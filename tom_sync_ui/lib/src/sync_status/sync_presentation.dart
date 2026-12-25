@@ -6,7 +6,7 @@
 /// testable without pumping a frame.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
     show TomScope, TomTexts;

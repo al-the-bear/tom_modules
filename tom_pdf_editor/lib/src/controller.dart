@@ -158,7 +158,7 @@ final class PdfViewPosition {
 /// What a host drives: open, save, undo, redo, find, the dirty state. It has
 /// the shape of `TomOfficeEditorController`.
 class TomPdfEditorController extends ChangeNotifier {
-  /// A controller over [host]; [hostReadOnly] is the host asking for a
+  /// A controller over [host]; [_hostReadOnly] is the host asking for a
   /// read-only document from the start ([setReadOnly] changes it later).
   ///
   /// [storage] is the storage hook: the file of the application's file
@@ -172,8 +172,7 @@ class TomPdfEditorController extends ChangeNotifier {
   /// editor are read under the scope it is constructed in
   /// ([tomPdfEditorScopeFor]): a host constructs it where it constructs the
   /// [TomPdfEditor] that shows it.
-  TomPdfEditorController(this.host, {this.storage, bool hostReadOnly = false})
-    : _hostReadOnly = hostReadOnly;
+  TomPdfEditorController(this.host, {this.storage, this._hostReadOnly = false});
 
   /// The words of the notices, history labels and failures, and the grade of
   /// the editor, read under the scope the controller was constructed in.

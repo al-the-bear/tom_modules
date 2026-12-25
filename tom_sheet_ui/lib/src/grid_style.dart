@@ -9,7 +9,7 @@
 /// matching surface.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pluto_grid/pluto_grid.dart';
 
 /// The grid style for [theme].

@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- Flutter 3.50 and Dart 3.14: the widgets are built on `package:material_ui` instead of the Material library inside the Flutter SDK; the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.
 - Texts and authorization (webwork 05d_woneb8): the sync presentation's lines and the merge view read their texts from `lib/resources/tom_sync_ui_en.json` — `TomSyncPresentation.of` (and `TomSyncSummary.count`) through an optional `TomTexts`, by default under the scope of the call; counts in plural forms, times passed as times and formatted by the text in the reader's zone. The merge view's buttons are declared in `tom_sync_ui_auth.json` (taking a side and confirming tagged `edit`, deleting `destructive`).
 - `TomMergeView` is no longer `const` and its `title` is nullable; `TomSyncSummary.noun`, `nounPlural` and `applicationName` are nullable, the package's words when null. `tomMergeResultLabel` names the result pane's identifier.
 

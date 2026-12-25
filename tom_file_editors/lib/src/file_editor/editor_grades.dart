@@ -2,7 +2,7 @@
 /// are read in (the workspace guideline `ui_authorization.md` § 4).
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
     show TomAuthState, TomAuthorization, TomTexts;
 

@@ -16,11 +16,10 @@ import 'package:tom_core_agentic/tom_core_agentic.dart';
 /// stable ordering without touching the clock.
 class PromptTrailController extends ChangeNotifier {
   PromptTrailController({
-    required PromptTrailStore store,
+    required this._store,
     String Function()? newId,
     String Function()? now,
-  })  : _store = store,
-        _newId = newId ?? _defaultId,
+  })  : _newId = newId ?? _defaultId,
         _now = now ?? _defaultNow;
 
   final PromptTrailStore _store;

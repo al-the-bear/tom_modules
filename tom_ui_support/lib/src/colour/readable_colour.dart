@@ -8,7 +8,7 @@
 /// it meets WCAG AA.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The WCAG contrast ratio of two opaque colours.
 double tomContrastRatio(Color a, Color b) {
@@ -28,8 +28,10 @@ Color tomReadableOn(Color colour, Color background, {double ratio = 4.5}) {
   final hsl = HSLColor.fromColor(opaque);
   final darker = background.computeLuminance() > 0.18;
   for (var step = 1; step <= 50; step++) {
-    final lightness =
-        (hsl.lightness + (darker ? -step : step) * 0.02).clamp(0.0, 1.0);
+    final lightness = (hsl.lightness + (darker ? -step : step) * 0.02).clamp(
+      0.0,
+      1.0,
+    );
     final candidate = hsl.withLightness(lightness).toColor();
     if (tomContrastRatio(candidate, background) >= ratio) return candidate;
   }

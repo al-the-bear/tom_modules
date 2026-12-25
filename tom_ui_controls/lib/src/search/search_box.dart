@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../ui_controls_texts.dart';
 
 /// A simple search box widget reusable across editors.

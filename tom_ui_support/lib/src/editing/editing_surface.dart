@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What kind of editing surface holds the keyboard focus.
 ///
@@ -61,8 +61,7 @@ TomEditingSurface? tomFocusedEditingSurface({BuildContext? within}) {
   final context = FocusManager.instance.primaryFocus?.context;
   if (context == null || !context.mounted) return null;
   if (within != null && !_isWithin(context, within)) return null;
-  final surface = context
-      .findAncestorWidgetOfExactType<TomEditingSurface>();
+  final surface = context.findAncestorWidgetOfExactType<TomEditingSurface>();
   if (surface == null) return null;
   if (surface.kind == TomEditingSurfaceKind.sheetCell &&
       context.widget is! EditableText &&

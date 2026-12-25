@@ -7,4 +7,5 @@ library;
 export 'src/after_build.dart';
 export 'src/colour/readable_colour.dart';
 export 'src/editing/editing_surface.dart';
+export 'src/legacy_material_host.dart';
 export 'src/notices/notices.dart';

@@ -2,7 +2,7 @@
 /// and the action the state asks for.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'sync_presentation.dart';
 

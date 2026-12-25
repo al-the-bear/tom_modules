@@ -8,11 +8,13 @@ version: 0.2.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.10.8
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # The controls' words and grades (TomTexts, TomAuthorization).
   tom_core_kernel_base: ^1.4.0
 

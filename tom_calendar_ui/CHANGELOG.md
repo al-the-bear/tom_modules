@@ -2,6 +2,8 @@
 
 ## 0.3.0
 
+- Flutter 3.50 and Dart 3.14: the widgets are built on `package:material_ui` instead of the Material library inside the Flutter SDK; the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.
+- The calendar grid (`table_calendar`, still on the SDK's Material library) is hosted in `TomLegacyMaterialHost`.
 - The date, time and repeat fields and the appointment editor read their words from `tom_calendar_ui_en.json` and are graded by `tom_calendar_ui_auth.json` (the entries `fields.*`, `appointment.*` and `recurrence.*`), like the calendar view. They are constructed under the package's scope.
 - `TomDateField` and `TomTimeField` take the element `tomId` (a `…Field` of the package) instead of a `label`.
 - The weekday names of the repeat control come from the date formatter for the reader's language; the unit after the interval ("2 weeks") is counted; the count of occurrences has its own labelled field.

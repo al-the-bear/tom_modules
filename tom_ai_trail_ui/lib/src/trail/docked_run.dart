@@ -15,7 +15,7 @@ import 'package:flutter/widgets.dart';
 
 /// A run docked in a session tab.
 abstract class TomDockedAiRun extends ChangeNotifier {
-  TomDockedAiRun({required String sessionId}) : _sessionId = sessionId;
+  TomDockedAiRun({required this._sessionId});
 
   String _sessionId;
 

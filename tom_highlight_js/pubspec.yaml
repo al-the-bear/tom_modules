@@ -4,12 +4,12 @@ description: >-
   tom_text_highlight highlighters: an optional fallback an application
   registers when it wants code blocks in languages beyond tom_text_highlight's
   own. License: BSD-3-Clause.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.10.8
-  flutter: ">=1.17.0"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:

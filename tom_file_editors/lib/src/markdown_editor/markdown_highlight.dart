@@ -4,7 +4,7 @@
 /// `tom_text_highlight`.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_text_highlight/tom_text_highlight.dart';
 
 /// The source editor's Markdown colours, from the Material [colors].
