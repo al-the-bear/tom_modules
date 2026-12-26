@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- In a short view (a host's low bottom panel) a docked run's actions scroll with the run instead of being pinned below it, so nothing overflows (webwork 06_woneb9).
+
 ## 0.3.1
 
 - Flutter 3.50 and Dart 3.14: the widgets are built on `package:material_ui` instead of the Material library inside the Flutter SDK; the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.

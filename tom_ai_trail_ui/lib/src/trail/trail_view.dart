@@ -62,6 +62,9 @@ class TomAiTrailView extends TomStatefulWidget {
 }
 
 class _TrailViewState extends TomState<TomAiTrailView> {
+  /// The height below which a docked run's actions scroll with it.
+  static const _pinnedActionsMinHeight = 120.0;
+
   final ScrollController _scroll = ScrollController();
 
   /// Whether the view follows new entries: true until the reader scrolls up,
@@ -128,22 +131,40 @@ class _TrailViewState extends TomState<TomAiTrailView> {
           if (docked != null) ...[
             Flexible(
               flex: 3,
-              child: Column(
-                key: Key('tom-ai-trail-dock-${docked.sessionId}'),
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Flexible(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
-                      child: docked.buildView(context),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
-                    child: docked.buildActions(context),
-                  ),
-                ],
+              child: LayoutBuilder(
+                // In a short view (a low bottom panel) the actions scroll
+                // with the run instead of being pinned below it, so nothing
+                // overflows.
+                builder: (context, constraints) =>
+                    constraints.maxHeight < _pinnedActionsMinHeight
+                    ? SingleChildScrollView(
+                        key: Key('tom-ai-trail-dock-${docked.sessionId}'),
+                        padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            docked.buildView(context),
+                            docked.buildActions(context),
+                          ],
+                        ),
+                      )
+                    : Column(
+                        key: Key('tom-ai-trail-dock-${docked.sessionId}'),
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Flexible(
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+                              child: docked.buildView(context),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
+                            child: docked.buildActions(context),
+                          ),
+                        ],
+                      ),
               ),
             ),
             const Divider(height: 1),
