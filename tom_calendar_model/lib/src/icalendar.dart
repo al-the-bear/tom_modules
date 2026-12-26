@@ -19,6 +19,7 @@ import 'dart:convert';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart' show TomTexts;
 import 'package:uuid/uuid.dart';
 
+import 'alert_lead.dart';
 import 'appointment.dart';
 import 'calendar_model_texts.dart';
 import 'recurrence.dart';
@@ -176,12 +177,15 @@ class ICalendarDetachedOccurrence {
 /// with [extensionPrefix]: `<prefix>-SECTION` (an anchor), `-CREATED-IN` (the
 /// offset an appointment was created in), on a task `-DEPENDS`, `-ESTIMATE`,
 /// `-TAGS`, `-FIELDS`, `-START`, `-REPEAT`, `-REPEAT-COUNT`, `-REMIND` and
-/// `-FLAG`, and on a task's alarm `-AT`. Those are written and read; every
-/// other property a component carries is reported as dropped.
+/// `-FLAG`, on a task's alarm `-AT`, and on an event without alerts
+/// `-ALERTS:NONE`. Those are written and read; every other property a
+/// component carries is reported as dropped.
 ///
 /// A task carries its start (`DTSTART`), a date-only or a floating timed
 /// `DUE`, its `RRULE` and its alarms (`VALARM`, RFC 9074 `ACKNOWLEDGED` and
-/// snooze); an event's `VALARM` is still dropped.
+/// snooze). An event carries its alerts as `VALARM`s triggered before its
+/// start (`TRIGGER:-PT10M`); an alarm that is no such lead — an instant,
+/// after the start, relative to the end — is reported and dropped.
 class ICalendarCodec {
   /// The `PRODID` this codec writes, and recognises as its own on import.
   final String prodId;
@@ -207,6 +211,7 @@ class ICalendarCodec {
     'RECURRENCE-ID',
     '$extensionPrefix-SECTION',
     '$extensionPrefix-CREATED-IN',
+    '$extensionPrefix-ALERTS',
   };
 
   Set<String> get _taskProperties => {
@@ -307,9 +312,28 @@ class ICalendarCodec {
       // The instants above are UTC, which every reader agrees on; this is
       // the wall clock their author meant.
       if (a.createdIn != null) '$extensionPrefix-CREATED-IN:${a.createdIn}',
+      // No VALARM reads as "the reader's default"; an appointment that rings
+      // none says so.
+      if (a.alerts?.isEmpty ?? false) '$extensionPrefix-ALERTS:NONE',
+      for (final (i, lead) in (a.alerts ?? const <CalendarAlertLead>[]).indexed)
+        ..._alertLines(a, lead, i),
       'END:VEVENT',
     ];
   }
+
+  /// One alert of [appointment]: a display alarm [lead] before its start.
+  List<String> _alertLines(
+    CalendarAppointment appointment,
+    CalendarAlertLead lead,
+    int index,
+  ) => [
+    'BEGIN:VALARM',
+    'UID:${_escape('${appointment.id}-alert-${index + 1}')}',
+    'ACTION:DISPLAY',
+    'DESCRIPTION:${_escape(appointment.title)}',
+    'TRIGGER:${_encodeDuration(-lead.duration)}',
+    'END:VALARM',
+  ];
 
   List<String> _taskLines(ICalendarTask entry, String stamp) {
     final t = entry.task;
@@ -478,7 +502,7 @@ class ICalendarCodec {
       }
       if (component != null && upper == 'END:$component') {
         if (component == 'VEVENT') {
-          final event = _eventFrom(properties, report);
+          final event = _eventFrom(properties, alarms, report);
           if (event != null) decoded.add(event);
         } else {
           final task = _taskFrom(properties, alarms, report);
@@ -504,12 +528,12 @@ class ICalendarCodec {
         }
         continue;
       }
-      if (component == 'VTODO' && upper == 'BEGIN:VALARM') {
+      if (upper == 'BEGIN:VALARM') {
         alarm = [];
         continue;
       }
       if (upper.startsWith('BEGIN:')) {
-        // A sub-component (an event's VALARM, …) this codec does not model.
+        // A sub-component this codec does not model.
         final name = upper.substring('BEGIN:'.length);
         nested.add(name);
         report.droppedComponent(name);
@@ -595,6 +619,7 @@ class ICalendarCodec {
             description: override.description,
             location: override.location,
             createdIn: override.createdIn,
+            alerts: override.alerts,
           ),
           anchor: d.event.anchor ?? master?.anchor,
         ),
@@ -638,7 +663,11 @@ class ICalendarCodec {
     ];
   }
 
-  _DecodedEvent? _eventFrom(List<_Property> properties, _WarningReport report) {
+  _DecodedEvent? _eventFrom(
+    List<_Property> properties,
+    List<List<_Property>> alarms,
+    _WarningReport report,
+  ) {
     final byName = <String, List<_Property>>{};
     for (final p in properties) {
       (byName[p.name] ??= []).add(p);
@@ -839,6 +868,12 @@ class ICalendarCodec {
         createdIn: createdIn,
         recurrence: recurrence,
         exceptions: exceptions,
+        alerts: _alertsFrom(
+          alarms,
+          none: byName['$extensionPrefix-ALERTS']?.first.value,
+          uid: uid,
+          report: report,
+        ),
       );
     } on ArgumentError catch (error) {
       // The checks above name every case known to reach here; this is the
@@ -1037,6 +1072,87 @@ class ICalendarCodec {
       DateTime.utc(g(1), g(2), g(3)),
       '${match.group(4)}:${match.group(5)}',
     );
+  }
+
+  /// The alerts of an event: every `VALARM` triggered at or before its start
+  /// a lead (in the largest whole unit), the first
+  /// [CalendarAlertLead.maxAlerts] moments kept. Null without one — the
+  /// reader's default — unless [none] (`<prefix>-ALERTS`) is `NONE`.
+  List<CalendarAlertLead>? _alertsFrom(
+    List<List<_Property>> components, {
+    required String? none,
+    required String uid,
+    required _WarningReport report,
+  }) {
+    final leads = <CalendarAlertLead>[];
+    for (final component in components) {
+      final byName = <String, List<_Property>>{};
+      for (final p in component) {
+        (byName[p.name] ??= []).add(p);
+      }
+      for (final name in byName.keys) {
+        if (!_alarmProperties.contains(name) || name == '$extensionPrefix-AT') {
+          report.dropped(
+            'VALARM $name',
+            report.words.text(
+              'import.alarmPropertyText.label',
+              params: {'name': name},
+            ),
+          );
+        }
+      }
+      final trigger = byName['TRIGGER']?.first;
+      final relative =
+          trigger != null &&
+          trigger.parameters['VALUE']?.toUpperCase() != 'DATE-TIME' &&
+          trigger.parameters['RELATED']?.toUpperCase() != 'END';
+      final offset = relative ? _parseDuration(trigger.value) : null;
+      // RFC 9074 `ACTION:NONE`: a placeholder that rings nothing (Apple
+      // writes one into every event), never an alert.
+      final placeholder =
+          byName['ACTION']?.first.value.trim().toUpperCase() == 'NONE';
+      final lead = placeholder || offset == null || offset > Duration.zero
+          ? null
+          : CalendarAlertLead.fromDuration(-offset);
+      if (lead == null) {
+        report.add(
+          ICalendarWarningKind.droppedProperty,
+          report.words.text(
+            'import.eventAlarmText.label',
+            params: {
+              'uid': uid,
+              'trigger': trigger?.value ?? '',
+              'placeholder': placeholder,
+            },
+          ),
+          uid: uid,
+          dedupe: 'event-alarm|$uid|$placeholder|${trigger?.value}',
+        );
+        continue;
+      }
+      if (leads.every((l) => l.duration != lead.duration)) leads.add(lead);
+    }
+    if (leads.length > CalendarAlertLead.maxAlerts) {
+      leads.sort();
+      report.add(
+        ICalendarWarningKind.droppedProperty,
+        report.words.text(
+          'import.eventAlarmLimitText.label',
+          params: {
+            'uid': uid,
+            'count': leads.length,
+            'limit': CalendarAlertLead.maxAlerts,
+          },
+        ),
+        uid: uid,
+        dedupe: 'event-alarm-limit|$uid',
+      );
+      leads.removeRange(CalendarAlertLead.maxAlerts, leads.length);
+    }
+    if (leads.isNotEmpty) return leads;
+    return none?.trim().toUpperCase() == 'NONE' && components.isEmpty
+        ? const []
+        : null;
   }
 
   /// The alarms of a task: every `VALARM` an entry, a snooze alarm (RFC

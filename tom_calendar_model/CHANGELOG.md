@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+
+- **An appointment's alerts** (webwork 06_woneb16). `CalendarAppointment.alerts`
+  holds up to five `CalendarAlertLead`s, each some minutes, hours or days
+  before the start (`CalendarAlertUnit`; written `10m`, `2h`, `1d`), kept
+  soonest first and each moment once. Null leaves the alerts to the reader's
+  default, an empty list rings none; the map form writes `alerts` only when
+  set. `copy`, `occurrenceAt` and every series edit carry them.
+- The iCalendar codec writes each alert as an event `VALARM`
+  (`TRIGGER:-PT10M`, `ACTION:DISPLAY`) and an event without alerts as
+  `<prefix>-ALERTS:NONE`, and reads them back. A foreign event's `VALARM` is
+  read as an alert where its trigger is a lead before the start; one that is
+  not (an instant, after the start, relative to the end, a placeholder
+  `ACTION:NONE`) and the alarms past
+  the fifth are reported and dropped. An event's `VALARM` is no longer
+  dropped whole.
+
 ## 0.3.0
 
 ### Changed

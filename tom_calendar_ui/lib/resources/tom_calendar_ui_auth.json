@@ -40,6 +40,16 @@
       "saveButton": {},
       "cancelButton": {}
     },
+    "alerts": {
+      "tags": [
+        "edit"
+      ],
+      "ownTile": {},
+      "amountField": {},
+      "unitField": {},
+      "addButton": {},
+      "removeIconButton": {}
+    },
     "recurrence": {
       "tags": [
         "edit"

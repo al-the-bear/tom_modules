@@ -7,11 +7,13 @@ import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
     show TomScope, TomTexts;
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
+import 'alerts_field.dart';
 import 'date_time_fields.dart';
 import 'recurrence_field.dart';
 
 /// Edits one appointment: title, all-day form, start/end, location,
-/// description, and — unless suppressed — its recurrence rule.
+/// description, a timed appointment's alerts, and — unless suppressed — its
+/// recurrence rule.
 ///
 /// The editor holds a **draft** and hands the finished appointment to
 /// [onSubmit]; it writes nothing itself. Which list the result belongs in, and
@@ -130,6 +132,7 @@ class _TomAppointmentEditorState extends TomState<TomAppointmentEditor> {
         createdIn: _draft.createdIn,
         recurrence: widget.showRecurrence ? _draft.recurrence : null,
         exceptions: widget.showRecurrence ? _draft.exceptions : const [],
+        alerts: _draft.alerts,
       ),
     );
   }
@@ -246,6 +249,15 @@ class _TomAppointmentEditorState extends TomState<TomAppointmentEditor> {
             minLines: 2,
             maxLines: 4,
           ),
+          // An alert rings before a start on the clock; an all-day appointment
+          // has none, and keeps the alerts it had for when it is timed again.
+          if (!_draft.allDay) ...[
+            const SizedBox(height: 8),
+            TomAlertsField(
+              value: _draft.alerts,
+              onChanged: (value) => _draft.alerts = value,
+            ),
+          ],
           if (widget.showRecurrence) ...[
             const SizedBox(height: 16),
             TomRecurrenceField(

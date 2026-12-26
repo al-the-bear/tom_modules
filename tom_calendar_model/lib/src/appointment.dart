@@ -1,3 +1,4 @@
+import 'alert_lead.dart';
 import 'recurrence.dart';
 
 /// One appointment — the unit of a calendar body and of
@@ -41,6 +42,7 @@ class CalendarAppointment {
   String? _recurrence;
   CalendarRecurrenceRule? _recurrenceRule;
   List<DateTime> _exceptions;
+  List<CalendarAlertLead>? _alerts;
 
   CalendarAppointment({
     required this.id,
@@ -53,7 +55,9 @@ class CalendarAppointment {
     this.createdIn,
     String? recurrence,
     List<DateTime> exceptions = const [],
+    List<CalendarAlertLead>? alerts,
   }) : _allDay = allDay,
+       _alerts = alerts == null ? null : CalendarAlertLead.canonical(alerts),
        _start = _canonical(start, allDay),
        _end = _canonical(end, allDay),
        _recurrence = recurrence,
@@ -168,6 +172,18 @@ class CalendarAppointment {
     return canonical;
   }
 
+  /// The alerts, soonest before the start first: at most
+  /// [CalendarAlertLead.maxAlerts], each moment once.
+  ///
+  /// **Null is not empty.** Null leaves the alerts to whoever shows the
+  /// appointment (an application's default); an empty list says this
+  /// appointment rings no alert at all.
+  List<CalendarAlertLead>? get alerts => _alerts;
+
+  set alerts(List<CalendarAlertLead>? value) {
+    _alerts = value == null ? null : CalendarAlertLead.canonical(value);
+  }
+
   /// A detached clone — same id, same values, no shared mutable state.
   ///
   /// Every surface that hands an appointment to an editor needs this, because
@@ -186,6 +202,7 @@ class CalendarAppointment {
     createdIn: createdIn,
     recurrence: _recurrence,
     exceptions: _exceptions,
+    alerts: _alerts,
   );
 
   /// An all-day appointment may only carry date-only values: silently
@@ -247,6 +264,7 @@ class CalendarAppointment {
     if (_recurrence != null) 'recurrence': _recurrence,
     if (_exceptions.isNotEmpty)
       'exceptions': [for (final e in _exceptions) _encode(e)],
+    if (_alerts != null) 'alerts': [for (final a in _alerts!) a.encode()],
   };
 
   /// The field set is closed — an unknown key is a format error, not an
@@ -262,6 +280,7 @@ class CalendarAppointment {
     'createdIn',
     'recurrence',
     'exceptions',
+    'alerts',
   };
 
   static final RegExp _dateOnly = RegExp(r'^\d{4}-\d{2}-\d{2}$');
@@ -296,6 +315,26 @@ class CalendarAppointment {
       );
     }
     final allDay = rawAllDay == true;
+    final rawAlerts = map['alerts'];
+    if (rawAlerts != null && rawAlerts is! List) {
+      throw FormatException('Appointment $id: alerts must be a list');
+    }
+    final alerts = rawAlerts == null
+        ? null
+        : [
+            for (final a in rawAlerts as List)
+              CalendarAlertLead.tryParse('$a') ??
+                  (throw FormatException(
+                    'Appointment $id: "$a" is no alert lead '
+                    '(<n>m, <n>h or <n>d)',
+                  )),
+          ];
+    if (alerts != null && alerts.length > CalendarAlertLead.maxAlerts) {
+      throw FormatException(
+        'Appointment $id: at most ${CalendarAlertLead.maxAlerts} alerts, '
+        'found ${alerts.length}',
+      );
+    }
     return CalendarAppointment(
       id: id,
       title: title,
@@ -310,6 +349,7 @@ class CalendarAppointment {
         for (final e in (map['exceptions'] as List? ?? const []))
           _parseInstant(e.toString(), allDay, 'exception'),
       ],
+      alerts: alerts,
     );
   }
 
@@ -394,6 +434,7 @@ class CalendarAppointment {
       description: description,
       location: location,
       createdIn: createdIn,
+      alerts: _alerts,
     );
   }
 
@@ -409,7 +450,8 @@ class CalendarAppointment {
       other.location == location &&
       other.createdIn == createdIn &&
       other._recurrence == _recurrence &&
-      _sameInstants(other._exceptions, _exceptions);
+      _sameInstants(other._exceptions, _exceptions) &&
+      _sameAlerts(other._alerts, _alerts);
 
   @override
   int get hashCode => Object.hash(
@@ -423,6 +465,7 @@ class CalendarAppointment {
     createdIn,
     _recurrence,
     Object.hashAll(_exceptions),
+    _alerts == null ? null : Object.hashAll(_alerts!),
   );
 
   @override
@@ -430,6 +473,18 @@ class CalendarAppointment {
       'CalendarAppointment($id "$title" '
       '${_encode(_start)}..${_encode(_end)}'
       '${_recurrence == null ? '' : ' RRULE:$_recurrence'})';
+
+  static bool _sameAlerts(
+    List<CalendarAlertLead>? a,
+    List<CalendarAlertLead>? b,
+  ) {
+    if (a == null || b == null) return a == b;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   static bool _sameInstants(List<DateTime> a, List<DateTime> b) {
     if (a.length != b.length) return false;

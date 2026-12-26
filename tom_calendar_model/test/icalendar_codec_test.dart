@@ -231,7 +231,8 @@ void main() {
 
   // ---------------------------------------------------------------------
   // Construct 4 — RRULE + EXDATE + VALARM + ATTENDEE. The series keeps its
-  // rule and exceptions, and VALARM / ATTENDEE are dropped with a warning.
+  // rule and exceptions and its alert (the VALARM 15 minutes before), and
+  // ATTENDEE is dropped with a warning.
   // ---------------------------------------------------------------------
   group('construct 4 — recurrence and dropped properties', () {
     const ics =
@@ -256,15 +257,17 @@ void main() {
       expect(a.exceptions, [DateTime.utc(2026, 7, 24, 8, 30)]);
     });
 
-    test('ATTENDEE and the VALARM component are dropped WITH a warning', () {
-      final dropped = _codec
-          .decode(_ics(ics))
-          .warnings
+    test('ATTENDEE is dropped WITH a warning, the VALARM is the alert', () {
+      final result = _codec.decode(_ics(ics));
+      final dropped = result.warnings
           .where((w) => w.kind == ICalendarWarningKind.droppedProperty)
           .map((w) => w.message)
           .join('\n');
       expect(dropped, contains('ATTENDEE'));
-      expect(dropped, contains('VALARM'));
+      expect(dropped, isNot(contains('VALARM')));
+      expect(result.events.single.appointment.alerts, [
+        CalendarAlertLead(15, CalendarAlertUnit.minutes),
+      ]);
     });
 
     test('a dropped property warns once per NAME per import', () {

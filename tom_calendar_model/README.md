@@ -18,6 +18,9 @@ its appointments where it likes; it gets the rules that make them a calendar.
   — or all-day, stored as UTC midnight with an inclusive last day. A timed
   appointment may record the offset of the place it was created in
   (`createdIn`, e.g. `+02:00`), so its wall clock there can be said again.
+  Its alerts (`alerts`, `CalendarAlertLead`) are up to five leads of some
+  minutes, hours or days before the start (`10m`, `2h`, `1d`); absent leaves
+  them to the reader's default, empty rings none.
   `toMap`/`fromMap` give a deterministic map with a fixed field order and a
   closed field set.
 - **Recurrence** is held **verbatim** as the RRULE string, and parsed into a
@@ -56,7 +59,9 @@ its appointments where it likes; it gets the rules that make them a calendar.
   producer names itself with a `PRODID` and an extension prefix: an anchor, the
   creation offset and a task's estimate, tags, dependencies and other facets
   travel as `<prefix>-SECTION`, `-CREATED-IN`, `-ESTIMATE`, `-TAGS`, `-DEPENDS`
-  and `-FIELDS`. A task also carries its start (`DTSTART`), a date-only or a
+  and `-FIELDS`. An event's alerts are one `VALARM` each, triggered before its
+  start (`TRIGGER:-PT10M`); an event without alerts says so as
+  `-ALERTS:NONE`. A task also carries its start (`DTSTART`), a date-only or a
   floating timed `DUE`, its `RRULE` — with `COUNT` reduced by the repetitions
   done (`-REPEAT-COUNT`), which the producer's import adds back — a rule
   without an RRULE (`-REPEAT`), a reminder schedule (`-REMIND`), a flag
@@ -64,7 +69,8 @@ its appointments where it likes; it gets the rules that make them a calendar.
   to `DUE` or `DTSTART` or at an instant, with RFC 9074 `ACKNOWLEDGED` and
   snooze, the instant's original text as `-AT`). A decode never throws on
   foreign input: what it reinterprets (a `TZID` taken as UTC, a minted `UID`)
-  or drops (an event's `VALARM`, an unmodelled property) is listed as `ICalendarWarning`s, a `RECURRENCE-ID` override
+  or drops (an event's `VALARM` that is no lead before its start, an
+  unmodelled property) is listed as `ICalendarWarning`s, a `RECURRENCE-ID` override
   becomes an exception on its series plus a standalone appointment, and
   `writtenByProducer` says whether the file came from this producer.
 
@@ -84,7 +90,8 @@ browser build.
 
 | Type | What it does |
 | --- | --- |
-| `CalendarAppointment` | One appointment: times, recurrence, exceptions, its map form and its occurrences. |
+| `CalendarAppointment` | One appointment: times, recurrence, exceptions, alerts, its map form and its occurrences. |
+| `CalendarAlertLead`, `CalendarAlertUnit` | How long before the start one alert comes. |
 | `CalendarRecurrenceRule`, `CalendarRecurrenceFreq`, `CalendarByDay` | The recurrence subset: parse, format, expand. |
 | `CalendarOccurrenceEdit`, `CalendarAppointmentEditing`, `CalendarRecurrenceEditing` | The editing transforms. |
 | `CalendarTimeFrame`, `CalendarClock` | The frame a day is read in, and "now". |

@@ -178,7 +178,7 @@ void main() {
     );
   });
 
-  test('TASKREP-4: an event\'s VALARM is still dropped and reported', () {
+  test('TASKREP-4: an event\'s VALARM is its alert, not a task alarm', () {
     final decoded = _codec.decode(
       'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Other//EN\r\n'
       'BEGIN:VEVENT\r\nUID:e\r\nSUMMARY:E\r\nDTSTART:20261220T170000Z\r\n'
@@ -187,10 +187,10 @@ void main() {
       'END:VEVENT\r\nEND:VCALENDAR\r\n',
     );
     expect(decoded.events, hasLength(1));
-    expect(
-      decoded.warnings.map((w) => w.message),
-      contains('the VALARM component is not modelled'),
-    );
+    expect(decoded.events.single.appointment.alerts, [
+      CalendarAlertLead(1, CalendarAlertUnit.hours),
+    ]);
+    expect(decoded.warnings, isEmpty);
   });
 
   test('TASKREP-5: an alarm needs exactly one trigger, a due time a due '

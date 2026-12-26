@@ -147,6 +147,41 @@
         "label": "Save"
       }
     },
+    "alerts": {
+      "ownTile": {
+        "label": "Alerts of its own"
+      },
+      "defaultText": {
+        "label": "Rings with the alerts set in the settings."
+      },
+      "noneText": {
+        "label": "No alerts."
+      },
+      "amountField": {
+        "label": "Before"
+      },
+      "amountMessage": {
+        "text": "A number from 0 to ${max}"
+      },
+      "unitField": {
+        "label": "Unit"
+      },
+      "minutesText": {
+        "label": "minutes"
+      },
+      "hoursText": {
+        "label": "hours"
+      },
+      "daysText": {
+        "label": "days"
+      },
+      "addButton": {
+        "label": "Add alert"
+      },
+      "removeIconButton": {
+        "tooltip": "Remove alert"
+      }
+    },
     "recurrence": {
       "repeatField": {
         "label": "Repeat"

@@ -91,6 +91,12 @@
       "alarmTriggerText": {
         "label": "an alarm of VTODO ${uid} has a TRIGGER that could not be read and was skipped"
       },
+      "eventAlarmText": {
+        "label": "an alarm of VEVENT ${uid} %{if ${placeholder}}is a placeholder that rings nothing (ACTION:NONE)%{elseif ${trigger}}rings at \"${trigger}\", which is no time before the start%{else}has no TRIGGER%{endif}; it was dropped"
+      },
+      "eventAlarmLimitText": {
+        "label": "VEVENT ${uid} has ${count} alarms; an appointment keeps ${limit}, the soonest before the start, and the others were dropped"
+      },
       "fieldsText": {
         "label": "${prefix}-FIELDS of VTODO ${uid} could not be read: ${error}"
       },

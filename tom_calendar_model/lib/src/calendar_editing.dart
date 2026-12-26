@@ -271,6 +271,7 @@ class CalendarOccurrenceEdit {
         description: edited.description,
         location: edited.location,
         createdIn: edited.createdIn,
+        alerts: edited.alerts,
       ),
     ];
   }
@@ -319,6 +320,7 @@ class CalendarOccurrenceEdit {
             description: edited.description,
             location: edited.location,
             createdIn: edited.createdIn,
+            alerts: edited.alerts,
             recurrence: edited.recurrence,
             exceptions: existing.allDay == edited.allDay
                 ? existing.exceptions
@@ -379,6 +381,7 @@ class CalendarOccurrenceEdit {
     description: a.description,
     location: a.location,
     createdIn: a.createdIn,
+    alerts: a.alerts,
     recurrence: a.recurrence,
     exceptions: exceptions,
   );
@@ -433,6 +436,7 @@ class CalendarAppointmentEditing {
       description: appointment.description,
       location: appointment.location,
       createdIn: appointment.createdIn,
+      alerts: appointment.alerts,
       recurrence: appointment.recurrence,
       exceptions: [
         for (final e in appointment.exceptions) convert(e, defaultStartHour),

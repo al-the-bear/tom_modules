@@ -5,7 +5,7 @@ description: >-
   for the recurrence subset, the appointment editor, and the calendar view
   (month, two-week and week grid with the day list, editing in place) over a
   host's occurrences. License: BSD-3-Clause.
-version: 0.3.0
+version: 0.4.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:

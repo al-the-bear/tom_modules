@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+- `TomAlertsField` edits an appointment's alerts (webwork 06_woneb16): a
+  switch for alerts of its own (off: the application's default), up to five
+  rows of a number and a unit (minutes, hours, days), added and removed. The
+  appointment editor shows it for a timed appointment and keeps the alerts
+  of an all-day one. Its words are the entries `alerts.*`, its elements the
+  `alerts.*` of the authorization file.
+- Takes `tom_calendar_model` 0.4.0.
+
 ## 0.3.0
 
 - Flutter 3.50 and Dart 3.14: the widgets are built on `package:material_ui` instead of the Material library inside the Flutter SDK; the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.
