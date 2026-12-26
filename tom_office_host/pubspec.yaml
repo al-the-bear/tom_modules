@@ -8,7 +8,7 @@ publish_to: none
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
-  sdk: ^3.10.0
+  sdk: ^3.13.0
 
 executables:
   tom_office_host: tom_office_host
