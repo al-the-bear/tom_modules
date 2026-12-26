@@ -70,6 +70,7 @@ class TomRichTextEditor extends TomStatefulWidget {
     this.onRedo,
     this.onBlockSelected,
     this.onCommandSink,
+    this.initialBlockId,
   });
 
   /// What the editor edits, by identity: a different value reloads it as
@@ -106,6 +107,12 @@ class TomRichTextEditor extends TomStatefulWidget {
   /// The editor as a tool bar commands it, handed over once it has a
   /// selection and taken back (null) when it goes away.
   final ValueChanged<TomRichTextCommandSink?>? onCommandSink;
+
+  /// The block the editor opens on, by the id [onBlockSelected] reports: the
+  /// selection is put at its start when the text is first loaded, without
+  /// taking the keyboard focus — where a host brings back the place a user
+  /// left. An id the text does not have is ignored.
+  final String? initialBlockId;
 
   /// The key of the undo shortcut [commandShortcutsFor] binds.
   @visibleForTesting
@@ -209,6 +216,25 @@ class _TomRichTextEditorState extends TomState<TomRichTextEditor> {
   void initState() {
     super.initState();
     _load();
+    _openOn(widget.initialBlockId);
+  }
+
+  /// Puts the selection at the start of the block [blockId], when the text
+  /// has it.
+  void _openOn(String? blockId) {
+    if (blockId == null || _unreadable != null) return;
+    final node = _nodeWithId(_editorState.document.root, blockId);
+    if (node == null) return;
+    _editorState.selection = Selection.collapsed(Position(path: node.path));
+  }
+
+  static Node? _nodeWithId(Node node, String id) {
+    if (node.id == id) return node;
+    for (final child in node.children) {
+      final found = _nodeWithId(child, id);
+      if (found != null) return found;
+    }
+    return null;
   }
 
   @override

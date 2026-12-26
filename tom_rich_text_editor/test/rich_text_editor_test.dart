@@ -94,9 +94,11 @@ class Host extends StatefulWidget {
     this.readOnly = false,
     this.unreadable = false,
     this.scope = 'tom_rich_text_editor',
+    this.initialBlockId,
   });
 
   final Store store;
+  final String? initialBlockId;
   final bool readOnly;
   final bool unreadable;
   final String scope;
@@ -133,6 +135,7 @@ class HostState extends State<Host> {
               onUndo: () => store.undos++,
               onBlockSelected: store.selected.add,
               onCommandSink: (sink) => store.sink = sink,
+              initialBlockId: widget.initialBlockId,
             ),
           ),
         ),
@@ -147,14 +150,18 @@ Future<Store> pump(
   bool readOnly = false,
   bool unreadable = false,
   String scope = 'tom_rich_text_editor',
+  String? initialBlockId,
+  List<Object?>? blocks,
 }) async {
   final store = Store(text);
+  if (blocks != null) store.blocks = blocks;
   await tester.pumpWidget(
     Host(
       store: store,
       readOnly: readOnly,
       unreadable: unreadable,
       scope: scope,
+      initialBlockId: initialBlockId,
     ),
   );
   await tester.pumpAndSettle();
@@ -231,6 +238,36 @@ void main() {
     await focus(tester);
     expect(store.selected.last, 'p1');
     expect(store.sink, isNotNull);
+  });
+
+  testWidgets('it opens on the block a host names, without the keyboard; '
+      'an id the text does not have is ignored', (tester) async {
+    final two = [
+      ...Store('First').blocks,
+      {
+        'type': 'paragraph',
+        'id': 'p2',
+        'data': {
+          'delta': [
+            {'insert': 'Second'},
+          ],
+        },
+      },
+    ];
+    final store = await pump(tester, blocks: two, initialBlockId: 'p2');
+    expect(editorOf(tester).selection?.start.path, [1]);
+    expect(store.selected.last, 'p2');
+    expect(
+      tester.testTextInput.hasAnyClients,
+      isFalse,
+      reason: 'the keyboard stays where it was',
+    );
+    expect(store.writes, 0, reason: 'opening on a block writes nothing');
+
+    await tester.pumpWidget(const SizedBox());
+    final other = await pump(tester, initialBlockId: 'gone');
+    expect(editorOf(tester).selection, isNull);
+    expect(other.selected, isEmpty);
   });
 
   testWidgets('a plugin\'s block is drawn and its menu entry offered while '

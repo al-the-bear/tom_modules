@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- `initialBlockId`: the editor opens with the selection at the start of that block, without the keyboard focus (webwork 06_woneb4).
 - A read-only editor still copies and selects all through its editing surface (cut and paste refused), and an editor that becomes editable or read-only while shown loads again, so its write-back follows (webwork 05d_woneb6).
 - First version: the rich-text editor, the code and page-break blocks, the
   block-plugin interface, the block codec with stable block ids, the
