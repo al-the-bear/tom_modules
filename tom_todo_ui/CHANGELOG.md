@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.0
+
+- **The generic item view** (webwork 07_woneb1, D2 §2.6): `TomGenericItemView`
+  and `showTomGenericItemView` show every field of an item as a group in the
+  object model's order (`tomItemFieldGroups`), each edited by its kind
+  (`tomItemFieldKind`, labels `tomItemFieldLabel`) and read back through
+  `TomItem.fromMap`, a refused value shown at its field. The stored types are
+  added and removed, the computed ones shown with what they come from; the
+  identity and the derived `blocking` are not edited. The home store's
+  capabilities (`TomItemHomeCapabilities`, `TomItemHomeKind`) disable a field
+  it cannot hold with the reason and an extension it cannot hold; a
+  read-only home disables everything; `concealValues` shows a password item
+  without values. Graded as `generic.itemEditor`; its texts `generic.*`.
+
 ## 0.7.0
 
 - Flutter 3.50 and Dart 3.14: the widgets are built on `package:material_ui` instead of the Material library inside the Flutter SDK; the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.

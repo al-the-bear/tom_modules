@@ -409,6 +409,34 @@
           "edit"
         ]
       }
+    },
+    "generic": {
+      "itemEditor": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "addTypeButton": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "removeTypeIconButton": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "addExtensionButton": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "cancelButton": {},
+      "saveButton": {
+        "tags": [
+          "edit"
+        ]
+      }
     }
   }
 }

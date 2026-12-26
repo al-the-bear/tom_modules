@@ -1,11 +1,14 @@
-/// Todo widgets over `tom_todo_model`: the todo row, its badges and the details
-/// editor, a row reporting edited copies, the checklist editor over a list of
+/// Todo widgets over `tom_todo_model`: the generic item view over any item,
+/// the todo row, its badges and the details editor, a row reporting edited copies, the checklist editor over a list of
 /// todos with its transfer bar, and the editor of a `*.todo.yaml` file with
 /// validation, archive and delete, and the aggregate over a folder's todo
 /// files.
 library;
 
 export 'src/checklist/checklist_edit.dart';
+export 'src/item/generic_item_view.dart';
+export 'src/item/item_field_labels.dart';
+export 'src/item/item_fields.dart';
 export 'src/checklist/todo_checklist.dart';
 export 'src/checklist/todo_referrer.dart';
 export 'src/checklist/todo_transfer_bar.dart';
