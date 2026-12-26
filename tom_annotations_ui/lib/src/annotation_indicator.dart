@@ -136,13 +136,16 @@ class TomAnnotationIndicator extends TomStatelessWidget {
                   ),
                   if (!iconOnly) ...[
                     const SizedBox(width: 4),
-                    Text(
-                      text.label,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.labelSmall?.copyWith(color: color),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    // Flexible: in a status bar slot narrower than the
+                    // label, the label ellipsizes instead of overflowing.
+                    Flexible(
+                      child: Text(
+                        text.label,
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: color),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                 ],

@@ -7,6 +7,7 @@ left to the host.
 
 ### Added
 
+- The annotation indicator's label shrinks with an ellipsis instead of overflowing a narrow status bar (webwork 06_woneb5).
 - A §4.1 discovery finding (both collaboration files in a folder) is worded by this module from its scope (`prose.bothPresentText`, `tomAnnotationNoticeMessage`); `TomAnnotationNotice.wording` resolves a notice when it is shown (webwork 05d_woneb3).
 - **The panel.** `TomAnnotationPanel`: comments with replies, resolution and
   quoting, anchored todos and appointments on one anchor, each write a
