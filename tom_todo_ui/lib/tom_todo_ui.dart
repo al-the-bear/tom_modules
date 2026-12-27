@@ -20,6 +20,10 @@ export 'src/todo/todo_details.dart'
 export 'src/todo/todo_copy_row.dart';
 export 'src/todo/todo_row.dart';
 export 'src/reminder/reminder_actions.dart';
+export 'src/reminder/reminder_editor.dart';
+export 'src/reminder/reminder_row.dart';
+export 'src/reminder/smart_list_view.dart';
+export 'src/reminder/smart_lists.dart';
 export 'src/todo_file/todo_aggregate.dart';
 export 'src/todo_file/todo_file_controller.dart';
 export 'src/todo_file/todo_file_editor.dart';

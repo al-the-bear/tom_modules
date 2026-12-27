@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.11.0
+
+- **The Reminders area's item views** (webwork 07_woneb7, D8 §11.1–§11.3):
+  - `TomReminderRow`: checkbox, title, the due / time chip (red when
+    overdue), a repeat icon, the flag and the priority marks.
+  - `showTomReminderEditor` / `TomReminderEditor`: `due` (a time set writes
+    the first `reminders` entry), the `reminders` entries, `repeat` and
+    `remind` (daily, weekly, monthly, yearly, anchored on the due date; the
+    next moment and the count shown), `priority`, `flag`, subtasks one level
+    deep, `description` and links. It edits a copy and answers it.
+  - `TomSmartListView`: a smart list's rows grouped as the list says
+    (`tomGroupSmartListRows`: by day, by list, by completion), its filters as
+    chips with *Add filter* and *Clear filters*, and *Duplicate as new smart
+    list*. Controlled: the host evaluates and stores.
+  - `TomBuiltInSmartList` (Today, Scheduled, Flagged, All, Completed: which
+    items each holds, its grouping, the condition its duplicate copies),
+    `TomSmartListFilters` (D1 §7.11's `filters`, read and written in its
+    order, as chips), `tomRingsOrIsDue`, `tomScheduledMoment`,
+    `tomBuiltInSmartListTitle`.
+  - Texts and elements in the `reminderRow`, `reminderDetails` and
+    `smartList` sections.
+
 ## 0.10.0
 
 - **The reminder actions** (webwork 07_woneb6, D8 §11.2): the snooze picker

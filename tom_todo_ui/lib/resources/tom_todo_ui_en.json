@@ -1232,6 +1232,183 @@
       "dismissButton": {
         "label": "Dismiss"
       }
+    },
+    "reminderRow": {
+      "dueChipText": {
+        "label": "%{if ${time}}${day}, ${time}%{else}${day}%{endif}"
+      },
+      "lowMarksText": {
+        "label": "!"
+      },
+      "mediumMarksText": {
+        "label": "!!"
+      },
+      "highMarksText": {
+        "label": "!!!"
+      },
+      "criticalMarksText": {
+        "label": "!!!!"
+      },
+      "doneCheckbox": {
+        "semanticLabel": "Done"
+      },
+      "flagTooltip": {
+        "tooltip": "Flagged"
+      },
+      "repeatTooltip": {
+        "tooltip": "Repeats"
+      }
+    },
+    "smartList": {
+      "todayText": {
+        "label": "Today"
+      },
+      "scheduledText": {
+        "label": "Scheduled"
+      },
+      "flaggedText": {
+        "label": "Flagged"
+      },
+      "allText": {
+        "label": "All"
+      },
+      "completedText": {
+        "label": "Completed"
+      },
+      "duplicateIconButton": {
+        "tooltip": "Duplicate as new smart list"
+      },
+      "filterChip": {
+        "label": "${label}",
+        "deleteButtonTooltipMessage": "Remove this filter"
+      },
+      "chipText": {
+        "label": "${filter}: ${value}"
+      },
+      "addFilterSelect": {
+        "tooltip": "Add filter"
+      },
+      "clearFiltersButton": {
+        "label": "Clear filters"
+      },
+      "emptyText": {
+        "label": "Nothing here."
+      },
+      "noDateText": {
+        "label": "No date"
+      },
+      "typesFilterText": {
+        "label": "Type"
+      },
+      "listsFilterText": {
+        "label": "List"
+      },
+      "storesFilterText": {
+        "label": "Store"
+      },
+      "categoriesFilterText": {
+        "label": "Category"
+      },
+      "tagsFilterText": {
+        "label": "Tag"
+      },
+      "prioritiesFilterText": {
+        "label": "Priority"
+      },
+      "flaggedFilterText": {
+        "label": "Flagged"
+      },
+      "countMessage": {
+        "one": "1 item",
+        "other": "${count} items"
+      }
+    },
+    "reminderDetails": {
+      "headingText": {
+        "label": "Reminder"
+      },
+      "titleField": {
+        "label": "Title"
+      },
+      "dueChip": {
+        "label": "%{if ${due}}Due ${due}%{else}No due date%{endif}",
+        "deleteButtonTooltipMessage": "Clear due date"
+      },
+      "timeChip": {
+        "label": "%{if ${time}}At ${time}%{else}Add a time%{endif}"
+      },
+      "prioritySelect": {
+        "label": "Priority"
+      },
+      "flagSwitch": {
+        "label": "Flagged"
+      },
+      "remindersText": {
+        "label": "Reminders"
+      },
+      "reminderEntryText": {
+        "label": "${day}, ${time}"
+      },
+      "removeReminderIconButton": {
+        "tooltip": "Remove this reminder"
+      },
+      "addReminderButton": {
+        "label": "Add reminder…"
+      },
+      "repeatSelect": {
+        "label": "Repeat"
+      },
+      "remindSelect": {
+        "label": "Remind me"
+      },
+      "repeatNoneText": {
+        "label": "Never"
+      },
+      "repeatDailyText": {
+        "label": "Daily"
+      },
+      "repeatWeeklyText": {
+        "label": "Weekly"
+      },
+      "repeatMonthlyText": {
+        "label": "Monthly"
+      },
+      "repeatYearlyText": {
+        "label": "Yearly"
+      },
+      "remindStateText": {
+        "label": "Next: ${next} · reminded ${count} times"
+      },
+      "subtasksText": {
+        "label": "Subtasks"
+      },
+      "subtaskCheckbox": {
+        "semanticLabel": "Subtask done"
+      },
+      "removeSubtaskIconButton": {
+        "tooltip": "Remove this subtask"
+      },
+      "subtaskField": {
+        "label": "Add a subtask"
+      },
+      "descriptionField": {
+        "label": "Notes"
+      },
+      "linksText": {
+        "label": "Links"
+      },
+      "removeLinkIconButton": {
+        "tooltip": "Remove this link"
+      },
+      "linkField": {
+        "label": "Add a link (#id or document#id)"
+      },
+      "closeButton": {
+        "label": "Close"
+      },
+      "saveButton": {
+        "label": "Save"
+      }
     }
   }
 }
