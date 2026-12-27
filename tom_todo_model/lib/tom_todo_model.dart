@@ -16,6 +16,7 @@ export 'src/item.dart';
 export 'src/item_issue.dart';
 export 'src/item_index.dart';
 export 'src/item_store.dart';
+export 'src/journal.dart';
 export 'src/mail_store.dart';
 export 'src/memory_store.dart';
 export 'src/todo.dart';

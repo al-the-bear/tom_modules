@@ -118,6 +118,21 @@ It depends on `tom_query` (the index contract) and reaches no `dart:io` and no F
 file, and reading and writing the file is the application's. A browser build
 can use it.
 
+## Journal entries
+
+A journal entry is a light item filed in a journal by a membership whose
+order key is its entry date (webwork D8 §11.4): `tomNewJournalEntry` makes
+one, `tomFileInJournal` files an item (again: a new date), `tomEntryDate`
+reads the date per journal, `tomJournalEntries` lists a journal's entries
+newest first, `tomJournalDay` names the day they are grouped under.
+Removing an entry from a journal removes one membership
+(`tomRemoveFromJournal`); a deleted journal's memberships go with
+`tomRemoveJournalMemberships`. Memberships travel with the item, so a moved
+entry keeps its journals; across documents `tomRebaseMemberships` rewrites
+same-document references. **Move to todo** (`tomMoveEntryToTodo`) gives the
+item the `todo` type and `not-started` in place and is one way: no journal
+rule takes the type away (`tomIsMigratedEntry`).
+
 ## How items ring and repeat
 
 `todo_reminders.dart` holds the reminder and repetition rules every item

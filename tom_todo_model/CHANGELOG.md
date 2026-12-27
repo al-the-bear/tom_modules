@@ -1,5 +1,20 @@
 # Changelog
 
+## 8.2.0
+
+- **Journal entries** (webwork 07_woneb8, D8 §11.4, D1 §7.9;
+  `journal.dart`): an entry is a light item whose membership in a journal
+  carries its entry date (`tomNewJournalEntry`, `tomFileInJournal`,
+  `tomEntryDate`, per journal and editable); removing it from a journal
+  removes one membership (`tomRemoveFromJournal`, and
+  `tomRemoveJournalMemberships` for a deleted journal); a move across
+  documents keeps its journals (`tomRebaseMemberships`); "Move to todo" is
+  one way (`tomMoveEntryToTodo`: the `todo` type and `not-started` in place,
+  `tomIsMigratedEntry`); a journal's entries newest or oldest first
+  (`tomJournalEntries`), grouped by local day (`tomJournalDay`); journal
+  references from the same or another document (`tomJournalRef`,
+  `tomJournalNames`).
+
 ## 8.1.0
 
 - **How items ring and repeat** (webwork 07_woneb6, D8 §11.2; the rules shared
