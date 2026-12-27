@@ -134,9 +134,15 @@ class TomTodoFileEditor extends TomStatefulWidget {
     this.readOnlyTooltip,
     this.agentOffers,
     this.references,
+    this.onControllerChanged,
   });
 
   final TomTodoFileEditorHost host;
+
+  /// Told of the editor's controller when it makes one, and of null when it
+  /// lets it go: a host hands the controller's `store` to its other views of
+  /// the file's items, so an edit there is an edit of this session.
+  final ValueChanged<TomTodoFileController?>? onControllerChanged;
 
   /// Where the records of the file's reference entries are read: a pointer
   /// to a todo of another quest is shown as its record (title, status,
@@ -229,6 +235,7 @@ class _TodoFileEditorState extends TomState<TomTodoFileEditor> {
       session.beforeSave = _beforeSave;
       _controller!.addListener(_resolveReferences);
       _refsText = null;
+      widget.onControllerChanged?.call(_controller);
     }
     _controller!.readOnly = widget.readOnly;
     _resolveReferences();
@@ -247,6 +254,7 @@ class _TodoFileEditorState extends TomState<TomTodoFileEditor> {
     if (controller != null && controller.session.beforeSave == _beforeSave) {
       controller.session.beforeSave = null;
     }
+    if (controller != null) widget.onControllerChanged?.call(null);
     controller?.dispose();
     _query.dispose();
     for (final c in _titles.values) {
@@ -745,10 +753,10 @@ class _TodoFileEditorState extends TomState<TomTodoFileEditor> {
         readOnlyTooltip: _lockedTooltip,
         controller: title,
         focusNode: focus,
-        onToggleDone: () => controller.toggleDone(entry.index),
+        onToggleDone: () => unawaited(controller.toggleDone(entry.index)),
         onCommitTitle: (text) {
           if (text.trim() != todo.headline) {
-            controller.retitle(entry.index, text);
+            unawaited(controller.retitle(entry.index, text));
           }
         },
         onDetails: () => unawaited(_details(context, controller, file, entry)),
@@ -1090,7 +1098,7 @@ class _TodoFileEditorState extends TomState<TomTodoFileEditor> {
     if (edited == null || readOnly || !mounted) return;
     final current = controller.file?.entryFor(entry.id);
     if (current == null) return;
-    controller.write(
+    await controller.write(
       current.index,
       edited,
       texts.text('history.editIdMessage.text', params: {'id': entry.id}),
@@ -1204,7 +1212,7 @@ class _TodoFileEditorState extends TomState<TomTodoFileEditor> {
       (context) => _AddTodoDialog(controller: controller, folderIds: ids),
     );
     if (todo == null || !mounted) return;
-    controller.add(todo);
+    await controller.add(todo);
     setState(() {
       _selected = todo.id;
       _clearFilters();

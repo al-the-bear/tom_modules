@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.9.0
+
+- **The todo-file editor writes its todos through `TomTodoFileStore`**
+  (webwork 07_woneb5, D36 §7.2): `TomTodoFileController.store` is a
+  `TomTodoFileStore` over the file's session (`TomSessionTodoFileText`, each
+  write one session edit under its history label, `history.storeEditMessage`
+  for a write another view makes). A status, a title, the details and an
+  added todo are store writes, spliced with the layout kept; the store
+  reports edits made outside it (an undo, the source) through `watch`.
+  `TomTodoFileEditor.onControllerChanged` hands the controller to the host,
+  which gives its store to the other views of the file's items (Webwork's
+  Todos area), so an edit there is an edit of the same session.
+- **Breaking:** `TomTodoFileController.write`, `toggleDone`, `retitle` and
+  `add` return a `Future<void>` that completes once the session holds the
+  edit.
+- `tomTodoStatusText` is exported.
+
 ## 0.8.0
 
 - **The generic item view** (webwork 07_woneb1, D2 §2.6): `TomGenericItemView`

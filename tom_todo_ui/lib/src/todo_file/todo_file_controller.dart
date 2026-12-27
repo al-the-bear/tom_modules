@@ -5,6 +5,13 @@
 /// turns each gesture — a status, a title, the details, an added todo, a
 /// move, a header key, an archive — into one text edit with one label, which
 /// is one entry in the file's history.
+///
+/// **Its todos are written through [store]**, a `TomTodoFileStore` over the
+/// session ([TomSessionTodoFileText]): a status, a title, the details and an
+/// added todo are one `write` of the item, spliced into the text with the
+/// layout kept. A host hands the same store to the other views of the file's
+/// items (Webwork's Todos area), so an edit made there and one made here are
+/// the same edit of the same session.
 library;
 
 import 'package:tom_basics/utilities.dart';
@@ -38,6 +45,33 @@ class TomTodoFileController extends ChangeNotifier {
        author = author ?? _noAuthor {
     session.addListener(_onSession);
     _onSession();
+  }
+
+  /// The session's text as a todo file's text: what [store] reads and
+  /// writes.
+  late final TomSessionTodoFileText _text = TomSessionTodoFileText(
+    session,
+    defaultLabel: () => texts.text('history.storeEditMessage.text'),
+  );
+
+  /// The file's items as a store (D2 §2.4, D36 §7.2): every item write of
+  /// this controller goes through it, and so may another view's.
+  late final TomTodoFileStore store = TomTodoFileStore(
+    storeId: session.path,
+    text: _text,
+    readOnly: false,
+  );
+
+  /// This controller's item writes, one after the other, each with its own
+  /// history label.
+  Future<void> _writes = Future.value();
+
+  Future<void> _storeWrite(TomItem item, String label) {
+    final done = _writes.then(
+      (_) => _text.labelled(label, () => store.write(item)),
+    );
+    _writes = done.then((_) {}, onError: (_) {});
+    return done.then((_) {});
   }
 
   final ForgeFileSession session;
@@ -100,6 +134,9 @@ class TomTodoFileController extends ChangeNotifier {
     }
     notifyListeners();
     unawaited(_validate(text));
+    // The store reports what changed outside it (an undo, the source edited,
+    // a move) to the other views of the file's items.
+    unawaited(store.refresh());
   }
 
   Future<void> _validate(String text) async {
@@ -133,13 +170,16 @@ class TomTodoFileController extends ChangeNotifier {
   /// A reference entry (a pointer to a todo of another quest) is never
   /// written: its record lives in its own quest, and the pointer stays as
   /// it is written ([isPointer]).
-  void write(int index, TomItem edited, String label) {
+  ///
+  /// Through [store]: the returned future completes once the session holds
+  /// the edit.
+  Future<void> write(int index, TomItem edited, String label) async {
     if (readOnly) return;
     final file = _file!;
     final before = file.entries[index].item!;
     if (before.isPointer || before == edited) return;
     final stamped = edited.copy()..updated = today;
-    session.edit(file.withItem(index, stamped), label);
+    await _storeWrite(stamped, label);
   }
 
   /// Whether todo [index] is a reference entry: shown as its record, never
@@ -149,7 +189,7 @@ class TomTodoFileController extends ChangeNotifier {
   /// Checks or unchecks todo [index].
   /// Completing records the date and [author] as the completer; reopening
   /// clears both.
-  void toggleDone(int index) {
+  Future<void> toggleDone(int index) {
     final todo = _file!.entries[index].item!.copy()
       ..changeStatus(
         _file!.entries[index].item!.isDone
@@ -158,7 +198,7 @@ class TomTodoFileController extends ChangeNotifier {
         on: today,
         by: author(),
       );
-    write(
+    return write(
       index,
       todo,
       texts.text(
@@ -172,9 +212,9 @@ class TomTodoFileController extends ChangeNotifier {
   }
 
   /// Retitles todo [index].
-  void retitle(int index, String title) {
+  Future<void> retitle(int index, String title) {
     final todo = _file!.entries[index].item!.copy()..headline = title.trim();
-    write(
+    return write(
       index,
       todo,
       texts.text('history.retitleMessage.text', params: {'id': todo.id}),
@@ -182,7 +222,7 @@ class TomTodoFileController extends ChangeNotifier {
   }
 
   /// Appends [todo]. Its id must be new to the file.
-  void add(TomItem todo) {
+  Future<void> add(TomItem todo) async {
     if (readOnly) return;
     final file = _file!;
     if (file.entryFor(todo.id) != null) {
@@ -195,8 +235,8 @@ class TomTodoFileController extends ChangeNotifier {
         on: todo.created ?? today,
         author: todo.author ?? author(),
       );
-    session.edit(
-      file.withInserted(created),
+    await _storeWrite(
+      created,
       texts.text('history.addIdMessage.text', params: {'id': todo.id}),
     );
   }
@@ -311,6 +351,40 @@ class TomTodoFileController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     session.removeListener(_onSession);
+    unawaited(store.dispose());
     super.dispose();
   }
+}
+
+/// A todo file's text held by a [ForgeFileSession]: what [TomTodoFileStore]
+/// reads and writes when the file is open in an editor. A write is one edit
+/// of the session, one entry in its history, under the label the writer
+/// named ([labelled]) or [defaultLabel] for a writer that named none (another
+/// view of the items).
+class TomSessionTodoFileText implements TomTodoFileText {
+  TomSessionTodoFileText(this.session, {required this.defaultLabel});
+
+  final ForgeFileSession session;
+
+  /// The history label of a write nobody labelled.
+  final String Function() defaultLabel;
+
+  String? _label;
+
+  /// Runs [write] with its session edit labelled [label].
+  Future<T> labelled<T>(String label, Future<T> Function() write) async {
+    _label = label;
+    try {
+      return await write();
+    } finally {
+      _label = null;
+    }
+  }
+
+  @override
+  Future<String> read() async => session.text;
+
+  @override
+  Future<void> write(String text) async =>
+      session.edit(text, _label ?? defaultLabel());
 }

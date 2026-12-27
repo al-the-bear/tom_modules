@@ -239,6 +239,9 @@
       },
       "editSourceMessage": {
         "text": "Edit ${name}"
+      },
+      "storeEditMessage": {
+        "text": "Edit a todo from another view"
       }
     },
     "details": {

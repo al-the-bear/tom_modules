@@ -281,12 +281,12 @@ void main() {
     );
     addTearDown(controller.dispose);
     expect(controller.isPointer(0), isTrue);
-    controller.toggleDone(0);
-    controller.retitle(0, 'Renamed here');
+    await controller.toggleDone(0);
+    await controller.retitle(0, 'Renamed here');
     expect(session.text, _garden);
 
     // An edit of the file's own todo and back: the pointers round-trip.
-    controller.retitle(2, 'Plant the north beds');
+    await controller.retitle(2, 'Plant the north beds');
     expect(session.text, isNot(_garden));
     // Only the retitled todo changed: the pointers stand as written.
     expect(

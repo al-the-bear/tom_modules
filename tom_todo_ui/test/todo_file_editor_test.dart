@@ -323,10 +323,12 @@ void main() {
     )..readOnly = true;
     addTearDown(controller.dispose);
     expect(controller.editable, isFalse);
+    await tester.runAsync(() async {
+      await controller.toggleDone(0);
+      await controller.retitle(0, 'Renamed');
+      await controller.add(TomItem(id: 'gx4_ajka-new', headline: 'New'));
+    });
     controller
-      ..toggleDone(0)
-      ..retitle(0, 'Renamed')
-      ..add(TomItem(id: 'gx4_ajka-new', headline: 'New'))
       ..insertMany([TomItem(id: 'gx5_ajka-new', headline: 'New')], 'Paste')
       ..removeMany({'gx1_ajka-plant'}, 'Cut')
       ..move(0, 1)
