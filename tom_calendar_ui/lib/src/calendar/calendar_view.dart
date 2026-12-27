@@ -119,7 +119,13 @@ class TomCalendarView extends TomStatefulWidget {
     this.clock = CalendarClock.system,
     this.newAppointmentId,
     this.controller,
+    this.focusedDay,
   });
+
+  /// The day the grid shows and selects, a date in [clock]'s frame; null:
+  /// today. A host with a date picker of its own moves the grid with it:
+  /// another date given later moves the grid there.
+  final DateTime? focusedDay;
 
   /// The least height the view fills. A bounded height below it is treated as
   /// no bound: the view takes its natural height inside a scroll view, since
@@ -205,7 +211,7 @@ class _TomCalendarViewState extends TomCalendarViewState {
     super.initState();
     // The grid's days are calendar days the user reads, so they are held as
     // dates in the clock's frame. Stored instants stay UTC.
-    final today = widget.clock.today();
+    final today = widget.focusedDay ?? widget.clock.today();
     _focusedDay = DateTime(today.year, today.month, today.day);
     _selectedDay = _focusedDay;
     widget.controller?._state = this;
@@ -214,6 +220,11 @@ class _TomCalendarViewState extends TomCalendarViewState {
   @override
   void didUpdateWidget(TomCalendarView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final day = widget.focusedDay;
+    if (day != null && !DateUtils.isSameDay(day, oldWidget.focusedDay)) {
+      _focusedDay = DateTime(day.year, day.month, day.day);
+      _selectedDay = _focusedDay;
+    }
     if (!identical(oldWidget.controller, widget.controller)) {
       if (identical(oldWidget.controller?._state, this)) {
         oldWidget.controller!._state = null;

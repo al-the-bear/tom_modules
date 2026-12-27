@@ -24,6 +24,21 @@
       },
       "customRecurrenceIcon": {
         "semanticLabel": "Custom recurrence"
+      },
+      "noAppointmentsText": {
+        "label": "Nothing on this day."
+      },
+      "agendaEmptyText": {
+        "label": "Nothing in the next ${days} days."
+      },
+      "calendarModeButton": {
+        "label": "Calendar"
+      },
+      "dayModeButton": {
+        "label": "Day"
+      },
+      "agendaModeButton": {
+        "label": "Agenda"
       }
     },
     "occurrence": {

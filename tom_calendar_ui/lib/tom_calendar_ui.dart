@@ -5,6 +5,7 @@
 library;
 
 export 'src/calendar/alerts_field.dart';
+export 'src/calendar/calendar_agenda.dart';
 export 'src/calendar/appointment_editor.dart';
 export 'src/calendar/calendar_event_key.dart';
 export 'src/calendar/calendar_theme.dart';

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+- **The day view, the agenda and the browser** (webwork 07_woneb9, D9 §5):
+  `TomCalendarDayView` (a day's occurrences, all-day first, then by start),
+  `TomCalendarAgenda` (the days from a date on that have occurrences, under
+  their headings), and `TomCalendarBrowser`, a read-only calendar switching
+  between the month and week grid, the day and the agenda. Opening an
+  occurrence is the host's. `tomSortedOccurrences`, `tomCalendarDayHeading`.
+- `TomCalendarView.focusedDay`: a host's date picker moves the grid and its
+  selected day.
+
 ## 0.4.0
 
 - `TomAlertsField` edits an appointment's alerts (webwork 06_woneb16): a

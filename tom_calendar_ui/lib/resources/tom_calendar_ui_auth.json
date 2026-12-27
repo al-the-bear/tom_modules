@@ -10,7 +10,10 @@
       "monthButton": {},
       "twoWeeksButton": {},
       "weekButton": {},
-      "customRecurrenceChip": {}
+      "customRecurrenceChip": {},
+      "calendarModeButton": {},
+      "dayModeButton": {},
+      "agendaModeButton": {}
     },
     "occurrence": {
       "tags": [

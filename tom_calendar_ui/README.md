@@ -32,3 +32,12 @@ Flutter, `tom_calendar_model`, `table_calendar`, `intl` (the grid's month and we
 ## Tests
 
 `flutter test` from this folder.
+
+## Day view, agenda and browser
+
+`TomCalendarDayView` lists one day's occurrences, `TomCalendarAgenda` the
+days from a date on that have some, and `TomCalendarBrowser` switches a
+read-only calendar between the grid (`TomCalendarView`), the day and the
+agenda, all over the host's `occurrencesOn`; a host's date picker moves them
+(`TomCalendarView.focusedDay`, `TomCalendarBrowser.day`). Opening an
+occurrence is the host's (`onOpen`).
