@@ -25,6 +25,7 @@ export 'src/todo_file_name.dart';
 export 'src/todo_ids.dart';
 export 'src/todo_release.dart';
 export 'src/todo_relocation.dart';
+export 'src/todo_reminders.dart';
 export 'src/todo_repeat.dart';
 export 'src/todo_resolver.dart';
 export 'src/todo_resource.dart';

@@ -1,0 +1,9 @@
+# Reminder examples, shared with the VS Code extension (D8 §11.2,
+# quest_todos.md § Reminders): both read and write these fields alike.
+todos:
+  - id: rx1_alzx-water
+    title: Water the plants
+    status: not-started
+    due: 2026-12-26
+    reminders:
+      - at: 2026-12-27T08:00Z

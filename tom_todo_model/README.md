@@ -118,6 +118,19 @@ It depends on `tom_query` (the index contract) and reaches no `dart:io` and no F
 file, and reading and writing the file is the application's. A browser build
 can use it.
 
+## How items ring and repeat
+
+`todo_reminders.dart` holds the reminder and repetition rules every item
+follows, whatever its types (Webwork D8 §11.2; the same rules as the VS Code
+extension's): `tomRingAt` answers what an item has due at a moment — its
+`due` at a default time the application passes in, its `remind` schedule, its
+`reminders` entries — as one `TomRing`; `tomRecordRing`, `tomSnooze` and
+`tomDismiss` are the edits a ring and its actions make; `tomComplete` applies
+a repetition (`next_repeat`, `repeat_count`, the due date and reminders
+moved, subtasks reopened) and `tomReturnWhenDue` brings a waiting item back;
+`tomNearestRings` gives the nearest moments for a platform that schedules a
+bounded number of notifications. Times are the device's local time.
+
 ## The release model
 
 The keys products, releases and processes need, all optional. In the flat

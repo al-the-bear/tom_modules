@@ -1,5 +1,28 @@
 # Changelog
 
+## 8.1.0
+
+- **How items ring and repeat** (webwork 07_woneb6, D8 §11.2; the rules shared
+  with the VS Code extension): `todo_reminders.dart`. `tomRingAt` answers what
+  an item has due at a moment — its `due` at a default time passed in
+  (`tomDefaultReminderTime`, 09:00), its `remind` schedule's `next_remind`,
+  its `reminders` entries (`at`, or `before` relative to `due` and its `time`,
+  not before `snoozed_until`, not once `acknowledged`) — as one `TomRing`;
+  done, cancelled and `waiting-for-repeat` items ring nothing
+  (`tomRingsAtAll`); `tomIsOverdue`. `tomRecordRing` writes what a ring
+  records (`due_reminded`, `acknowledged`, the schedule advanced),
+  `tomDismiss`, `tomSnooze` with `tomSnoozeMoment` (5 min, 1 h, tomorrow, a
+  time). `tomComplete` applies a repetition (`next_repeat`, `repeat_count`,
+  the due date and `at` entries moved by `tomMoveWithRepeat`, acknowledgement
+  and snooze cleared, subtasks reopened; `count` and `until` end it as
+  completed; a manual rule waits for `tomRepeatByHand`) and can complete the
+  open subtasks (`tomOpenSubtasks`); `tomReturnWhenDue` releases a waiting
+  item, its schedule starting again (`tomFirstRemind`); `tomSettleGroup`, a
+  workspace group todo's own rule. `TomTodoRepeatSchedule.nextAfter` names a
+  rule's next moment. `tomUpcomingRings` and `tomNearestRings` (the nearest 64
+  for a platform that schedules that many). `tomFormatMoment`,
+  `tomParseMoment`, `tomAcknowledgedStamp`, `tomReminderEntryMoment`.
+
 ## 8.0.1
 
 - A finished group (completed or cancelled) may hold no members. A release
