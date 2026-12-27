@@ -33,6 +33,7 @@ import 'package:yaml/yaml.dart' as yaml;
 import '../todo/todo_agent.dart' show tomTodoUiScopeFor;
 import 'item_field_labels.dart';
 import 'item_fields.dart';
+import 'person_offers.dart';
 
 /// Every field of [item] as a group, editable as [home] allows.
 class TomGenericItemView extends TomStatefulWidget {
@@ -43,6 +44,7 @@ class TomGenericItemView extends TomStatefulWidget {
     required this.onChanged,
     this.typeContext = const TomItemTypeContext(),
     this.concealValues = false,
+    this.peopleOffers = const [],
   });
 
   /// The item shown. Never mutated: the view edits a copy.
@@ -59,6 +61,10 @@ class TomGenericItemView extends TomStatefulWidget {
 
   /// A password item (S9): no value is shown, nothing is edited.
   final bool concealValues;
+
+  /// The people `assignees` and `people` offer (the host's contacts): with
+  /// any, each of the two fields gets Add person.
+  final List<TomPersonOffer> peopleOffers;
 
   @override
   TomScope get constructionScope => tomTodoUiScopeFor(super.constructionScope);
@@ -178,6 +184,22 @@ class _TomGenericItemViewState extends TomState<TomGenericItemView> {
       return;
     }
     _set(key, value);
+  }
+
+  /// Adds a person the user picks from the host's offers to [key]
+  /// (`assignees` or `people`), and shows the new value in its field.
+  Future<void> _addPerson(String key) async {
+    final choice = await showTomPersonPicker(
+      context,
+      offers: widget.peopleOffers,
+      withRole: key == 'people',
+    );
+    if (choice == null || !mounted) return;
+    final value = tomAddPerson(key, _map[key], choice.offer, role: choice.role);
+    _set(key, value);
+    if (!_errors.containsKey(key)) {
+      _controllers[key]?.text = _textOf(TomItemFieldKind.structured, value);
+    }
   }
 
   static String _textOf(TomItemFieldKind kind, Object? value) {
@@ -575,7 +597,7 @@ class _TomGenericItemViewState extends TomState<TomGenericItemView> {
             effective == TomItemFieldKind.text ||
             effective == TomItemFieldKind.list ||
             effective == TomItemFieldKind.structured;
-        return Padding(
+        final textField = Padding(
           key: fieldKey,
           padding: const EdgeInsets.only(bottom: 8),
           child: TextField(
@@ -602,6 +624,25 @@ class _TomGenericItemViewState extends TomState<TomGenericItemView> {
             onChanged: (text) => _edited(key, effective, text),
           ),
         );
+        if (enabled &&
+            widget.peopleOffers.isNotEmpty &&
+            (key == 'assignees' || key == 'people')) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              textField,
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TomTextButton(
+                  key: ValueKey('item-add-person-$key'),
+                  tomId: 'generic.addPersonButton',
+                  onPressed: () => _addPerson(key),
+                ),
+              ),
+            ],
+          );
+        }
+        return textField;
     }
   }
 }
@@ -615,6 +656,7 @@ Future<TomItem?> showTomGenericItemView(
   required TomItemHomeCapabilities home,
   TomItemTypeContext typeContext = const TomItemTypeContext(),
   bool concealValues = false,
+  List<TomPersonOffer> peopleOffers = const [],
   TomScope? scope,
 }) {
   final uiScope = tomTodoUiScopeFor(scope ?? TomScope.current);
@@ -628,6 +670,7 @@ Future<TomItem?> showTomGenericItemView(
           home: home,
           typeContext: typeContext,
           concealValues: concealValues,
+          peopleOffers: peopleOffers,
         ),
       ),
     ),
@@ -640,12 +683,14 @@ class _GenericItemDialog extends TomStatefulWidget {
     required this.home,
     required this.typeContext,
     required this.concealValues,
+    required this.peopleOffers,
   });
 
   final TomItem item;
   final TomItemHomeCapabilities home;
   final TomItemTypeContext typeContext;
   final bool concealValues;
+  final List<TomPersonOffer> peopleOffers;
 
   @override
   TomScope get constructionScope => tomTodoUiScopeFor(super.constructionScope);
@@ -668,6 +713,7 @@ class _GenericItemDialogState extends TomState<_GenericItemDialog> {
         home: widget.home,
         typeContext: widget.typeContext,
         concealValues: widget.concealValues,
+        peopleOffers: widget.peopleOffers,
         onChanged: (item) => setState(() => _edited = item),
       ),
     );

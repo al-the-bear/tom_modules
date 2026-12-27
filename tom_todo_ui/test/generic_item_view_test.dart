@@ -17,7 +17,10 @@
 /// - G7: a read-only home disables everything; a password item shows no
 ///   values;
 /// - G8: graded read, nothing is edited; graded none, it is not built; the
-///   dialog's Save answers the edited copy, Cancel null.
+///   dialog's Save answers the edited copy, Cancel null;
+/// - G9: with the host's people offers, `assignees` and `people` get Add
+///   person: the picked contact is stored with its address and reference,
+///   in the chosen role, once; without offers there is no Add person.
 library;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -46,6 +49,7 @@ Future<List<TomItem>> _pump(
   TomItemHomeCapabilities? home,
   bool conceal = false,
   TomItemTypeContext typeContext = const TomItemTypeContext(),
+  List<TomPersonOffer> offers = const [],
 }) async {
   tester.view.physicalSize = const Size(900, 8000);
   tester.view.devicePixelRatio = 1;
@@ -61,6 +65,7 @@ Future<List<TomItem>> _pump(
             home: home ?? _document,
             concealValues: conceal,
             typeContext: typeContext,
+            peopleOffers: offers,
             onChanged: changes.add,
           ),
         ),
@@ -404,5 +409,94 @@ void main() {
     await tester.pumpAndSettle();
     expect(done, isTrue);
     expect(answered, isNull);
+  });
+
+  test('G9a: tomAddPerson adds once, by contact, else by address; from is '
+      'replaced', () {
+    const ada = TomPersonOffer(
+      name: 'Ada',
+      address: 'ada@example.org',
+      contact: 'contacts.webwork.kdbx#urn:uuid:ada',
+    );
+    const bob = TomPersonOffer(name: 'Bob', address: 'bob@example.org');
+    var assignees = tomAddPerson('assignees', null, ada);
+    assignees = tomAddPerson('assignees', assignees, ada);
+    assignees = tomAddPerson('assignees', assignees, bob);
+    assignees = tomAddPerson('assignees', assignees, bob);
+    expect(assignees, [
+      {
+        'address': 'ada@example.org',
+        'name': 'Ada',
+        'contact': 'contacts.webwork.kdbx#urn:uuid:ada',
+      },
+      {'address': 'bob@example.org', 'name': 'Bob'},
+    ]);
+    var people = tomAddPerson('people', null, ada, role: 'cc');
+    people = tomAddPerson('people', people, bob, role: 'from');
+    people = tomAddPerson('people', people, ada, role: 'from');
+    expect(people, {
+      'cc': [ada.itemAddress.toMap()],
+      'from': ada.itemAddress.toMap(),
+    });
+  });
+
+  testWidgets('G9: Add person stores the picked contact in its role', (
+    tester,
+  ) async {
+    const offers = [
+      TomPersonOffer(
+        name: 'Ada Lovelace',
+        address: 'ada@example.org',
+        contact: '#urn:uuid:ada',
+        detail: 'Analytical Engines',
+      ),
+      TomPersonOffer(name: 'Bob Builder', address: 'bob@example.org'),
+    ];
+    final changes = await _pump(tester, offers: offers);
+    await tester.tap(find.byKey(const ValueKey('item-add-person-assignees')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const Key('tom-person-picker-search')),
+        matching: find.byType(TextField),
+      ),
+      'engines',
+    );
+    await tester.pump();
+    expect(find.text('Bob Builder'), findsNothing);
+    await tester.tap(find.text('Ada Lovelace'));
+    await tester.pumpAndSettle();
+    expect(changes.last.assignees.single.contact, '#urn:uuid:ada');
+    expect(_textField(tester, 'assignees').controller!.text, contains('ada@'));
+
+    await tester.tap(find.byKey(const ValueKey('item-add-people')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('item-add-person-people')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('tom-person-picker-role-cc')));
+    await tester.pump();
+    await tester.tap(find.text('Bob Builder'));
+    await tester.pumpAndSettle();
+    expect(changes.last.people?.cc.single.address, 'bob@example.org');
+  });
+
+  testWidgets('G9b: without offers, or graded none, there is no Add person', (
+    tester,
+  ) async {
+    await _pump(tester);
+    expect(
+      find.byKey(const ValueKey('item-add-person-assignees')),
+      findsNothing,
+    );
+    await withAuthGrades(
+      {'tom_todo_ui.generic.addPersonButton': TomAuthState.none},
+      () async {
+        await _pump(
+          tester,
+          offers: const [TomPersonOffer(name: 'Ada', address: 'a@b')],
+        );
+        expect(find.text('Add person…'), findsNothing);
+      },
+    );
   });
 }

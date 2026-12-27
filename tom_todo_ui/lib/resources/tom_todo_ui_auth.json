@@ -431,6 +431,11 @@
           "edit"
         ]
       },
+      "addPersonButton": {
+        "tags": [
+          "edit"
+        ]
+      },
       "cancelButton": {},
       "saveButton": {
         "tags": [
@@ -626,6 +631,31 @@
           "edit"
         ]
       }
+    },
+    "personPicker": {
+      "pickDialog": {},
+      "searchField": {},
+      "toChip": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "ccChip": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "bccChip": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "fromChip": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "cancelButton": {}
     }
   }
 }

@@ -9,6 +9,7 @@ export 'src/checklist/checklist_edit.dart';
 export 'src/item/generic_item_view.dart';
 export 'src/item/item_field_labels.dart';
 export 'src/item/item_fields.dart';
+export 'src/item/person_offers.dart';
 export 'src/checklist/todo_checklist.dart';
 export 'src/checklist/todo_referrer.dart';
 export 'src/checklist/todo_transfer_bar.dart';

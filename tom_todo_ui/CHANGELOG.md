@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.0
+
+- **People offers** (webwork 07_woneb10, D41 §5): `TomGenericItemView` and
+  `showTomGenericItemView` take `peopleOffers` (`TomPersonOffer`: a name, the
+  address stored and the contact reference `[<contacts document>]#<UID>`);
+  with any, `assignees` and `people` get *Add person*, a picker searching the
+  offers that, for `people`, chooses the role (to, cc, bcc, from). The picked
+  person is stored once (`tomAddPerson`), and the field's YAML shows it.
+  Texts and elements in `generic.addPersonButton` and `personPicker`.
+
 ## 0.12.0
 
 - **The journal view** (webwork 07_woneb8, D8 §11.4): `TomJournalView`

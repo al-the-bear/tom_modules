@@ -1184,6 +1184,9 @@
       "addExtensionButton": {
         "label": "Add ${extension}"
       },
+      "addPersonButton": {
+        "label": "Add person…"
+      },
       "cancelButton": {
         "label": "Cancel"
       },
@@ -1488,6 +1491,32 @@
       },
       "saveButton": {
         "label": "Save"
+      }
+    },
+    "personPicker": {
+      "pickDialog": {
+        "title": "Add a person"
+      },
+      "searchField": {
+        "label": "Search name or address"
+      },
+      "toChip": {
+        "label": "To"
+      },
+      "ccChip": {
+        "label": "Cc"
+      },
+      "bccChip": {
+        "label": "Bcc"
+      },
+      "fromChip": {
+        "label": "From"
+      },
+      "emptyText": {
+        "label": "No contact matches."
+      },
+      "cancelButton": {
+        "label": "Cancel"
       }
     }
   }
