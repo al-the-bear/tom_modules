@@ -77,13 +77,13 @@ owner), the password to modify was not given, or LibreOffice reports
   password-protected DOCX. It skips itself where LibreOffice or the tom_forge
   sample set is missing; `-x libreoffice` leaves it out.
 
-The binaries layer holds the built helper with its trampoline beside it
+The binaries layer holds the built helper with its trampoline
 (`buildkit :compiler` on each platform):
 
 | Platform | Files in `tom_binaries/tom/<platform>/` |
 | --- | --- |
 | `darwin-arm64` | `tom_office_host`, `libtom_office_host_lok.dylib` |
-| `linux-x64` | `tom_office_host`, `libtom_office_host_lok.so` |
+| `linux-x64` | `tom_office_host` (a link to `tom_office_host.bundle/bin/tom_office_host`), `tom_office_host.bundle/lib/` with `libdartaottom_office_host.so` and `libtom_office_host_lok.so` |
 | `win32-x64` | `tom_office_host.exe`, `tom_office_host_lok.dll` |
 
 Linux arm64 is not supported. On Windows every LibreOfficeKit call runs on

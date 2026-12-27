@@ -183,8 +183,22 @@ dart run tool/install_helper.dart   # copies into $TOM_BINARY_PATH/<platform>/, 
 
 `buildkit :compiler` runs both (the `compiler:` pipeline for `linux-x64` and
 `win32-x64`). `tool/install_helper.dart` is Dart so that the step runs the
-same on Windows; it writes `.<name>.new` and renames it into place, then runs
-`tool/check_hello.dart --beside`.
+same on Windows; it installs with `tool/install_bundle.dart`, writing every
+file under a new name and renaming it into place, fails when a file of the
+bundle is left out or differs, then runs `tool/check_hello.dart`:
+
+- **Windows:** flattened, `tom_office_host.exe` and `tom_office_host_lok.dll`
+  side by side; the check runs with `--beside`.
+- **Linux:** since Dart 3.14 `bin/tom_office_host` is a launcher and the
+  program is `lib/libdartaottom_office_host.so`, which the launcher loads only
+  from `../lib/` of its real folder: a flattened copy takes its first argument
+  for the program. So the bundle is kept as
+  `$TOM_BINARY_PATH/linux-x64/tom_office_host.bundle/{bin,lib}/`, and
+  `linux-x64/tom_office_host` is a symbolic link to its executable (the
+  office editor and `TomNativeBinaries` find the link; the launcher resolves
+  it). The trampoline is the build hook's code asset in the same `lib/`, so
+  the check runs without `--beside`. Files an earlier flattened install left
+  beside the link are removed.
 
 What Windows needs beyond the build:
 

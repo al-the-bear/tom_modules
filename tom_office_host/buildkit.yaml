@@ -33,9 +33,12 @@ compiler:
       files: bin/tom_office_host.dart
       platforms: [darwin-arm64]
     # Linux x64 and Windows x64, each on its own platform (bigbeast,
-    # legiondary01): the bundle copied flattened into the binaries layer
-    # and checked by tool/install_helper.dart (portable, so no shell cp/mv
-    # on Windows). Linux arm64 is not supported.
+    # legiondary01), by tool/install_helper.dart (portable, so no shell cp/mv
+    # on Windows): Windows flattened, Linux as the bundle
+    # tom_office_host.bundle/{bin,lib}/ with tom_office_host a link to its
+    # executable (Dart 3.14's launcher loads the program from ../lib/ only);
+    # it fails when a file of the bundle is left out, then checks hello.
+    # Linux arm64 is not supported.
     - pipeline:
         - shell dart build cli -t %{file}
         - shell dart run tool/install_helper.dart
