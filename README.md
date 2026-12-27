@@ -31,6 +31,7 @@ applications share, each package one purpose:
 | [`tom_credentials_ui`](tom_credentials_ui/) | Key and token prompts, the sign-in item, the platform keychain as a secret store. |
 | [`tom_sync_ui`](tom_sync_ui/) | The sync status and its indicator, the three-way merge view. |
 | [`tom_calendar_ui`](tom_calendar_ui/) | Date, time and repeat fields over `tom_calendar_model`, the appointment editor, the calendar view (month, two weeks, week, day list). |
+| [`tom_contacts_ui`](tom_contacts_ui/) | Contact widgets over `tom_contacts_model`: a contact's view and editor of the vCard properties with their types and preferences, the contact list with groups and search, the `.vcf` import review and export. Not published. |
 | [`tom_rich_text_editor`](tom_rich_text_editor/) | The rich-text editor over `appflowy_editor` (used under MPL-2.0): no history of its own, block plugins, the code and page-break blocks, the block codec with stable ids, the formatting commands and tool bar, and the Markdown file editor. Not published. |
 | [`tom_text_highlight`](tom_text_highlight/) | The one syntax-highlighting interface (`SyntaxHighlighter`, `HighlightSpan`), token themes, and light highlighters for YAML, Markdown, JSON, shell and `.env`; Flutter only. |
 | [`tom_highlight_js`](tom_highlight_js/) | Every highlight.js language (about 190, through the `highlight` package) as `tom_text_highlight` highlighters: an optional fallback an application registers for code blocks in languages beyond `tom_text_highlight`'s own. |

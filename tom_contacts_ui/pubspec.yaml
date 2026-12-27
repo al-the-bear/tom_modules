@@ -1,0 +1,35 @@
+name: tom_contacts_ui
+description: >-
+  Contact widgets over tom_contacts_model: a contact's view and its editor of
+  the vCard 4.0 properties with their types and preferences, the contact list
+  with groups and search, and the .vcf import review and export. Forge-free
+  and Webwork-free. License: BSD-3-Clause.
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_modules
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+  # The record, the .vcf codec and the import plan the widgets show.
+  tom_contacts_model: ^0.1.0
+  # Texts and authorization of the widgets, read by id under the scope they
+  # are constructed in.
+  tom_flutter_ui: ^2.0.0
+  tom_core_kernel_base: ^1.4.0
+  # A new contact's UID.
+  uuid: ^4.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  # The package's own texts installed in tests, and the coverage checks.
+  tom_resource_testing: ^0.8.2
+
+flutter:
+  uses-material-design: true
