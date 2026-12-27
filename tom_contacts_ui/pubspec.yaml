@@ -16,7 +16,8 @@ dependencies:
     sdk: flutter
   material_ui: ^1.14.0
   # The record, the .vcf codec and the import plan the widgets show.
-  tom_contacts_model: ^0.1.0
+  tom_contacts_model:
+    path: ../tom_contacts_model
   # Texts and authorization of the widgets, read by id under the scope they
   # are constructed in.
   tom_flutter_ui: ^2.0.0
