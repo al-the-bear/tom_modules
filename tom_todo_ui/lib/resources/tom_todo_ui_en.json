@@ -1409,6 +1409,86 @@
       "saveButton": {
         "label": "Save"
       }
+    },
+    "journal": {
+      "countMessage": {
+        "one": "1 entry",
+        "other": "${count} entries"
+      },
+      "newEntryIconButton": {
+        "tooltip": "New entry"
+      },
+      "quickTitleField": {
+        "label": "Title"
+      },
+      "quickTextField": {
+        "label": "Text (Markdown)"
+      },
+      "addEntryButton": {
+        "label": "Add entry"
+      },
+      "emptyText": {
+        "label": "No entries yet."
+      },
+      "noDateText": {
+        "label": "No date"
+      },
+      "showMoreButton": {
+        "label": "Show ${count} more"
+      },
+      "alsoInText": {
+        "label": "also in ${journals}"
+      },
+      "notLoadedText": {
+        "label": "Not loaded"
+      },
+      "openDocumentButton": {
+        "label": "Open"
+      },
+      "migratedText": {
+        "label": "Migrated to todo · ${status}"
+      },
+      "removeButton": {
+        "label": "Remove from journal"
+      },
+      "openAsTodoButton": {
+        "label": "Open as todo"
+      },
+      "openInTodoViewButton": {
+        "label": "Open in Todo View"
+      },
+      "entryOptionsSelect": {
+        "tooltip": "Entry options"
+      },
+      "moveToTodoMenuItem": {
+        "label": "Move to todo"
+      },
+      "editAsTodoMenuItem": {
+        "label": "Edit as todo"
+      },
+      "removeMenuItem": {
+        "label": "Remove from journal"
+      }
+    },
+    "journalEntry": {
+      "headingText": {
+        "label": "Journal entry"
+      },
+      "titleField": {
+        "label": "Title"
+      },
+      "dateChip": {
+        "label": "${day}, ${time}"
+      },
+      "textField": {
+        "label": "Text (Markdown)"
+      },
+      "closeButton": {
+        "label": "Close"
+      },
+      "saveButton": {
+        "label": "Save"
+      }
     }
   }
 }

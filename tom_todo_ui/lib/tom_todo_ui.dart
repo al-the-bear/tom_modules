@@ -19,6 +19,7 @@ export 'src/todo/todo_details.dart'
     show TomTodoCandidate, showTomTodoDetails, tomCopyTodoDetails;
 export 'src/todo/todo_copy_row.dart';
 export 'src/todo/todo_row.dart';
+export 'src/journal/journal_view.dart';
 export 'src/reminder/reminder_actions.dart';
 export 'src/reminder/reminder_editor.dart';
 export 'src/reminder/reminder_row.dart';

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.12.0
+
+- **The journal view** (webwork 07_woneb8, D8 §11.4): `TomJournalView`
+  shows a journal's entries (`TomJournalRow`) by day, each with its title,
+  its first lines (`tomJournalExcerpt`), its time and the other journals it
+  is in. It is paged ("Show more"). Its toolbar has quick add (a title and a
+  text in one go). A migrated entry is read-only and live, with "Migrated to
+  todo", its status, *Remove from journal*, *Open as todo* and *Open in Todo
+  View*. An entry of a document that is not loaded offers Open. The entry
+  menu has *Move to todo*, *Edit as todo* and *Remove from journal*.
+  `showTomJournalEntryEditor` / `TomJournalEntryEditor` edit the title, the
+  text (a plain Markdown field) and the entry date. Texts and elements in the
+  `journal` and `journalEntry` sections.
+- Takes `tom_todo_model` ^8.2.0 (journal entries).
+
 ## 0.11.0
 
 - **The Reminders area's item views** (webwork 07_woneb7, D8 §11.1–§11.3):
