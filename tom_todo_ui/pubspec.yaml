@@ -4,7 +4,7 @@ description: >-
   badges and the details editor, the checklist editor over a list of todos,
   and the editor of a *.todo.yaml file with validation, archive and delete,
   and the aggregate over a folder's todo files. License: BSD-3-Clause.
-version: 0.9.0
+version: 0.10.0
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
@@ -27,7 +27,7 @@ dependencies:
   # The file tree the aggregate walks and a relocation writes through.
   tom_file_system: ^0.2.1
   # The shared todo model and the *.todo.yaml codec.
-  tom_todo_model: ^8.0.0
+  tom_todo_model: ^8.1.0
   tom_ui_support:
     path: ../tom_ui_support
   # Texts and authorization of the checklist and the transfer bar, read by

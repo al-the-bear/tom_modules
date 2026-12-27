@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.10.0
+
+- **The reminder actions** (webwork 07_woneb6, D8 §11.2): the snooze picker
+  `showTomSnoozeDialog` (5 minutes, 1 hour, tomorrow at the default time, or
+  a time of the user's choice; answers the moment, through `tomSnoozeMoment`),
+  the question `showTomOpenSubtasksDialog` asked before a parent with open
+  subtasks completes (complete them too, leave them, cancel), and the bar
+  `TomReminderActionBar` (Complete, Snooze, Dismiss). A read-only home
+  refuses Complete and Snooze with its reason
+  (`tomReminderReadOnlyReason`); Dismiss stays. Texts and elements in the
+  `reminders` section.
+- Takes `tom_todo_model` ^8.1.0 (how items ring and repeat).
+
 ## 0.9.0
 
 - **The todo-file editor writes its todos through `TomTodoFileStore`**

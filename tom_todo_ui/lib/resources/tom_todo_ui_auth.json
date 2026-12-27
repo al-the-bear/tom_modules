@@ -437,6 +437,27 @@
           "edit"
         ]
       }
+    },
+    "reminders": {
+      "snoozeDialog": {},
+      "snoozeFiveMinutesButton": {},
+      "snoozeOneHourButton": {},
+      "snoozeTomorrowButton": {},
+      "snoozeTimeButton": {},
+      "openSubtasksDialog": {},
+      "leaveSubtasksButton": {},
+      "completeSubtasksButton": {},
+      "dismissButton": {},
+      "completeButton": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "snoozeButton": {
+        "tags": [
+          "edit"
+        ]
+      }
     }
   }
 }
