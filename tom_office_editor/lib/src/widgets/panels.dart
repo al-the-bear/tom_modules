@@ -213,6 +213,7 @@ class TomOfficePasswordPanel extends TomStatefulWidget {
     required this.name,
     required this.request,
     required this.onAnswer,
+    this.onAnswerRemembered,
   });
 
   /// The file's name.
@@ -224,6 +225,12 @@ class TomOfficePasswordPanel extends TomStatefulWidget {
   /// The answer; `null` cancels (or opens read-only, for a password to
   /// modify).
   final ValueChanged<String?> onAnswer;
+
+  /// The answer to a request with a [TomOfficePasswordRequest.place]:
+  /// the password and whether the user asked to remember it there. Without
+  /// it, [onAnswer] takes every answer and nothing is offered.
+  final void Function(String? password, {required bool remember})?
+  onAnswerRemembered;
 
   @override
   TomScope get constructionScope =>
@@ -237,10 +244,21 @@ class _TomOfficePasswordPanelState extends TomState<TomOfficePasswordPanel> {
   final _field = TextEditingController();
   late final TomTexts texts = TomTexts(widget.constructionScope);
 
+  /// Whether *Remember in this document* is ticked: preset when the
+  /// remembered password did not fit, so the new one replaces it.
+  late bool _remember = widget.request.rememberedDidNotFit;
+
+  /// Whether the prompt offers to remember the password.
+  bool get _offersRemember =>
+      widget.request.place != null && widget.onAnswerRemembered != null;
+
   @override
   void didUpdateWidget(TomOfficePasswordPanel old) {
     super.didUpdateWidget(old);
     if (old.request.attempt != widget.request.attempt) _field.clear();
+    if (old.request.toModify != widget.request.toModify) {
+      _remember = widget.request.rememberedDidNotFit;
+    }
   }
 
   @override
@@ -252,7 +270,18 @@ class _TomOfficePasswordPanelState extends TomState<TomOfficePasswordPanel> {
   void _submit() {
     final text = _field.text;
     _field.clear();
-    widget.onAnswer(text);
+    _answer(text);
+  }
+
+  void _setRemember(bool? value) => setState(() => _remember = value ?? false);
+
+  void _answer(String? text) {
+    final remembered = widget.onAnswerRemembered;
+    if (_offersRemember && remembered != null) {
+      remembered(text, remember: _remember);
+    } else {
+      widget.onAnswer(text);
+    }
   }
 
   @override
@@ -278,6 +307,29 @@ class _TomOfficePasswordPanelState extends TomState<TomOfficePasswordPanel> {
                         tomId: 'password.openPasswordText',
                         params: {'name': widget.name},
                       ),
+                if (r.place case final place?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: TomText(
+                      key: const ValueKey('office-password-place'),
+                      tomId: 'password.placeText',
+                      params: {
+                        'headline': place.headline,
+                        'document': place.container,
+                      },
+                    ),
+                  ),
+                if (r.rememberedDidNotFit)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: TomText(
+                      key: const ValueKey('office-password-stale'),
+                      tomId: 'password.rememberedDidNotFitText',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
                 if (r.attempt > 1)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -300,6 +352,24 @@ class _TomOfficePasswordPanelState extends TomState<TomOfficePasswordPanel> {
                   autocorrect: false,
                   onSubmitted: (_) => _submit(),
                 ),
+                if (_offersRemember)
+                  r.rememberedDidNotFit
+                      ? TomCheckboxListTile(
+                          key: const ValueKey('office-password-remember'),
+                          tomId: 'password.replaceRememberedCheckbox',
+                          value: _remember,
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          onChanged: _setRemember,
+                        )
+                      : TomCheckboxListTile(
+                          key: const ValueKey('office-password-remember'),
+                          tomId: 'password.rememberCheckbox',
+                          value: _remember,
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          onChanged: _setRemember,
+                        ),
                 const SizedBox(height: 12),
                 OverflowBar(
                   alignment: MainAxisAlignment.end,
@@ -310,7 +380,7 @@ class _TomOfficePasswordPanelState extends TomState<TomOfficePasswordPanel> {
                         ? tomOfficeGradedButton(
                             texts.grade('password.openReadOnlyButton'),
                             notPermitted,
-                            () => widget.onAnswer(null),
+                            () => _answer(null),
                             (onPressed) => TomTextButton(
                               key: const ValueKey('office-password-cancel'),
                               tomId: 'password.openReadOnlyButton',
@@ -320,7 +390,7 @@ class _TomOfficePasswordPanelState extends TomState<TomOfficePasswordPanel> {
                         : tomOfficeGradedButton(
                             texts.grade('common.cancelButton'),
                             notPermitted,
-                            () => widget.onAnswer(null),
+                            () => _answer(null),
                             (onPressed) => TomTextButton(
                               key: const ValueKey('office-password-cancel'),
                               tomId: 'common.cancelButton',

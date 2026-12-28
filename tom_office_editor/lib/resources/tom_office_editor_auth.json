@@ -40,6 +40,16 @@
           "secret"
         ]
       },
+      "rememberCheckbox": {
+        "tags": [
+          "secret"
+        ]
+      },
+      "replaceRememberedCheckbox": {
+        "tags": [
+          "secret"
+        ]
+      },
       "openReadOnlyButton": {},
       "openButton": {
         "tags": [

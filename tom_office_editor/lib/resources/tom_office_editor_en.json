@@ -58,6 +58,18 @@
       "wrongPasswordText": {
         "label": "Wrong password. Try again."
       },
+      "placeText": {
+        "label": "${headline} in ${document}"
+      },
+      "rememberedDidNotFitText": {
+        "label": "The password remembered in this document did not fit."
+      },
+      "rememberCheckbox": {
+        "label": "Remember in this document"
+      },
+      "replaceRememberedCheckbox": {
+        "label": "Replace the remembered password"
+      },
       "passwordField": {
         "label": "Password"
       },

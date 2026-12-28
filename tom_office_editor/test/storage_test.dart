@@ -94,6 +94,29 @@ class _Passwords implements TomOfficePasswords {
   }) => results.add((toModify, fitted));
 }
 
+/// A host that keeps passwords where the file belongs (webwork 07_woneb17).
+class _Keeper extends _Passwords implements TomOfficePasswordKeeper {
+  _Keeper(super.password, {this.place = _place});
+
+  static const _place = TomOfficePasswordPlace(
+    headline: 'Budget',
+    container: 'plans.webwork.kdbx',
+  );
+
+  final TomOfficePasswordPlace? place;
+  final remembered = <(String, bool)>[];
+
+  @override
+  TomOfficePasswordPlace? placeOf(String document) => place;
+
+  @override
+  Future<void> remember(
+    String document, {
+    required String password,
+    required bool toModify,
+  }) async => remembered.add((password, toModify));
+}
+
 void _dirty(FakeOfficeHelperChannel channel) =>
     channel.callback('STATE_CHANGED', '.uno:ModifiedStatus=true');
 
@@ -465,6 +488,109 @@ void main() {
       expect(c.state, TomOfficeEditorState.open);
       expect(passwords.asked, [true]);
       expect(passwords.results, [(true, true)]);
+      await closeEditor(tester, c);
+    });
+  });
+
+  group('OFFICE-KEEP a host that remembers the password', () {
+    Future<TomOfficeEditorController> open(
+      WidgetTester tester,
+      _Setup s,
+      TomOfficePasswords passwords,
+    ) => openEditor(
+      tester,
+      s.host,
+      storage: s.storage,
+      deviceFiles: s.device,
+      passwords: passwords,
+    );
+
+    testWidgets('OE-KEEP-1: the prompt names the file\'s place and offers '
+        '*Remember in this document*; ticked, the password that opened the '
+        'file is remembered', (tester) async {
+      final s = _Setup(password: 'secret');
+      await s.seed();
+      final keeper = _Keeper(null);
+      final c = await open(tester, s, keeper);
+      expect(c.state, TomOfficeEditorState.password);
+      expect(c.passwordRequest!.place, _Keeper._place);
+      expect(c.passwordRequest!.rememberedDidNotFit, isFalse);
+      expect(find.text('Budget in plans.webwork.kdbx'), findsOneWidget);
+      expect(find.text('Remember in this document'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('office-password-field')),
+        'nope',
+      );
+      await tester.tap(find.byKey(const ValueKey('office-password-remember')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('office-password-ok')));
+      await settle(tester);
+      expect(keeper.remembered, isEmpty, reason: 'a wrong one is not kept');
+      expect(c.passwordRequest!.attempt, 2);
+      await tester.enterText(
+        find.byKey(const ValueKey('office-password-field')),
+        'secret',
+      );
+      await tester.tap(find.byKey(const ValueKey('office-password-ok')));
+      await settle(tester);
+      expect(c.state, TomOfficeEditorState.open);
+      expect(keeper.remembered, [('secret', false)]);
+      await closeEditor(tester, c);
+    });
+
+    testWidgets('OE-KEEP-2: not ticked, nothing is remembered', (tester) async {
+      final s = _Setup(password: 'secret');
+      await s.seed();
+      final keeper = _Keeper(null);
+      final c = await open(tester, s, keeper);
+      c.answerPassword('secret');
+      await settle(tester);
+      expect(c.state, TomOfficeEditorState.open);
+      expect(keeper.remembered, isEmpty);
+      expect(c.typedPasswords.single.password, 'secret');
+      await closeEditor(tester, c);
+    });
+
+    testWidgets('OE-KEEP-3: a remembered password that does not fit asks '
+        'again, says so, and offers to replace it, preset', (tester) async {
+      final s = _Setup(password: 'secret');
+      await s.seed();
+      final keeper = _Keeper('old');
+      final c = await open(tester, s, keeper);
+      expect(keeper.results, [(false, false)]);
+      expect(c.passwordRequest!.rememberedDidNotFit, isTrue);
+      expect(
+        find.byKey(const ValueKey('office-password-stale')),
+        findsOneWidget,
+      );
+      expect(find.text('Replace the remembered password'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('office-password-field')),
+        'secret',
+      );
+      await tester.tap(find.byKey(const ValueKey('office-password-ok')));
+      await settle(tester);
+      expect(c.state, TomOfficeEditorState.open);
+      expect(keeper.remembered, [('secret', false)]);
+      await closeEditor(tester, c);
+    });
+
+    testWidgets('OE-KEEP-4: a host that cannot keep this file\'s password '
+        '(no place: a YAML bundle) offers nothing', (tester) async {
+      final s = _Setup(password: 'secret');
+      await s.seed();
+      final keeper = _Keeper(null, place: null);
+      final c = await open(tester, s, keeper);
+      expect(c.passwordRequest!.place, isNull);
+      expect(
+        find.byKey(const ValueKey('office-password-remember')),
+        findsNothing,
+      );
+      expect(find.byKey(const ValueKey('office-password-place')), findsNothing);
+      c.answerPassword('secret', remember: true);
+      await settle(tester);
+      expect(c.state, TomOfficeEditorState.open);
+      expect(keeper.remembered, isEmpty);
       await closeEditor(tester, c);
     });
   });

@@ -302,6 +302,7 @@ class TomOfficeEditorWidgetState extends TomState<TomOfficeEditor> {
           name: _c.host.name,
           request: _c.passwordRequest!,
           onAnswer: _c.answerPassword,
+          onAnswerRemembered: _c.answerPassword,
         );
       case TomOfficeEditorState.stopped:
         final recovery = _c.recovery;

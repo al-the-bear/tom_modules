@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0
+
+- **A host that remembers a protected file's password** (`TomOfficePasswordKeeper`, beside `TomOfficePasswords`): when the controller's `passwords` is one, the password prompt names where the file is kept (`TomOfficePasswordPlace`: its headline and document, `TomOfficePasswordRequest.place`) and offers *Remember in this document*; the password the user typed is handed to `remember` once it opened the file. A remembered password that did not fit asks again with a note and *Replace the remembered password*, ticked (`TomOfficePasswordRequest.rememberedDidNotFit`). A host whose `placeOf` answers null for a file offers nothing for it. `answerPassword` takes `remember`; `TomOfficePasswordPanel` takes `onAnswerRemembered`.
+
 ## 0.9.0
 
 - The detection view words a damaged copy's failing check from `LibreOfficeInstallation.reasonCode` with the install help's texts (`libreOfficeReasonText` of `tom_tool_installer_ui`, a new dependency); the detector's `reason` stays the developer message for logs.

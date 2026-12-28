@@ -93,7 +93,12 @@ final class TomOfficeConflict {
 @immutable
 final class TomOfficePasswordRequest {
   /// A request from its parts.
-  const TomOfficePasswordRequest({required this.toModify, this.attempt = 1});
+  const TomOfficePasswordRequest({
+    required this.toModify,
+    this.attempt = 1,
+    this.place,
+    this.rememberedDidNotFit = false,
+  });
 
   /// The password to modify (the cancel choice opens read-only), or the
   /// password to open.
@@ -102,6 +107,15 @@ final class TomOfficePasswordRequest {
   /// The how-many-th time it is asked (a wrong password asks again, up to
   /// three times).
   final int attempt;
+
+  /// Where the file is kept, when the host can remember its password
+  /// ([TomOfficePasswordKeeper]): the prompt names it and offers *Remember in
+  /// this document*; null: it offers nothing.
+  final TomOfficePasswordPlace? place;
+
+  /// Whether the password the host remembered was tried and did not fit: the
+  /// prompt says so and offers to replace it.
+  final bool rememberedDidNotFit;
 }
 
 /// How a save ended.
@@ -1046,6 +1060,12 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// The password the user typed last, until it opened the document.
   TomOfficeTypedPassword? _typedPending;
 
+  /// Whether the host is to keep [_typedPending] once it opened the document.
+  bool _rememberPending = false;
+
+  /// The host's password of each kind that did not fit since the open.
+  final _hostPasswordStale = <bool>{};
+
   /// The passwords the user typed that opened the document (to open, then
   /// to modify), kept in memory while it is open: the host asks for them to
   /// offer to remember them. Empty when none was typed.
@@ -1058,6 +1078,9 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// LibreOffice asks for a password: the host's first (once per kind),
   /// then the user, up to three times.
   void _onPasswordNeeded(bool toModify) {
+    // The host's password of this kind was sent and is asked for again: it
+    // did not fit.
+    if (_hostPassword == toModify) _hostPasswordStale.add(toModify);
     // A password of the other kind was asked before: it fitted.
     _settlePasswords(fittedUnless: toModify);
     final hostPasswords = passwords;
@@ -1074,9 +1097,16 @@ class TomOfficeEditorController extends ChangeNotifier {
       _send(const OfficePassword(password: null));
       return;
     }
+    // Why: a keeper is no subtype of the declared type, so the local is an
+    // Object for `is` to promote it.
+    final Object? keeper = passwords;
     _passwordRequest = TomOfficePasswordRequest(
       toModify: toModify,
       attempt: attempt,
+      place: keeper is TomOfficePasswordKeeper
+          ? keeper.placeOf(documentId)
+          : null,
+      rememberedDidNotFit: _hostPasswordStale.contains(toModify),
     );
     _setState(TomOfficeEditorState.password);
     notifyListeners();
@@ -1096,7 +1126,31 @@ class TomOfficeEditorController extends ChangeNotifier {
     final typed = _typedPending;
     if (typed != null) {
       _typedPending = null;
-      if (typed.toModify != fittedUnless) _typedPassword = typed;
+      final remember = _rememberPending;
+      _rememberPending = false;
+      if (typed.toModify != fittedUnless) {
+        _typedPassword = typed;
+        if (remember) unawaited(_remember(typed));
+      }
+    }
+  }
+
+  /// Has the host keep [typed], which opened the document.
+  Future<void> _remember(TomOfficeTypedPassword typed) async {
+    // Why: a keeper is no subtype of the declared type, so the local is an
+    // Object for `is` to promote it.
+    final Object? keeper = passwords;
+    if (keeper is! TomOfficePasswordKeeper) return;
+    try {
+      await keeper.remember(
+        documentId,
+        password: typed.password,
+        toModify: typed.toModify,
+      );
+      _hostPasswordStale.remove(typed.toModify);
+      officeTrail('password remembered by the host');
+    } catch (e, s) {
+      officeReport(e, s, 'having the host remember the password');
     }
   }
 
@@ -1127,10 +1181,12 @@ class TomOfficeEditorController extends ChangeNotifier {
   }
 
   /// Answers [passwordRequest] with [password] (kept in memory for
-  /// [typedPasswords] once it opened the document, never written); `null`
-  /// cancels: the open fails, or (a password to modify) the document opens
-  /// read-only.
-  void answerPassword(String? password) {
+  /// [typedPasswords] once it opened the document, never written by the
+  /// editor); `null` cancels: the open fails, or (a password to modify) the
+  /// document opens read-only. [remember]: the host keeps the password once
+  /// it opened the document (offered when the request has a
+  /// [TomOfficePasswordRequest.place]).
+  void answerPassword(String? password, {bool remember = false}) {
     if (_state != TomOfficeEditorState.password) return;
     final request = _passwordRequest;
     _typedPending = password == null || request == null
@@ -1139,6 +1195,8 @@ class TomOfficeEditorController extends ChangeNotifier {
             password: password,
             toModify: request.toModify,
           );
+    _rememberPending =
+        remember && _typedPending != null && request?.place != null;
     _setState(TomOfficeEditorState.opening);
     _send(OfficePassword(password: password));
   }

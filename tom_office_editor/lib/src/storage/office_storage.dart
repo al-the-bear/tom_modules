@@ -77,6 +77,51 @@ abstract interface class TomOfficePasswords {
   });
 }
 
+/// A host that can keep a protected file's password where the file belongs
+/// (Webwork: the encrypted document an office file section is part of;
+/// webwork 07_woneb17). When the controller's `passwords` is also one, the
+/// password prompt names [placeOf] and offers to remember the password the
+/// user types, and a remembered password that no longer fits asks again and
+/// offers to replace it.
+abstract interface class TomOfficePasswordKeeper {
+  /// Where [document] is kept, for the prompt, or `null`: a password for it
+  /// cannot be kept (the prompt offers nothing).
+  TomOfficePasswordPlace? placeOf(String document);
+
+  /// Keeps [password] for [document] — the password to modify when
+  /// [toModify], else the password to open — once it opened the document.
+  Future<void> remember(
+    String document, {
+    required String password,
+    required bool toModify,
+  });
+}
+
+/// Where a protected file is kept, as the password prompt names it.
+@immutable
+final class TomOfficePasswordPlace {
+  /// A place from its parts.
+  const TomOfficePasswordPlace({
+    required this.headline,
+    required this.container,
+  });
+
+  /// The headline of what holds the file (a document's section).
+  final String headline;
+
+  /// The name of the document that keeps the file and its password.
+  final String container;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TomOfficePasswordPlace &&
+      other.headline == headline &&
+      other.container == container;
+
+  @override
+  int get hashCode => Object.hash(headline, container);
+}
+
 /// A password the user typed that opened the document (one of
 /// [TomOfficeEditorController.typedPasswords]), for a host that offers to
 /// remember it.
