@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0
+
+- **A keeper that offers to save after the open** (`TomOfficePasswordKeeper.offersAfterOpen`, a password manager's way, such as the Tom Secrets Manager's): its prompt names the place without the checkbox (`TomOfficePasswordRequest.offersAfterOpen`), and once the document opened with a password the user typed, a bar asks "Save the password of … in …?" (`TomOfficeEditorController.passwordSaveOffer`): *Save* hands each typed password to `remember` (`savePasswords`), *Never for this file* calls the new `TomOfficePasswordKeeper.neverFor` (`neverSavePasswords`), *Not now* closes it (`dismissPasswordSaveOffer`). No bar for the host's own password, a keeper that offers in the prompt, or a file without a place. The bar's texts and grades are in the resource files (`passwordOffer`; *Save* tagged `secret`).
+- **A hook after a save**: `TomOfficePasswordKeeper.saved(document)` is called once a save of the document has been written (`save`, *Keep mine*), so a keeper that names a file by its content can re-key; a failure is reported and the save stands. Every keeper implements `offersAfterOpen`, `neverFor` and `saved`.
+
 ## 0.10.0
 
 - **A host that remembers a protected file's password** (`TomOfficePasswordKeeper`, beside `TomOfficePasswords`): when the controller's `passwords` is one, the password prompt names where the file is kept (`TomOfficePasswordPlace`: its headline and document, `TomOfficePasswordRequest.place`) and offers *Remember in this document*; the password the user typed is handed to `remember` once it opened the file. A remembered password that did not fit asks again with a note and *Replace the remembered password*, ticked (`TomOfficePasswordRequest.rememberedDidNotFit`). A host whose `placeOf` answers null for a file offers nothing for it. `answerPassword` takes `remember`; `TomOfficePasswordPanel` takes `onAnswerRemembered`.

@@ -98,6 +98,7 @@ final class TomOfficePasswordRequest {
     this.attempt = 1,
     this.place,
     this.rememberedDidNotFit = false,
+    this.offersAfterOpen = false,
   });
 
   /// The password to modify (the cancel choice opens read-only), or the
@@ -116,6 +117,12 @@ final class TomOfficePasswordRequest {
   /// Whether the password the host remembered was tried and did not fit: the
   /// prompt says so and offers to replace it.
   final bool rememberedDidNotFit;
+
+  /// Whether the keeper of [place] offers to keep the password after the
+  /// document opened ([TomOfficePasswordKeeper.offersAfterOpen]): the prompt
+  /// names the place but offers no checkbox, and
+  /// [TomOfficeEditorController.passwordSaveOffer] asks once it opened.
+  final bool offersAfterOpen;
 }
 
 /// How a save ended.
@@ -150,13 +157,12 @@ final class TomOfficeNotice {
 }
 
 /// Decodes a tile's pixels into an image.
-typedef TomOfficeImageDecoder =
-    Future<ui.Image> Function(
-      Uint8List pixels,
-      int width,
-      int height,
-      OfficePixelFormat format,
-    );
+typedef TomOfficeImageDecoder = Future<ui.Image> Function(
+  Uint8List pixels,
+  int width,
+  int height,
+  OfficePixelFormat format,
+);
 
 /// [ui.decodeImageFromPixels] for a tile.
 Future<ui.Image> decodeOfficeTile(
@@ -663,6 +669,7 @@ class TomOfficeEditorController extends ChangeNotifier {
     _hostPasswordTried.clear();
     _typedPending = null;
     _typedPasswords = null;
+    _passwordSaveOffer = null;
     _restoredUnsaved = false;
     _readOnlyReason = null;
     _resetView();
@@ -945,6 +952,7 @@ class TomOfficeEditorController extends ChangeNotifier {
     final askedToModify = _passwordRequest?.toModify ?? false;
     _passwordRequest = null;
     _passwordOpened();
+    _offerToSavePasswords();
     final writable = _writable;
     // The host's request is not the document's own reason: it is
     // [readOnlyReason]'s first, and may end while the document is open.
@@ -1100,13 +1108,18 @@ class TomOfficeEditorController extends ChangeNotifier {
     // Why: a keeper is no subtype of the declared type, so the local is an
     // Object for `is` to promote it.
     final Object? keeper = passwords;
+    final place = keeper is TomOfficePasswordKeeper
+        ? keeper.placeOf(documentId)
+        : null;
     _passwordRequest = TomOfficePasswordRequest(
       toModify: toModify,
       attempt: attempt,
-      place: keeper is TomOfficePasswordKeeper
-          ? keeper.placeOf(documentId)
-          : null,
+      place: place,
       rememberedDidNotFit: _hostPasswordStale.contains(toModify),
+      offersAfterOpen:
+          place != null &&
+          keeper is TomOfficePasswordKeeper &&
+          keeper.offersAfterOpen,
     );
     _setState(TomOfficeEditorState.password);
     notifyListeners();
@@ -1157,6 +1170,76 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// The document opened: every password sent fitted.
   void _passwordOpened() => _settlePasswords(fittedUnless: null);
 
+  /// Where a keeper that [TomOfficePasswordKeeper.offersAfterOpen] offers to
+  /// save the passwords the user typed ([typedPasswords]) that opened the
+  /// document: the editor shows a bar with *Save* ([savePasswords]), *Never
+  /// for this file* ([neverSavePasswords]) and *Not now*
+  /// ([dismissPasswordSaveOffer]). `null`: nothing is offered (no password
+  /// typed, a keeper that offers in the prompt, or no place for the file).
+  TomOfficePasswordPlace? get passwordSaveOffer => _passwordSaveOffer;
+  TomOfficePasswordPlace? _passwordSaveOffer;
+
+  /// Sets [passwordSaveOffer] once the document opened with typed passwords
+  /// and the keeper that names a place for it offers after the open.
+  void _offerToSavePasswords() {
+    // Why: a keeper is no subtype of the declared type, so the local is an
+    // Object for `is` to promote it.
+    final Object? keeper = passwords;
+    if (keeper is! TomOfficePasswordKeeper || typedPasswords.isEmpty) return;
+    // Read right after the place, as offersAfterOpen asks.
+    final place = keeper.placeOf(documentId);
+    if (place == null || !keeper.offersAfterOpen) return;
+    _passwordSaveOffer = place;
+    officeTrail('offering to save the password');
+  }
+
+  /// *Save*: the keeper keeps every password the user typed that opened the
+  /// document (to open, then to modify).
+  Future<void> savePasswords() async {
+    if (_passwordSaveOffer == null) return;
+    _passwordSaveOffer = null;
+    notifyListeners();
+    for (final typed in typedPasswords) {
+      await _remember(typed);
+    }
+  }
+
+  /// *Never for this file*: the keeper is told not to offer for this document
+  /// again ([TomOfficePasswordKeeper.neverFor]); nothing is kept.
+  Future<void> neverSavePasswords() async {
+    if (_passwordSaveOffer == null) return;
+    _passwordSaveOffer = null;
+    notifyListeners();
+    final Object? keeper = passwords;
+    if (keeper is! TomOfficePasswordKeeper) return;
+    try {
+      await keeper.neverFor(documentId);
+      officeTrail('the host keeps no password for this file');
+    } catch (e, s) {
+      officeReport(e, s, 'telling the host not to keep the password');
+    }
+  }
+
+  /// *Not now*: the offer goes; nothing is kept or told.
+  void dismissPasswordSaveOffer() {
+    if (_passwordSaveOffer == null) return;
+    _passwordSaveOffer = null;
+    notifyListeners();
+  }
+
+  /// Tells a keeper that a save of the document has been written
+  /// ([TomOfficePasswordKeeper.saved]); a failure is reported, the save
+  /// stands.
+  Future<void> _tellSaved() async {
+    final Object? keeper = passwords;
+    if (keeper is! TomOfficePasswordKeeper) return;
+    try {
+      await keeper.saved(documentId);
+    } catch (e, s) {
+      officeReport(e, s, 'telling the host the document was saved');
+    }
+  }
+
   /// Asks the host for the password; sends it, or asks the user.
   Future<void> _askHost(TomOfficePasswords hostPasswords, bool toModify) async {
     String? supplied;
@@ -1185,7 +1268,8 @@ class TomOfficeEditorController extends ChangeNotifier {
   /// editor); `null` cancels: the open fails, or (a password to modify) the
   /// document opens read-only. [remember]: the host keeps the password once
   /// it opened the document (offered when the request has a
-  /// [TomOfficePasswordRequest.place]).
+  /// [TomOfficePasswordRequest.place] and its keeper does not offer after
+  /// the open: then [passwordSaveOffer] asks instead).
   void answerPassword(String? password, {bool remember = false}) {
     if (_state != TomOfficeEditorState.password) return;
     final request = _passwordRequest;
@@ -1196,7 +1280,10 @@ class TomOfficeEditorController extends ChangeNotifier {
             toModify: request.toModify,
           );
     _rememberPending =
-        remember && _typedPending != null && request?.place != null;
+        remember &&
+        _typedPending != null &&
+        request?.place != null &&
+        !request!.offersAfterOpen;
     _setState(TomOfficeEditorState.opening);
     _send(OfficePassword(password: password));
   }
@@ -2605,6 +2692,7 @@ class TomOfficeEditorController extends ChangeNotifier {
       _dirty = false;
       _restoredUnsaved = false;
       await _removeRecovery();
+      await _tellSaved();
       _backToOpen();
       if (wasDirty) host.historyChanged();
       officeTrail('save: done');
@@ -2649,6 +2737,7 @@ class TomOfficeEditorController extends ChangeNotifier {
       _dirty = false;
       _restoredUnsaved = false;
       await _removeRecovery();
+      await _tellSaved();
       notifyListeners();
       host.historyChanged();
       return TomOfficeSaveOutcome.saved;

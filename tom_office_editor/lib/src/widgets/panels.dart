@@ -248,9 +248,12 @@ class _TomOfficePasswordPanelState extends TomState<TomOfficePasswordPanel> {
   /// remembered password did not fit, so the new one replaces it.
   late bool _remember = widget.request.rememberedDidNotFit;
 
-  /// Whether the prompt offers to remember the password.
+  /// Whether the prompt offers to remember the password: not for a keeper
+  /// that offers after the open (the editor's save bar asks then).
   bool get _offersRemember =>
-      widget.request.place != null && widget.onAnswerRemembered != null;
+      widget.request.place != null &&
+      !widget.request.offersAfterOpen &&
+      widget.onAnswerRemembered != null;
 
   @override
   void didUpdateWidget(TomOfficePasswordPanel old) {

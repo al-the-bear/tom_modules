@@ -463,6 +463,46 @@ class TomOfficeEditorWidgetState extends TomState<TomOfficeEditor> {
               ),
             ],
           ),
+        if (_c.passwordSaveOffer case final place?)
+          TomOfficeBar(
+            key: const ValueKey('office-password-offer'),
+            message: texts.text(
+              'passwordOffer.saveText.label',
+              params: {'name': _c.host.name, 'container': place.container},
+            ),
+            actions: [
+              ?tomOfficeGradedButton(
+                texts.grade('passwordOffer.saveButton'),
+                notPermitted,
+                () => unawaited(_c.savePasswords()),
+                (onPressed) => TomTextButton(
+                  key: const ValueKey('office-password-offer-save'),
+                  tomId: 'passwordOffer.saveButton',
+                  onPressed: onPressed,
+                ),
+              ),
+              ?tomOfficeGradedButton(
+                texts.grade('passwordOffer.neverButton'),
+                notPermitted,
+                () => unawaited(_c.neverSavePasswords()),
+                (onPressed) => TomTextButton(
+                  key: const ValueKey('office-password-offer-never'),
+                  tomId: 'passwordOffer.neverButton',
+                  onPressed: onPressed,
+                ),
+              ),
+              ?tomOfficeGradedButton(
+                texts.grade('passwordOffer.notNowButton'),
+                notPermitted,
+                _c.dismissPasswordSaveOffer,
+                (onPressed) => TomTextButton(
+                  key: const ValueKey('office-password-offer-not-now'),
+                  tomId: 'passwordOffer.notNowButton',
+                  onPressed: onPressed,
+                ),
+              ),
+            ],
+          ),
         if (_c.recovery case final recovery?)
           TomOfficeBar(
             key: const ValueKey('office-recovery'),

@@ -94,9 +94,11 @@ class _Passwords implements TomOfficePasswords {
   }) => results.add((toModify, fitted));
 }
 
-/// A host that keeps passwords where the file belongs (webwork 07_woneb17).
+/// A host that keeps passwords where the file belongs (webwork 07_woneb17),
+/// or, with [offersAfterOpen], a password manager that offers after the open
+/// (webwork wwtsm1).
 class _Keeper extends _Passwords implements TomOfficePasswordKeeper {
-  _Keeper(super.password, {this.place = _place});
+  _Keeper(super.password, {this.place = _place, this.offersAfterOpen = false});
 
   static const _place = TomOfficePasswordPlace(
     headline: 'Budget',
@@ -105,6 +107,11 @@ class _Keeper extends _Passwords implements TomOfficePasswordKeeper {
 
   final TomOfficePasswordPlace? place;
   final remembered = <(String, bool)>[];
+  final never = <String>[];
+  final saves = <String>[];
+
+  @override
+  final bool offersAfterOpen;
 
   @override
   TomOfficePasswordPlace? placeOf(String document) => place;
@@ -115,6 +122,12 @@ class _Keeper extends _Passwords implements TomOfficePasswordKeeper {
     required String password,
     required bool toModify,
   }) async => remembered.add((password, toModify));
+
+  @override
+  Future<void> neverFor(String document) async => never.add(document);
+
+  @override
+  Future<void> saved(String document) async => saves.add(document);
 }
 
 void _dirty(FakeOfficeHelperChannel channel) =>
@@ -591,6 +604,189 @@ void main() {
       await settle(tester);
       expect(c.state, TomOfficeEditorState.open);
       expect(keeper.remembered, isEmpty);
+      await closeEditor(tester, c);
+    });
+  });
+
+  group('OFFICE-OFFER a keeper that offers to save after the open', () {
+    Future<TomOfficeEditorController> open(
+      WidgetTester tester,
+      _Setup s,
+      TomOfficePasswords passwords,
+    ) => openEditor(
+      tester,
+      s.host,
+      storage: s.storage,
+      deviceFiles: s.device,
+      passwords: passwords,
+    );
+
+    /// Types [password] into the prompt and opens.
+    Future<void> type(WidgetTester tester, String password) async {
+      await tester.enterText(
+        find.byKey(const ValueKey('office-password-field')),
+        password,
+      );
+      await tester.tap(find.byKey(const ValueKey('office-password-ok')));
+      await settle(tester);
+    }
+
+    Finder bar() => find.byKey(const ValueKey('office-password-offer'));
+
+    testWidgets('OE-OFFER-1: the prompt names the place without a checkbox; '
+        'after the open a bar offers to save the typed password, and *Save* '
+        'has the keeper remember it [1229]', (tester) async {
+      final s = _Setup(password: 'secret');
+      await s.seed();
+      final keeper = _Keeper(null, offersAfterOpen: true);
+      final c = await open(tester, s, keeper);
+      expect(c.state, TomOfficeEditorState.password);
+      expect(c.passwordRequest!.place, _Keeper._place);
+      expect(c.passwordRequest!.offersAfterOpen, isTrue);
+      expect(find.text('Budget in plans.webwork.kdbx'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('office-password-remember')),
+        findsNothing,
+      );
+      expect(bar(), findsNothing);
+
+      await type(tester, 'nope');
+      expect(c.passwordRequest!.attempt, 2);
+      expect(bar(), findsNothing, reason: 'no offer before the open');
+      await type(tester, 'secret');
+      expect(c.state, TomOfficeEditorState.open);
+      expect(c.passwordSaveOffer, _Keeper._place);
+      expect(bar(), findsOneWidget);
+      expect(
+        find.text('Save the password of ${c.host.name} in plans.webwork.kdbx?'),
+        findsOneWidget,
+      );
+      expect(keeper.remembered, isEmpty, reason: 'nothing kept unasked');
+
+      await tester.tap(
+        find.byKey(const ValueKey('office-password-offer-save')),
+      );
+      await settle(tester);
+      expect(keeper.remembered, [('secret', false)]);
+      expect(keeper.never, isEmpty);
+      expect(c.passwordSaveOffer, isNull);
+      expect(bar(), findsNothing);
+      await closeEditor(tester, c);
+    });
+
+    testWidgets('OE-OFFER-2: *Never for this file* tells the keeper and keeps '
+        'nothing [1229]', (tester) async {
+      final s = _Setup(password: 'secret');
+      await s.seed();
+      final keeper = _Keeper(null, offersAfterOpen: true);
+      final c = await open(tester, s, keeper);
+      await type(tester, 'secret');
+      expect(bar(), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('office-password-offer-never')),
+      );
+      await settle(tester);
+      expect(keeper.never, [c.documentId]);
+      expect(keeper.remembered, isEmpty);
+      expect(bar(), findsNothing);
+      await closeEditor(tester, c);
+    });
+
+    testWidgets('OE-OFFER-3: *Not now* closes the bar; the keeper is told '
+        'nothing [1229]', (tester) async {
+      final s = _Setup(password: 'secret');
+      await s.seed();
+      final keeper = _Keeper(null, offersAfterOpen: true);
+      final c = await open(tester, s, keeper);
+      await type(tester, 'secret');
+      await tester.tap(
+        find.byKey(const ValueKey('office-password-offer-not-now')),
+      );
+      await settle(tester);
+      expect(bar(), findsNothing);
+      expect(c.passwordSaveOffer, isNull);
+      expect(keeper.remembered, isEmpty);
+      expect(keeper.never, isEmpty);
+      await closeEditor(tester, c);
+    });
+
+    testWidgets('OE-OFFER-4: a typed password to modify is offered too, and '
+        '*Remember* asked in the prompt is not taken before *Save* [1229]', (
+      tester,
+    ) async {
+      final s = _Setup(password: 'secret', passwordToModify: true);
+      await s.seed();
+      final keeper = _Keeper(null, offersAfterOpen: true);
+      final c = await open(tester, s, keeper);
+      expect(c.passwordRequest!.toModify, isTrue);
+      c.answerPassword('secret', remember: true);
+      await settle(tester);
+      expect(c.state, TomOfficeEditorState.open);
+      expect(keeper.remembered, isEmpty);
+      await c.savePasswords();
+      expect(keeper.remembered, [('secret', true)]);
+      await closeEditor(tester, c);
+    });
+
+    testWidgets('OE-OFFER-5: no bar for a keeper that offers in the prompt, '
+        'for the host\'s own password, or without a place [1229]', (
+      tester,
+    ) async {
+      final s = _Setup(password: 'secret');
+      await s.seed();
+
+      final inPrompt = _Keeper(null);
+      final c1 = await open(tester, s, inPrompt);
+      expect(c1.passwordRequest!.offersAfterOpen, isFalse);
+      c1.answerPassword('secret');
+      await settle(tester);
+      expect(c1.state, TomOfficeEditorState.open);
+      expect(c1.passwordSaveOffer, isNull);
+      expect(bar(), findsNothing);
+      await closeEditor(tester, c1);
+
+      final hostPassword = _Keeper('secret', offersAfterOpen: true);
+      final c2 = await open(tester, s, hostPassword);
+      expect(c2.state, TomOfficeEditorState.open);
+      expect(c2.typedPasswords, isEmpty);
+      expect(c2.passwordSaveOffer, isNull);
+      expect(bar(), findsNothing);
+      await closeEditor(tester, c2);
+
+      final noPlace = _Keeper(null, place: null, offersAfterOpen: true);
+      final c3 = await open(tester, s, noPlace);
+      expect(c3.passwordRequest!.offersAfterOpen, isFalse);
+      c3.answerPassword('secret');
+      await settle(tester);
+      expect(c3.state, TomOfficeEditorState.open);
+      expect(c3.passwordSaveOffer, isNull);
+      expect(bar(), findsNothing);
+      await closeEditor(tester, c3);
+    });
+
+    testWidgets('OE-SAVED-1: a keeper is told once a save of the document '
+        'has been written, not for a save that failed [1229]', (tester) async {
+      final s = _Setup();
+      await s.seed();
+      final keeper = _Keeper(null);
+      final c = await open(tester, s, keeper);
+      expect(c.state, TomOfficeEditorState.open);
+      final channel = s.host.helper.last;
+      _dirty(channel);
+      await s.fs.writeText(s.uri, 'theirs');
+      expect(await c.save(), TomOfficeSaveOutcome.conflict);
+      await settle(tester);
+      expect(keeper.saves, isEmpty, reason: 'a conflict wrote nothing');
+
+      expect(await c.keepMine(), TomOfficeSaveOutcome.saved);
+      await settle(tester);
+      expect(keeper.saves, [c.documentId]);
+
+      _dirty(channel);
+      await tester.pump();
+      expect(await c.save(), TomOfficeSaveOutcome.saved);
+      await settle(tester);
+      expect(keeper.saves, [c.documentId, c.documentId]);
       await closeEditor(tester, c);
     });
   });

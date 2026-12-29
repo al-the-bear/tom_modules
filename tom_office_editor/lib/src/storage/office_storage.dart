@@ -83,6 +83,12 @@ abstract interface class TomOfficePasswords {
 /// password prompt names [placeOf] and offers to remember the password the
 /// user types, and a remembered password that no longer fits asks again and
 /// offers to replace it.
+///
+/// A keeper that [offersAfterOpen] (a password manager, such as the Tom
+/// Secrets Manager) is offered the password the way a browser offers it:
+/// the prompt has no checkbox, and once the document opened with a password
+/// the user typed, a bar asks to save it there — *Save* ([remember]),
+/// *Never for this file* ([neverFor]), *Not now*.
 abstract interface class TomOfficePasswordKeeper {
   /// Where [document] is kept, for the prompt, or `null`: a password for it
   /// cannot be kept (the prompt offers nothing).
@@ -95,6 +101,27 @@ abstract interface class TomOfficePasswordKeeper {
     required String password,
     required bool toModify,
   });
+
+  /// Whether a typed password is offered after the document opened (a bar
+  /// with *Save*, *Never for this file* and *Not now*) instead of with a
+  /// checkbox in the prompt. A keeper that keeps passwords in the document
+  /// the file belongs to answers false.
+  ///
+  /// The editor reads it right after [placeOf] answered a place, with
+  /// nothing in between, so a host made of several keepers answers for the
+  /// keeper that named that place (`ForgeOfficePasswordHosts`).
+  bool get offersAfterOpen;
+
+  /// The user answered *Never for this file* to the offer after the open:
+  /// the keeper no longer offers to keep [document]'s password ([placeOf]
+  /// answers `null` for it from now on, or the keeper otherwise stops
+  /// offering).
+  Future<void> neverFor(String document);
+
+  /// A save of [document] by the editor has been written (the original
+  /// replaced): a keeper that names a file by its content can re-key what it
+  /// keeps for it.
+  Future<void> saved(String document);
 }
 
 /// Where a protected file is kept, as the password prompt names it.
