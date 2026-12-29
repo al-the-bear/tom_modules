@@ -1,0 +1,28 @@
+name: tom_office_secrets
+description: >-
+  An office password host over the Tom Secrets Manager: the office editor's
+  TomOfficePasswords and TomOfficePasswordKeeper, run through tsm's helper
+  office-credential-tsm. It fills a protected file's password the manager
+  holds, offers to save a typed one after the open, keeps a never list per
+  device and moves the file's key after a save. License: BSD-3-Clause.
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_modules
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  # The interfaces it implements (TomOfficePasswords, TomOfficePasswordKeeper,
+  # TomOfficePasswordPlace), the office editor's, in their own package.
+  tom_office_passwords:
+    path: ../tom_office_passwords
+  # The file key (tomSecretsFileKey) and, through admin.dart, the installed
+  # tsm and the helper beside it.
+  tom_secrets_client: ^0.4.17
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6
+  # The tests run tsm's own office-credential-tsm (tsmOfficeCredential)
+  # against the conformance suite's fake service.
+  tom_secrets_tsm: ^0.3.0

@@ -1,0 +1,20 @@
+name: tom_office_passwords
+description: >-
+  The office editor's password host interfaces: TomOfficePasswords (a host
+  that may supply a protected file's password and hears whether it fitted),
+  TomOfficePasswordKeeper (one that keeps it where the file belongs, or
+  offers to save it after the open) and TomOfficePasswordPlace. Pure Dart, so
+  a host implements them without the editor. License: BSD-3-Clause.
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_modules
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  # @immutable of TomOfficePasswordPlace.
+  meta: ^1.15.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6

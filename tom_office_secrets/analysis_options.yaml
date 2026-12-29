@@ -1,0 +1,12 @@
+include: package:lints/recommended.yaml
+
+analyzer:
+  errors:
+    # Takes its sibling module tom_office_passwords by relative path (the
+    # workspace's development mode); `buildkit :publish` stages a copy with
+    # the path dependency written as a version.
+    invalid_dependency: ignore
+
+linter:
+  rules:
+    - unawaited_futures

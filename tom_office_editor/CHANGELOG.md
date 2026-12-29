@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.1
+
+- The password host interfaces (`TomOfficePasswords`, `TomOfficePasswordKeeper`, `TomOfficePasswordPlace`) are the package `tom_office_passwords` now, which the editor depends on and exports as before: a host implements them without the editor (`tom_office_secrets`).
+
 ## 0.11.0
 
 - **A keeper that offers to save after the open** (`TomOfficePasswordKeeper.offersAfterOpen`, a password manager's way, such as the Tom Secrets Manager's): its prompt names the place without the checkbox (`TomOfficePasswordRequest.offersAfterOpen`), and once the document opened with a password the user typed, a bar asks "Save the password of … in …?" (`TomOfficeEditorController.passwordSaveOffer`): *Save* hands each typed password to `remember` (`savePasswords`), *Never for this file* calls the new `TomOfficePasswordKeeper.neverFor` (`neverSavePasswords`), *Not now* closes it (`dismissPasswordSaveOffer`). No bar for the host's own password, a keeper that offers in the prompt, or a file without a place. The bar's texts and grades are in the resource files (`passwordOffer`; *Save* tagged `secret`).
