@@ -3,6 +3,6 @@ include: package:lints/recommended.yaml
 analyzer:
   errors:
     # tom_query is taken by path inside the workspace; the package reaches
-    # pub.dev from the staged copy (_bin/publishing/stage_for_pub.py), which
+    # pub.dev from the staged copy (`buildkit :publish`), which
     # writes every path dependency as a version.
     invalid_dependency: ignore
