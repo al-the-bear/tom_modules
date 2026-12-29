@@ -28,6 +28,11 @@ single-section document — with it, so both write the same bytes.
   version is kept in the history (`.history/` in a bundle, the entry history
   in KDBX), and what else the container holds — assets, preferences,
   password and reserved entries — is left as it is.
+- **Documents in a file system.** `TomDocumentForm` (the form a URI names),
+  `TomDocumentFiles` (folder bundle and ZIP read from and written to a
+  `TomFileSystem`, a ZIP only over the revision it was read at),
+  `TomFileSystemBundleMedium` (a folder of a file system as a bundle medium),
+  and behind `kdbx.dart` `TomKdbxDocumentFiles` (a KDBX file with its key).
 - **Single-section documents.** `TomSingleSectionDocument`: a root container
   whose one child is a section of the document; `of`, `create`, `withBody`.
 

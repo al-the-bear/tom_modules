@@ -129,13 +129,15 @@ class TomSingleSectionDocument {
 
   /// A new single-section document: a root container [rootId] headed
   /// [title] holding section [sectionId] of [bodyType], headed [title] too,
-  /// with [body] when given. Both are stamped [now] (UTC, default now).
+  /// with [body] and [children] (its light items and reference slots) when
+  /// given. Both are stamped [now] (UTC, default now).
   static TomSingleSectionDocument create({
     required String rootId,
     required String sectionId,
     required String title,
     required String bodyType,
     Object? body,
+    List<Object?> children = const [],
     DateTime? now,
     TomFragmentCodec codec = const TomFragmentCodec(),
   }) {
@@ -158,6 +160,7 @@ class TomSingleSectionDocument {
       'updated': stamp,
       'body_type': bodyType,
       'body': ?body,
+      if (children.isNotEmpty) 'children': children,
     };
     final parts = TomDocumentParts(
       rootId: root['id']! as String,
@@ -182,10 +185,19 @@ class TomSingleSectionDocument {
   /// type, null when there is none.
   Object? get body => section['body'];
 
-  /// This document with the section's body replaced by [body] (null: none)
-  /// and its `updated` stamped [now].
+  /// The section's `children`: reference slots (`{$ref: ...}`) and the
+  /// light items at home in it (§3.7), each an item's flat mapping.
+  List<Object?> get children => switch (section['children']) {
+    final List<Object?> list => List.unmodifiable(list),
+    _ => const [],
+  };
+
+  /// This document with the section's body replaced by [body] (null: none),
+  /// its `children` by [children] when given (empty: none), and its
+  /// `updated` stamped [now].
   TomSingleSectionDocument withBody(
     Object? body, {
+    List<Object?>? children,
     DateTime? now,
     TomFragmentCodec codec = const TomFragmentCodec(),
   }) {
@@ -194,6 +206,13 @@ class TomSingleSectionDocument {
       record.remove('body');
     } else {
       record['body'] = body;
+    }
+    if (children != null) {
+      if (children.isEmpty) {
+        record.remove('children');
+      } else {
+        record['children'] = children;
+      }
     }
     return of(parts.withRecords([record], codec: codec), codec: codec)!;
   }

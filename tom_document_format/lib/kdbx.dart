@@ -4,3 +4,4 @@
 library;
 
 export 'src/kdbx/kdbx_parts.dart';
+export 'src/kdbx/kdbx_document_files.dart';

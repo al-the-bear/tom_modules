@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Documents in a file system** (webwork 07_woneb25): `TomDocumentForm`, `TomDocumentFile`, `TomDocumentFiles`, `TomFileSystemBundleMedium`; behind `kdbx.dart` `TomKdbxDocumentFile` and `TomKdbxDocumentFiles`. A write into a container changed since it was read is refused (`TomFileConflict`).
+- `TomSingleSectionDocument.children`; `withBody` and `create` take the section's children (a board's items).
+
 ## 0.1.0
 
 Taken out of Webwork (`tom_webwork_core`, webwork 07_woneb24), so Forge's

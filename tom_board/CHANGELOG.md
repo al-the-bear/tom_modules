@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **The kanban body** (webwork 07_woneb25, moved from Webwork's core so Forge's board adapter reads a board as Webwork does): `BoardCodec`, `boardMatchGrammar`, `BoardMatchKey`, `BoardSortKeys`, `boardEncodeAnchor`, `boardAnchorNamesItem`.
+
 ## 0.1.0
 
 Taken out of Webwork (`tom_webwork_core`), generalised over any item store.

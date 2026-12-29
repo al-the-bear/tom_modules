@@ -28,6 +28,8 @@ dependencies:
   # The KDBX container, behind its own entry point (kdbx.dart).
   tom_kdbx_store: ^0.2.6
   tom_core_sync: ^0.1.0
+  # Documents read and written through an application's file system.
+  tom_file_system: ^0.2.1
   uuid: ^4.0.0
 
 dev_dependencies:

@@ -7,6 +7,7 @@
 library;
 
 export 'src/board.dart';
+export 'src/board_codec.dart';
 export 'src/board_drop.dart';
 export 'src/board_projection.dart';
 export 'src/board_source.dart';

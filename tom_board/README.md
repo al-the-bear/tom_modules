@@ -37,8 +37,19 @@ storage. The widget is [`tom_board_ui`](../tom_board_ui/).
   English developer message for a log). It changes nothing: the host applies
   the plan where the item is stored.
 
+- **The kanban body** (Webwork D8 §5) is read and written here, so every
+  application that edits a board document writes the same body:
+  `BoardCodec` (`boardFromContent`, `contentFromBoard`: `sort`, `columns`,
+  each column `name, match, manual, milestone, sort, order`, with the body's
+  refusals), `boardMatchGrammar` (the facets `type`, `category`, `status`,
+  `priority`, `due` and `tag`; `due: overdue` only on open items),
+  `BoardMatchKey`, `BoardSortKeys` (`headline`, `due`, `priority`,
+  `created`, `updated`, each with its direction), and a pin written `#<id>`
+  (`boardEncodeAnchor`, `boardAnchorNamesItem`).
+
 Conditions are written in `tom_query`'s match grammar (`MatchGrammar`,
-`MatchCondition`, `MatchSortKey`); a host states its facets.
+`MatchCondition`, `MatchSortKey`); `boardMatchGrammar` is the board body's,
+and a host may state other facets of its own.
 
 ## Usage
 
