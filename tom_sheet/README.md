@@ -28,6 +28,13 @@ storage. The grid is [`tom_sheet_ui`](../tom_sheet_ui/).
   `SheetColumnKeyException`. Writing is deterministic — columns in order, rows
   by number, cells by column then row — and declares every column a cell sits
   in.
+- **CSV** (`SheetCsvCodec`): the sheet as comma-separated values (RFC 4180),
+  the open standard it is exchanged in. Fields read as typed entries from
+  `A1` (a leading `=` a formula, numeric text a number); writing covers every
+  row and column up to the last cell, writes formulas as their text (so a
+  file reads back to the same sheet), quotes where needed and ends records
+  with `\r\n`. The separator can be `;`. Widths and heights are not part of
+  the format.
 - **Row and column operations** (`SheetShift`): insert or delete rows or
   columns at a 0-based index. `applyTo` moves the cells, re-letters the
   columns with their widths, moves the row overrides and rewrites every

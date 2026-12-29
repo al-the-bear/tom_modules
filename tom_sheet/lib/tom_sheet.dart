@@ -13,5 +13,6 @@ library;
 
 export 'src/cells.dart';
 export 'src/codec.dart';
+export 'src/csv.dart';
 export 'src/sheet.dart';
 export 'src/shift.dart';
