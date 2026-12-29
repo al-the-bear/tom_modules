@@ -47,9 +47,10 @@ Every section carries the tag `edit`.
 ## Dependencies
 
 Flutter; the `appflowy_editor` fork (git, see
-[`appflowy_editor_fork.yaml`](appflowy_editor_fork.yaml), held to its recorded
-commits by `test/woneqr44_fork_conformance_test.dart`); `provider` (how block
-components reach the `EditorState`); `collection`; `tom_basics`;
+[`appflowy_editor_fork.yaml`](appflowy_editor_fork.yaml)). The fork is held to
+its recorded commits by `test/woneqr44_fork_conformance_test.dart`. Further:
+`provider` (how block components reach the fork's `EditorState`); `collection`;
+`tom_basics`;
 `tom_flutter_ui` and `tom_core_kernel_base` (texts and grades); `tom_ui_support`
 (the editing-surface marker).
 
