@@ -58,7 +58,7 @@ components reach the `EditorState`); `collection`; `tom_basics`;
 Taken by path inside the workspace. It is not published (`publish_to: none`):
 pub.dev refuses a git dependency, and the editor is the git fork until its
 changes are in an upstream release; it is published through the staged
-publisher (`_bin/publishing/`) once that is so and an application release
+publisher (`buildkit :publish`) once that is so and an application release
 needs it.
 
 ## Tests
