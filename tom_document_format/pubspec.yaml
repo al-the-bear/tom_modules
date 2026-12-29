@@ -1,0 +1,35 @@
+name: tom_document_format
+description: >-
+  The Webwork document format as a shared library: the section fragment
+  (the todo model's flat item form with a body), its canonical emission and
+  per-type canonicalization, the bundle manifest and part names, the KDBX
+  entry layout, and single-section documents read and written in the three
+  container forms (.webwork bundle, .webwork.zip, .webwork.kdbx). It names
+  neither Webwork's application nor Forge, so both build on it.
+  License: BSD-3-Clause.
+version: 0.1.0
+publish_to: none
+repository: https://github.com/al-the-bear/tom_modules
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  # The canonical YAML emitter, ordered mappings, slugs, short ids.
+  tom_basics: ">=3.6.0"
+  yaml: ^3.1.0
+  # A section's item is the todo model's flat item form (TomItem.fields).
+  tom_todo_model: ^8.0.0
+  # A contacts body is the contact model's map form.
+  tom_contacts_model:
+    path: ../tom_contacts_model
+  # Bundle media, the history in a medium (.history/), assets.
+  tom_core_storage: ^0.1.8
+  # The KDBX container, behind its own entry point (kdbx.dart).
+  tom_kdbx_store: ^0.2.6
+  tom_core_sync: ^0.1.0
+  uuid: ^4.0.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6
