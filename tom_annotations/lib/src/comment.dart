@@ -162,7 +162,7 @@ class TomComment {
   /// comment's id is its durable identity across hosts and backends, and
   /// minting never produces anything else, so a non-UUID came from a writer
   /// that does not share the contract. The id is lower-cased, as a section id
-  /// is (format spec §2.3), so case is never an identity difference.
+  /// is (D1 §2.3), so case is never an identity difference.
   static TomComment fromMap(Map<dynamic, dynamic> map) {
     for (final key in map.keys) {
       if (!_fields.contains(key)) {

@@ -103,7 +103,7 @@ final MatchGrammar boardMatchGrammar = MatchGrammar([
 
 // ── §5.1 the body ─────────────────────────────────────────────────────────
 
-/// A manual column's pin as format 2.0 writes it (format spec §7.4): `#<id>`
+/// A manual column's pin as format 2.0 writes it (D1 §7.4): `#<id>`
 /// for a record and for an item alike, since an id is unique across a
 /// document's sections and its light items (§3.7). Format 1's
 /// `#<section>!<item>` is read as the item and written in the new form.
@@ -111,7 +111,7 @@ String boardEncodeAnchor(BoardAnchor anchor) =>
     '#${anchor.itemId ?? anchor.recordId}';
 
 /// Whether the stored pin [anchor] names the item [itemId] held by
-/// [holderId]: written `#<item>` (format spec §7.4), or `#<holder>!<item>` as
+/// [holderId]: written `#<item>` (D1 §7.4), or `#<holder>!<item>` as
 /// format 1 wrote it.
 bool boardAnchorNamesItem(
   BoardAnchor anchor, {
