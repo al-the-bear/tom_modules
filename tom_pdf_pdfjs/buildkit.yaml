@@ -3,3 +3,16 @@
 
 project_id: PDFPDFJS
 natures: [tom-framework, tom-flutter]
+
+# The asset list of the vendored pdf.js in pubspec.yaml (every folder of
+# third_party/pdfjs/ holding a file), written by a D4rt step after taking in a
+# new pdf.js release; `pdfjs-assets-check` fails while it is out of date.
+pipelines:
+  pdfjs-assets:
+    core:
+      - commands:
+          - d4rt tool/steps/pdfjs_assets.dart
+  pdfjs-assets-check:
+    core:
+      - commands:
+          - d4rt tool/steps/pdfjs_assets.dart --check

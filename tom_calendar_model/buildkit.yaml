@@ -3,3 +3,10 @@
 
 project_id: CALMODEL
 natures: [tom-framework]
+
+# The suite once per time zone, from UTC-11 to UTC+14: a day is read in a
+# frame (the device's, the zone an appointment was made in), so a test that
+# holds in one zone can fail in another. `testkit :test --profile zones`.
+test-profiles:
+  zones:
+    zones: [Pacific/Pago_Pago, Pacific/Honolulu, America/New_York, UTC, Europe/Berlin, Asia/Kolkata, Asia/Tokyo, Pacific/Kiritimati]

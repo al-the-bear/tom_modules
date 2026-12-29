@@ -53,7 +53,7 @@ flutter:
     # Forge's host files for the pdf.js view (bridge, options, stylesheet,
     # the components page).
     - assets/pdfjs_forge/
-    # The vendored pdf.js (DPPJ-1), every folder (tool/pdfjs_assets.py).
+    # The vendored pdf.js (DPPJ-1), every folder (buildkit :pipeline pdfjs-assets).
     # pdfjs-assets: begin
     - third_party/pdfjs/6.5.438/
     - third_party/pdfjs/6.5.438/build/

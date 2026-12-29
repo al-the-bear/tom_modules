@@ -6,7 +6,8 @@
 /// typed 17:00 store 17:00Z — eight hours from the meeting.
 ///
 /// Every assertion is **relative to the running zone**; the suite is
-/// additionally run in several zones by `tool/test_in_zones.sh`. Under UTC the
+/// additionally run in several zones (tom_calendar_model's `zones` test
+/// profile, `testkit :test --profile zones`). Under UTC the
 /// two frames coincide, so the tests that need a shift to mean anything skip.
 library;
 

@@ -75,8 +75,9 @@ falls back to Flutter's clipboard with a text comparison.
 The Webwork application's runners are a complete example: `tom_webwork_app`'s
 `linux/runner/webwork_clipboard_gtk.cc`, `windows/runner/webwork_clipboard_win32.cpp`
 and `macos/Runner/MainFlutterWindow.swift`, on the channel
-`tom_webwork_app/clipboard`; `tom_webwork_app/tool/clipboard_check/run.sh`
-exercises the Linux and Windows halves in containers.
+`tom_webwork_app/clipboard`; `tom_webwork_app`'s test profiles
+`clipboard-linux` and `clipboard-windows` exercise the Linux and Windows halves
+in containers.
 
 ## Tests
 

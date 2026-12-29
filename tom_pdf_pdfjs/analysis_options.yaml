@@ -3,6 +3,10 @@ include: package:flutter_lints/flutter.yaml
 analyzer:
   exclude:
     - build/**
+    # D4rt step scripts of the pipelines (buildkit.yaml): run by buildkit's
+    # interpreter, which supplies package:tom_aibuild_base/scripting.dart;
+    # they are not compiled against this package.
+    - tool/steps/**
   errors:
     # Takes its sibling modules by relative path; not published.
     invalid_dependency: ignore

@@ -31,7 +31,7 @@ licences ship with the assets and go on the application's licence page
 pdf.js is vendored with its version file `pdfjs.version.json` (tag, build,
 the SHA-256 of both archives and what was taken from each). Taking in a new
 release: replace the folder, update the version file and the asset list
-(`python3 tool/pdfjs_assets.py`), run the tests.
+(`buildkit :pipeline pdfjs-assets`), run the tests.
 
 Nothing in this package is copyleft. Forge's licence audit covers the
 package.

@@ -193,5 +193,6 @@ The compiled form of this section is
 
 Version **0.1.0**. `dart test` runs the suite: the time frames, the recurrence
 subset and its editing, the times in words, the iCalendar codec for events and
-tasks, the package's shape, and the example. `tool/test_in_zones.sh` runs it
-once per time zone, from UTC-11 to UTC+14.
+tasks, the package's shape, and the example. `testkit :test --profile zones`
+runs it once per time zone, from UTC-11 to UTC+14 (the `zones` profile of
+`buildkit.yaml`).

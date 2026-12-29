@@ -16,8 +16,9 @@ records the archives and their SHA-256). Taking in a new release:
    `web/standard_fonts/` are replaced by the OFL Liberation Sans 2.x
    (`deviations` in `pdfjs.version.json`: the archive, its SHA-256 and each
    font's); `PDFJS-LIC-1` fails while a GPL text is in the folder.
-3. `python3 tool/pdfjs_assets.py` writes the asset folders into
-   `pubspec.yaml` (`--check` tells whether they are current).
+3. `buildkit :pipeline pdfjs-assets` writes the asset folders into
+   `pubspec.yaml` (`buildkit :pipeline pdfjs-assets-check` fails while they
+   are out of date; the D4rt step `tool/steps/pdfjs_assets.dart`).
 4. `hostPage` checks that `web/viewer.html` still has the two lines it adds
    beside; run every test, `PDFJS-SITE-1` and the example's
    `integration_test/pdfjs_test.dart` included.
