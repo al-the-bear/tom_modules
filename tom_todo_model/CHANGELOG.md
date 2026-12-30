@@ -1,5 +1,16 @@
 # Changelog
 
+## 8.3.0
+
+- **An edit keeps the inline comment of the key it rewrites** (ai_runtime
+  04a_agkit11): `status: not-started   # waits` becomes `status: completed
+  # waits`, blanks before the `#` kept, when the new value is still written on
+  one line; a `#` inside a quoted value is no comment, and a value that becomes
+  several lines (a block scalar) drops it.
+- **`on_event`: one action written as a scalar stays a scalar**
+  (`action: dependency_update`, which the schema allows beside a list):
+  `TomTodoEvent.actionScalar`; two actions are written as a list.
+
 ## 8.2.0
 
 - **Journal entries** (webwork 07_woneb8, D8 §11.4, D1 §7.9;

@@ -344,11 +344,17 @@ class TomTodoEvent {
     this.quest,
     this.run,
     this.instructions,
+    this.actionScalar = false,
   }) : action = List.of(action) {
     check();
   }
 
   TomTodoEventWhen when;
+
+  /// Whether the file writes a single [action] as a scalar
+  /// (`action: notify`, which the schema allows beside a list); one action
+  /// is then written back the same way.
+  bool actionScalar;
 
   /// With [TomTodoEventWhen.flow]: only this flow (a process id).
   String? flow;
@@ -410,6 +416,7 @@ class TomTodoEvent {
     quest: quest,
     run: run,
     instructions: instructions,
+    actionScalar: actionScalar,
   );
 
   Map<String, Object?> toMap() => {
@@ -417,7 +424,10 @@ class TomTodoEvent {
     'flow': ?flow,
     'from': ?from,
     'to': ?to,
-    if (action.isNotEmpty) 'action': [for (final a in action) a.wire],
+    if (action.length == 1 && actionScalar)
+      'action': action.single.wire
+    else if (action.isNotEmpty)
+      'action': [for (final a in action) a.wire],
     'quest': ?quest,
     'run': ?run,
     'instructions': ?instructions,
@@ -442,6 +452,7 @@ class TomTodoEvent {
       quest: map['quest']?.toString(),
       run: map['run']?.toString(),
       instructions: map['instructions']?.toString(),
+      actionScalar: action != null && action is! List,
     );
   }
 }

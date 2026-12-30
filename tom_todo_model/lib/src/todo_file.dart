@@ -89,9 +89,19 @@ class TomTodoFileEntry {
 }
 
 class _KeySpan {
-  _KeySpan(this.key, this.start, this.valueEnd, this.segmentEnd);
+  _KeySpan(
+    this.key,
+    this.start,
+    this.valueEnd,
+    this.segmentEnd, [
+    this.inlineComment,
+  ]);
 
   final String key;
+
+  /// The comment after a one-line scalar value, with the blanks before it
+  /// (`   # first`), or null; a rewrite of the key keeps it.
+  final String? inlineComment;
 
   /// The entry's first offset: the key itself for the item's first key (it
   /// shares the dash line), else the start of the key's line.
@@ -258,7 +268,15 @@ class TomTodoFile {
           text,
           _contentEnd(text, keyNode, ordered[k].value),
         );
-        keys.add(_KeySpan('${keyNode.value}', start, valueEnd, valueEnd));
+        keys.add(
+          _KeySpan(
+            '${keyNode.value}',
+            start,
+            valueEnd,
+            valueEnd,
+            _inlineComment(text, keyNode, ordered[k].value),
+          ),
+        );
       }
       for (var k = 0; k + 1 < keys.length; k++) {
         final next = keys[k + 1];
@@ -267,6 +285,7 @@ class TomTodoFile {
           keys[k].start,
           keys[k].valueEnd,
           next.start,
+          keys[k].inlineComment,
         );
       }
       if (keys.isNotEmpty) end = keys.last.valueEnd;
@@ -285,6 +304,25 @@ class TomTodoFile {
       keys: keys,
       block: block,
     );
+  }
+
+  /// The comment after [value] on its key's line — `key: value   # note` —
+  /// with the blanks before it, or null: only a scalar written on the key's
+  /// own line has one (a block scalar's header comment is part of the block).
+  static String? _inlineComment(String text, YamlNode key, YamlNode value) {
+    if (value is! YamlScalar) return null;
+    if (value.style == ScalarStyle.LITERAL ||
+        value.style == ScalarStyle.FOLDED) {
+      return null;
+    }
+    final end = value.span.end.offset;
+    if (end < key.span.end.offset) return null;
+    final lineEnd = text.indexOf('\n', end);
+    final tail = text.substring(end, lineEnd == -1 ? text.length : lineEnd);
+    if (text.substring(key.span.start.offset, end).contains('\n')) {
+      return null;
+    }
+    return RegExp(r'^[ \t]+#[^\r]*').firstMatch(tail)?.group(0);
   }
 
   /// The last offset a value occupies. A block scalar's span runs on over the
@@ -551,12 +589,23 @@ class TomTodoFile {
       if (remove.contains(span.key)) {
         // dropped; the comments after it stay
       } else if (set.containsKey(span.key)) {
-        final written = tomYamlEntry(
+        var written = tomYamlEntry(
           span.key,
           set[span.key],
           entry.keyColumn,
           newline,
         );
+        // A value still written on one line keeps the comment it had.
+        final comment = span.inlineComment;
+        if (comment != null &&
+            written.endsWith(newline) &&
+            !written
+                .substring(0, written.length - newline.length)
+                .contains('\n')) {
+          written =
+              '${written.substring(0, written.length - newline.length)}'
+              '$comment$newline';
+        }
         out.write(first ? written.substring(entry.keyColumn) : written);
       } else {
         out.write(text.substring(span.start, span.valueEnd));

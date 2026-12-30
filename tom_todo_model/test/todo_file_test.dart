@@ -69,7 +69,8 @@ void main() {
       );
     }
 
-    test('WONETESTA11-E1: a status change rewrites one line [1011]', () {
+    test('WONETESTA11-E1: a status change rewrites one line, keeping its '
+        'inline comment [1011, 04a_agkit11]', () {
       final file = TomTodoFile.parse(questTodoFile);
       final todo = file.entries[0].todo!.copy()
         ..status = TomTodoStatus.inProgress;
@@ -79,9 +80,42 @@ void main() {
         after,
         questTodoFile.replaceFirst(
           'status: not-started   # first',
-          'status: in-progress',
+          'status: in-progress   # first',
         ),
       );
+    });
+
+    test('TODOFILE-C1: a rewritten scalar keeps its inline comment; a `#` '
+        'inside quotes is no comment; a value that becomes several lines '
+        'drops it; CRLF stays [04a_agkit11]', () {
+      const text =
+          'todos:\n'
+          '  - id: c1\n'
+          '    title: "A # in quotes" # the title\n'
+          '    status: not-started # waits\n'
+          '    description: plain\n';
+      final file = TomTodoFile.parse(text);
+      final edited = file.entries[0].item!.copy()
+        ..headline = 'New # title'
+        ..status = TomTodoStatus.completed
+        ..description = 'line one\nline two';
+      final after = file.withItem(0, edited);
+      expect(after, contains("    title: \"New # title\" # the title\n"));
+      expect(after, contains('    status: completed # waits\n'));
+      expect(after, isNot(contains('waits\n    description: plain')));
+      final read = TomTodoFile.parse(after).entries[0].item!;
+      expect(read.headline, 'New # title');
+      expect(read.status, TomTodoStatus.completed);
+      expect(read.description, 'line one\nline two');
+
+      final crlf = text.replaceAll('\n', '\r\n');
+      final crlfAfter = TomTodoFile.parse(crlf).withItem(
+        0,
+        TomTodoFile.parse(crlf).entries[0].item!.copy()
+          ..status = TomTodoStatus.inProgress,
+      );
+      expect(crlfAfter, contains('    status: in-progress # waits\r\n'));
+      expect(crlfAfter.replaceAll('\r\n', ''), isNot(contains('\n')));
     });
 
     test('TODOGROUP-F1: a todo becomes a group: status and comprised_of '

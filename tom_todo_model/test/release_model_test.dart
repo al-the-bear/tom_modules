@@ -735,6 +735,25 @@ void main() {
       );
     });
 
+    test('events: one action written as a scalar reads and writes as a '
+        'scalar; a list stays a list [04a_agkit11]', () {
+      final scalar = TomTodoEvent.fromMap({
+        'when': 'status',
+        'action': 'dependency_update',
+      });
+      expect(scalar.action, [TomTodoEventAction.dependencyUpdate]);
+      expect(scalar.toMap(), {'when': 'status', 'action': 'dependency_update'});
+      expect(scalar.copy().toMap(), scalar.toMap());
+      final list = TomTodoEvent.fromMap({
+        'when': 'status',
+        'action': ['notify'],
+      });
+      expect(list.toMap()['action'], ['notify']);
+      // Two actions are a list, however the first was written.
+      scalar.action = [...scalar.action, TomTodoEventAction.notify];
+      expect(scalar.toMap()['action'], ['dependency_update', 'notify']);
+    });
+
     test(
       'events: an action or instructions; flow only on flow; no from/to on member_added',
       () {
