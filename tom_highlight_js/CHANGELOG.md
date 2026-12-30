@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- The pubspec description fits pub.dev's 60–180 characters (webwork pubscore1).
+- An example, `example/main.dart`: the highlight.js languages registered and a Dart snippet highlighted (webwork pubscore1).
+
 ## 0.2.0
 
 - Flutter 3.50 and Dart 3.14: the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.

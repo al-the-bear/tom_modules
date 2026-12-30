@@ -1,10 +1,7 @@
 name: tom_highlight_js
 description: >-
-  Every highlight.js language (about 190, through the highlight package) as
-  tom_text_highlight highlighters: an optional fallback an application
-  registers when it wants code blocks in languages beyond tom_text_highlight's
-  own. License: BSD-3-Clause.
-version: 0.2.0
+  Every highlight.js language (about 190, through the highlight package) as tom_text_highlight highlighters, an optional fallback for code blocks in further languages.
+version: 0.2.1
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:

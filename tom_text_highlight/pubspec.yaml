@@ -1,10 +1,7 @@
 name: tom_text_highlight
 description: >-
-  The one syntax-highlighting interface of the Tom editors (SyntaxHighlighter,
-  HighlightSpan), the themes that style its token classes, and light
-  highlighters of our own for YAML, Markdown, JSON, shell and .env. Flutter
-  only, so every source view and renderer takes it. License: BSD-3-Clause.
-version: 0.3.0
+  The syntax-highlighting interface of the Tom editors (SyntaxHighlighter, HighlightSpan), its themes, and light highlighters for YAML, Markdown, JSON, shell and .env.
+version: 0.3.1
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:

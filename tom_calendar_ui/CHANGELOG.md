@@ -2,6 +2,8 @@
 
 ## 0.5.0
 
+- The pubspec description fits pub.dev's 60–180 characters (webwork pubscore1).
+- An example, `example/main.dart`: the calendar browser over a weekly series (webwork pubscore1).
 - **The day view, the agenda and the browser** (webwork 07_woneb9, D9 §5):
   `TomCalendarDayView` (a day's occurrences, all-day first, then by start),
   `TomCalendarAgenda` (the days from a date on that have occurrences, under

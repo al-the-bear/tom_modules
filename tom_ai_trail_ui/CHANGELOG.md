@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.2
 
+- The pubspec description fits pub.dev's 60–180 characters (webwork pubscore1).
+- An example, `example/main.dart`: the trail panel over tom_llm's trails (webwork pubscore1).
 - In a short view (a host's low bottom panel) a docked run's actions scroll with the run instead of being pinned below it, so nothing overflows (webwork 06_woneb9).
 
 ## 0.3.1

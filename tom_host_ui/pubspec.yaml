@@ -1,11 +1,7 @@
 name: tom_host_ui
 description: >-
-  Host capabilities of a Flutter application on desktop and in the browser:
-  copy with formatting (HTML and plain text placed together), the
-  protected-value clipboard binding that clears a copied secret, and printing
-  a self-contained HTML document through the platform's own print dialog.
-  License: BSD-3-Clause.
-version: 0.1.2
+  Host capabilities of a Flutter application on desktop and web: copy with formatting, a clipboard that clears copied secrets, and printing HTML through the platform's dialog.
+version: 0.1.3
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:

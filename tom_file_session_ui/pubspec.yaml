@@ -1,11 +1,7 @@
 name: tom_file_session_ui
 description: >-
-  The binding of an editor to a tom_file_session session and the frame that
-  shows the file's state above the editor (loading, not readable, refused,
-  read-only, deleted on disk, changed on disk). Light: Flutter and
-  tom_file_session only, so both tom_file_editors and Tom Forge's kit and
-  adapters take it. License: BSD-3-Clause.
-version: 0.3.0
+  Binds an editor to a tom_file_session session and frames it with the file's state: loading, unreadable, refused, read-only, deleted or changed on disk.
+version: 0.3.1
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:

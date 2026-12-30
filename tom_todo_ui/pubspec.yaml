@@ -1,9 +1,6 @@
 name: tom_todo_ui
 description: >-
-  Todo widgets over tom_todo_model: the generic item view, the todo row, its
-  badges and the details editor, the checklist editor over a list of todos,
-  and the editor of a *.todo.yaml file with validation, archive and delete,
-  and the aggregate over a folder's todo files. License: BSD-3-Clause.
+  Todo widgets over tom_todo_model: the generic item view, the todo row and details editor, a checklist editor, and the *.todo.yaml file editor with its folder aggregate.
 version: 0.13.0
 repository: https://github.com/al-the-bear/tom_modules
 

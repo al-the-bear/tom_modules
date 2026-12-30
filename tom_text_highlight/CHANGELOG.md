@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- The pubspec description fits pub.dev's 60–180 characters (webwork pubscore1).
+- An example, `example/main.dart`: a YAML snippet highlighted and styled by a theme (webwork pubscore1).
+
 ## 0.3.0
 
 - Flutter 3.50 and Dart 3.14: the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.

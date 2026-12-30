@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+
+- The pubspec description fits pub.dev's 60–180 characters (webwork pubscore1).
+- An example, `example/main.dart`: the LibreOffice install help over detection and the routes available here (webwork pubscore1).
+
 ## 0.3.1
 
 - First version on pub.dev, for `tom_ai_trail_ui`, which words a run error's cause through it.

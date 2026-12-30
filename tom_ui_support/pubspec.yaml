@@ -1,11 +1,7 @@
 name: tom_ui_support
 description: >-
-  Small Flutter building blocks every Tom application uses: colours kept
-  readable against their background (WCAG AA), the editing-surface marker that
-  tells a host which text field its clipboard and text commands act on, the
-  notice queue, and running a change after the frame being built. License:
-  BSD-3-Clause.
-version: 0.2.0
+  Flutter building blocks of every Tom application: readable colours (WCAG AA), the editing-surface marker, a notice queue, and running a change after the current frame.
+version: 0.2.1
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:

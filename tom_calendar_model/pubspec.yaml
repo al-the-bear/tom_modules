@@ -1,9 +1,6 @@
 name: tom_calendar_model
 description: >-
-  Calendar values and rules: appointments with a UTC-first time policy,
-  an RRULE subset with live expansion, occurrence and series edits, a
-  display time frame and clock, and a deterministic iCalendar (RFC 5545) codec
-  for events and tasks.
+  Calendar values and rules: UTC-first appointments, an RRULE subset with live expansion, occurrence and series edits, a display time frame, and an iCalendar (RFC 5545) codec.
 version: 0.4.0
 repository: https://github.com/al-the-bear/tom_modules
 

@@ -1,10 +1,7 @@
 name: tom_credentials_ui
 description: >-
-  Asking for keys and access tokens the same way everywhere: the key fields
-  and key prompt, the token dialog and the flow that asks when a backend needs
-  a token, the status-line sign-in, and the platform keychain as a secret
-  store. License: BSD-3-Clause.
-version: 0.2.0
+  Asking for keys and access tokens the same way everywhere: key fields and prompt, the token dialog and flow, a status-line sign-in, and the platform keychain as secret store.
+version: 0.2.1
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:
@@ -16,7 +13,7 @@ dependencies:
     sdk: flutter
   material_ui: ^1.14.0
   # The platform keychain behind TomPlatformSecretStore (desktop.dart).
-  flutter_secure_storage: ^10.0.0
+  flutter_secure_storage: ^11.0.0
   # The key material, secret store port and storage outcomes.
   tom_core_storage: ^0.1.8
   # Texts and authorization: the dialogs and the sign-in item read their

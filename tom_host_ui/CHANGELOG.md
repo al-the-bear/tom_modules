@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+
+- The pubspec description fits pub.dev's 60–180 characters (webwork pubscore1).
+- An example, `example/main.dart`: copy with formatting, a self-clearing password copy and printing HTML (webwork pubscore1).
+
 ## 0.1.2
 
 - Flutter 3.50 and Dart 3.14: the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.

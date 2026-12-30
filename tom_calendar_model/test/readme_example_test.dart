@@ -8,7 +8,7 @@ import 'dart:async';
 import 'package:test/test.dart';
 import 'package:tom_resource_testing/tom_resource_testing.dart';
 
-import '../example/readme_example.dart' as example;
+import '../example/tom_calendar_model_example.dart' as example;
 
 List<String> _printed(void Function() body) {
   final lines = <String>[];

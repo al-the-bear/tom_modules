@@ -1,9 +1,7 @@
 name: tom_sync_ui
 description: >-
-  Showing synchronisation to a person: the sync status as one line, a tooltip
-  and the action it asks for, the status-line indicator, and a three-way merge
-  view over any application's conflicts. License: BSD-3-Clause.
-version: 0.2.0
+  Showing synchronisation to a person: the sync status as a line, tooltip and action, a status-line indicator, and a three-way merge view over an application's conflicts.
+version: 0.2.1
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:

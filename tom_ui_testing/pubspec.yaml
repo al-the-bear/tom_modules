@@ -1,10 +1,7 @@
 name: tom_ui_testing
 description: >-
-  Test support for Flutter applications' widget tests: a golden harness that
-  loads real fonts and checks content, contrast and machine paths before
-  comparing pixels, and a wait for a network-backed action (tester.pumpUntil).
-  License: BSD-3-Clause.
-version: 0.2.0
+  Test support for Flutter widget tests: a golden harness that loads real fonts and checks content, contrast and machine paths before pixels, and pumpUntil for network actions.
+version: 0.2.1
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:

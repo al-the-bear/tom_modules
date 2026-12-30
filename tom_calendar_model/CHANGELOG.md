@@ -2,6 +2,9 @@
 
 ## 0.4.0
 
+- The pubspec description fits pub.dev's 60–180 characters (webwork pubscore1).
+- The example is `example/tom_calendar_model_example.dart` (was `readme_example.dart`), a name pub.dev finds (webwork pubscore1).
+
 ### Added
 
 - **An appointment's alerts** (webwork 06_woneb16). `CalendarAppointment.alerts`

@@ -1,10 +1,7 @@
 name: tom_ai_trail_ui
 description: >-
-  The live trails of AI sessions over tom_llm: a tab per session, thinking,
-  answers rendered as Markdown, tool calls with their results and a per-run
-  summary, as a panel, a status-line chip or a phone sheet. License:
-  BSD-3-Clause.
-version: 0.3.1
+  Live trails of AI sessions over tom_llm: a tab per session with thinking, Markdown answers, tool calls and a run summary, as a panel, status-line chip or phone sheet.
+version: 0.3.2
 repository: https://github.com/al-the-bear/tom_modules
 
 environment:

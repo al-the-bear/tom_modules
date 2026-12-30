@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- `flutter_secure_storage` ^11.0.0 (was ^10.0.0). Secrets written by 10.x read as before: 11.0 removes only Android options this package never used (webwork pubscore1).
+- The pubspec description fits pub.dev's 60–180 characters (webwork pubscore1).
+- An example, `example/main.dart`: asking for a document's key and for a GitHub token (webwork pubscore1).
+
 ## 0.2.0
 
 - Flutter 3.50 and Dart 3.14: the widgets are built on `package:material_ui` instead of the Material library inside the Flutter SDK; the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.

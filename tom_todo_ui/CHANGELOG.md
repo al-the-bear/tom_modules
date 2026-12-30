@@ -2,6 +2,8 @@
 
 ## 0.13.0
 
+- The pubspec description fits pub.dev's 60–180 characters (webwork pubscore1).
+- An example, `example/main.dart`: the checklist over a host's list of todos (webwork pubscore1).
 - **People offers** (webwork 07_woneb10, D41 §5): `TomGenericItemView` and
   `showTomGenericItemView` take `peopleOffers` (`TomPersonOffer`: a name, the
   address stored and the contact reference `[<contacts document>]#<UID>`);

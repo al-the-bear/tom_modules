@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- The pubspec description fits pub.dev's 60–180 characters (webwork pubscore1).
+- An example, `example/main.dart`: the three-way merge view over an application's own conflict rows (webwork pubscore1).
+
 ## 0.2.0
 
 - Flutter 3.50 and Dart 3.14: the widgets are built on `package:material_ui` instead of the Material library inside the Flutter SDK; the floors are `sdk: ^3.14.0` and `flutter: ">=3.50.0"`.

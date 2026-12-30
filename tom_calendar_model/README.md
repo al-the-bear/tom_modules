@@ -179,7 +179,7 @@ void main() {
 ```
 
 The compiled form of this section is
-[`example/readme_example.dart`](example/readme_example.dart), and
+[`example/tom_calendar_model_example.dart`](example/tom_calendar_model_example.dart), and
 `test/readme_example_test.dart` asserts what it prints.
 
 ## Dependencies
