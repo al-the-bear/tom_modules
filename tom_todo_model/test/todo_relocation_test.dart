@@ -151,6 +151,88 @@ void main() {
       ]);
     });
 
+    test('a sibling already holding duplicates of the id is reconciled to '
+        'one; the survivor takes the first copy\'s position', () {
+      const target = '''quest: garden
+todos:
+  - id: g1
+    description: stale one
+    status: completed
+  - id: g1
+    description: stale two
+    status: completed
+  - id: g9
+    description: unrelated
+    status: completed
+  - id: g1
+    description: stale three
+    status: completed
+''';
+      final plan = tomPlanTodoRelocation(
+        source: TomTodoFile.parse(_source),
+        fileName: 'todos.garden.todo.yaml',
+        index: 0,
+        kind: TomTodoRelocationKind.archive,
+        now: now,
+        target: target,
+      );
+      final file = TomTodoFile.parse(plan.targetText);
+      expect(file.todos.map((t) => t.id), ['g1', 'g9']);
+      expect(file.todos.first.description, 'Done.');
+    });
+
+    test('the schema line of a new sibling comes only from the leading '
+        'comment lines and is written first', () {
+      const schema =
+          '# yaml-language-server: \$schema=../schemas/todo.schema.json';
+      final body = _source.substring(schema.length + 1);
+      final cases = <String, bool>{
+        '# A title\n$schema\n\n$body': true,
+        '$schema\n$body': true,
+        '# Just a title\n$body': false,
+        'quest: garden\n$schema\n${body.replaceFirst('quest: garden\n', '')}':
+            false,
+      };
+      cases.forEach((source, hasSchema) {
+        for (final index in [0, 1]) {
+          final plan = tomPlanTodoRelocation(
+            source: TomTodoFile.parse(source),
+            fileName: 'todos.garden.todo.yaml',
+            index: index,
+            kind: index == 0
+                ? TomTodoRelocationKind.archive
+                : TomTodoRelocationKind.delete,
+            now: now,
+          );
+          if (hasSchema) {
+            expect(plan.targetText, startsWith('$schema\nquest: garden\n'));
+            expect(plan.targetText.split(schema), hasLength(2), reason: 'once');
+          } else {
+            expect(plan.targetText, isNot(contains('yaml-language-server')));
+          }
+        }
+      });
+    });
+
+    test('moving the last todo out leaves `todos: []`', () {
+      final once = tomPlanTodoRelocation(
+        source: TomTodoFile.parse(_source),
+        fileName: 'todos.garden.todo.yaml',
+        index: 1,
+        kind: TomTodoRelocationKind.delete,
+        now: now,
+      );
+      final last = tomPlanTodoRelocation(
+        source: TomTodoFile.parse(once.sourceText),
+        fileName: 'todos.garden.todo.yaml',
+        index: 0,
+        kind: TomTodoRelocationKind.archive,
+        now: now,
+      );
+      expect(last.sourceText, contains('\ntodos: []\n'));
+      expect(TomTodoFile.parse(last.sourceText).todos, isEmpty);
+    });
+
     test('deleting a todo writes no journal entry', () {
       final plan = tomPlanTodoRelocation(
         source: TomTodoFile.parse(_source),

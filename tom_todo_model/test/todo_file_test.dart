@@ -183,6 +183,33 @@ void main() {
       expect(item['notes'], 'Line one\nLine two');
     });
 
+    test('WONETESTA11-E7: a text\'s trailing blank lines are kept (`|+`), as '
+        'the last key of a todo and through a move', () {
+      final file = TomTodoFile.parse(questTodoFile);
+      for (final notes in [
+        'ends with blank lines\n\n',
+        'more\n\n\n',
+        'a\n\nb\n',
+        'a\n',
+        'a\nb',
+      ]) {
+        final after = file.withTodo(
+          0,
+          file.entries[0].todo!.copy()..notes = notes,
+        );
+        final re = TomTodoFile.parse(after);
+        expect(re.entries[0].todo!.notes, notes, reason: notes);
+        // The block of the todo carries the kept lines with it.
+        final moved = TomTodoFile.parse(re.withMoved(0, 2));
+        expect(moved.entries[2].todo!.notes, notes, reason: 'moved: $notes');
+      }
+      final kept = file.withTodo(
+        0,
+        file.entries[0].todo!.copy()..notes = 'x\n\n',
+      );
+      expect(kept, contains('notes: |+\n      x\n\n'));
+    });
+
     test(
       'WONETESTA11-E5: an edit that changes nothing writes nothing [1011]',
       () {
@@ -250,6 +277,24 @@ void main() {
       ]);
       expect(m.blockOf(0), file.blockOf(2));
       expect(m.blockOf(2), file.blockOf(1));
+    });
+
+    test('WONETESTA11-L5: removing the last todo leaves `todos: []`, a '
+        'comment on the key line kept; a flow list too', () {
+      const one =
+          'quest: q\ntodos: # the list\n  - id: a_ajka\n    title: A\n'
+          '# after\n';
+      final after = TomTodoFile.parse(one).withoutTodo(0);
+      expect(after, 'quest: q\ntodos: [] # the list\n# after\n');
+      expect(TomTodoFile.parse(after).entries, isEmpty);
+      expect(
+        TomTodoFile.parse('quest: q\ntodos: [{id: a_ajka}]\n').withoutTodo(0),
+        'quest: q\ntodos: []\n',
+      );
+      final back = TomTodoFile.parse(
+        after,
+      ).withInserted(TomTodo(id: 'b_ajka', title: 'B'));
+      expect(TomTodoFile.parse(back).entries.single.id, 'b_ajka');
     });
 
     test('WONETESTA11-L4: a file-level key is set in place, or added before '

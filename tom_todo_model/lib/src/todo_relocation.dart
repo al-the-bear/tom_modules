@@ -93,9 +93,10 @@ String? _journalQuest(
 /// The three files after todo [index] of [source] moves by [kind] on [now].
 ///
 /// [target] is the sibling's current text, or null when it does not exist
-/// yet; [journal] the journal's, or null. The sibling is keyed by id, so a
-/// re-run after an interruption replaces the todo there rather than adding it
-/// twice. [journalText] is null when no journal entry is written.
+/// yet; [journal] the journal's, or null. The sibling is keyed by id: every
+/// copy of the id it holds already (a re-run after an interruption, or the
+/// duplicates an older writer left) goes, and the moved todo takes the first
+/// copy's position. [journalText] is null when no journal entry is written.
 ({String targetText, String sourceText, String? journalText})
 tomPlanTodoRelocation({
   required TomTodoFile source,
@@ -117,11 +118,15 @@ tomPlanTodoRelocation({
     targetText = _newSibling(source, date) + block;
   } else {
     var file = TomTodoFile.parse(target);
-    final existing = file.entryFor(entry.id);
-    var at = file.entries.length;
-    if (existing != null) {
-      at = existing.index;
-      file = TomTodoFile.parse(file.withoutTodo(existing.index));
+    final copies = [
+      for (final e in file.entries)
+        if (e.id == entry.id) e.index,
+    ];
+    final at = copies.isEmpty ? file.entries.length : copies.first;
+    // From the last copy back, so the first copy's index still names its
+    // position.
+    for (final i in copies.reversed) {
+      file = TomTodoFile.parse(file.withoutTodo(i));
     }
     file = TomTodoFile.parse(file.withInsertedBlock(block, at: at));
     targetText = file.withFileKey('updated', date);
@@ -145,11 +150,12 @@ tomPlanTodoRelocation({
   );
 }
 
-/// A new sibling's header: the source's schema line, its quest, the date.
+/// A new sibling's header: the source's schema line (from its leading comment
+/// lines), its quest, the date.
 String _newSibling(TomTodoFile source, String date) {
   final nl = source.newline;
   final out = StringBuffer();
-  final schema = source.schemaRef;
+  final schema = _leadingSchemaRef(source.text);
   if (schema != null) out.write('# yaml-language-server: \$schema=$schema$nl');
   if (source.quest != null) {
     out.write('quest: ${tomYamlScalar(source.quest!)}$nl');
@@ -158,4 +164,22 @@ String _newSibling(TomTodoFile source, String date) {
   out.write('updated: ${tomYamlScalar(date)}$nl');
   out.write('todos:$nl');
   return out.toString();
+}
+
+final RegExp _schemaLine = RegExp(
+  r'^#\s*yaml-language-server:\s*\$schema=(\S+)',
+);
+
+/// The schema a `# yaml-language-server: $schema=` comment names among the
+/// leading comment lines of [text] (before its first YAML line), or null: a
+/// schema comment further down is no header a new sibling takes over.
+String? _leadingSchemaRef(String text) {
+  for (final raw in text.split('\n')) {
+    final line = raw.endsWith('\r') ? raw.substring(0, raw.length - 1) : raw;
+    if (line.trim().isEmpty) continue;
+    if (!line.startsWith('#')) return null;
+    final m = _schemaLine.firstMatch(line);
+    if (m != null) return m.group(1);
+  }
+  return null;
 }

@@ -325,12 +325,27 @@ class TomTodoFile {
     return RegExp(r'^[ \t]+#[^\r]*').firstMatch(tail)?.group(0);
   }
 
+  /// A block scalar header with keep chomping (`|+`, `>+`, `|2+`, `|+2`):
+  /// its trailing blank lines are its content.
+  static final RegExp _keepHeader = RegExp(r'^[|>](?:[1-9]?\+|\+[1-9])');
+
   /// The last offset a value occupies. A block scalar's span runs on over the
   /// blank lines after it, which belong to whatever follows; the value ends
-  /// at its last non-blank character.
+  /// at its last non-blank character — unless it keeps them (keep chomping),
+  /// when they are its last lines.
   static int _contentEnd(String text, YamlNode key, YamlNode value) {
     var end = value.span.end.offset;
     if (end <= key.span.end.offset) return key.span.end.offset;
+    final start = value.span.start.offset;
+    if (value is YamlScalar &&
+        _keepHeader.hasMatch(
+          text.substring(
+            start,
+            start + 3 > text.length ? text.length : start + 3,
+          ),
+        )) {
+      return end;
+    }
     while (end > 0 && ' \t\r\n'.contains(text[end - 1])) {
       end--;
     }
@@ -506,10 +521,31 @@ class TomTodoFile {
     return text.replaceRange(offset, offset, body);
   }
 
-  /// The text with item [index] removed. Comment lines around it stay.
+  /// The text with item [index] removed. Comment lines around it stay. The
+  /// last todo leaves `todos: []`, so the file still holds a list.
   String withoutTodo(int index) {
     final entry = entries[index];
-    return text.replaceRange(entry.lineStart, entry.end, '');
+    final without = text.replaceRange(entry.lineStart, entry.end, '');
+    if (entries.length > 1) return without;
+    final todosKey = _root.nodes.keys.cast<YamlNode>().firstWhere(
+      (k) => k.value == 'todos',
+    );
+    final todosValue = _root.nodes['todos']!;
+    final keyLine = _lineStart(text, todosKey.span.start.offset);
+    if (todosValue is YamlList && todosValue.style == CollectionStyle.FLOW ||
+        entry.lineStart < _lineEndAfter(text, todosKey.span.end.offset)) {
+      // A flow list, or an item on the key's own line: the whole value
+      // becomes `[]`.
+      final end = _lineEndAfter(text, _contentEnd(text, todosKey, todosValue));
+      final column = todosKey.span.start.offset - keyLine;
+      return text.replaceRange(
+        keyLine,
+        end,
+        '${' ' * column}todos: []$newline',
+      );
+    }
+    final colon = text.indexOf(':', todosKey.span.end.offset) + 1;
+    return without.replaceRange(colon, colon, ' []');
   }
 
   /// Item [index]'s own text, dash line to last line.

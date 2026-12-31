@@ -1,5 +1,23 @@
 # Changelog
 
+## 8.4.0
+
+- **A sibling's duplicate copies of an id are reconciled to one**
+  (ai_runtime 04a_agkit15): archiving or deleting a todo removes every copy of
+  its id the `-archived` / `-deleted` sibling holds (an older writer left
+  some), and the moved todo takes the first copy's position.
+- **The schema line of a new sibling** (`tomPlanTodoRelocation`) comes only
+  from the source's leading comment lines (before its first YAML line) and is
+  written as the sibling's first line; a `# yaml-language-server` comment
+  further down is no header. `TomTodoFile.schemaRef` still names a schema
+  comment anywhere in the file.
+- **A text's trailing blank lines are kept**: a value ending in a blank line is
+  written as a keep block (`|+`; the copy of tom_basics 3.8.1's
+  `yaml_lines.dart`), and its blank lines stay with its todo when the block is
+  moved or edited.
+- **Removing the last todo leaves `todos: []`**, so the file still holds a
+  list (a comment on the key line kept).
+
 ## 8.3.0
 
 - **An edit keeps the inline comment of the key it rewrites** (ai_runtime
