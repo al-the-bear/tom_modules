@@ -5,7 +5,7 @@
 # (assets/resources/tom_pdf_pdfium_example_en.json) and authorization file
 # from the packages it shows, each mounted under its name: the editor
 # (`tom_pdf_editor`) and the engine's status message (`tom_pdf_pdfium`).
-project_id: PDFPDFIUEX
+project_id: PDFIUMEX
 tom-resources:
   languages: [en]
   mounts:

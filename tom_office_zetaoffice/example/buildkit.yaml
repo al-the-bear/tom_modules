@@ -5,7 +5,7 @@
 # (assets/resources/tom_office_zetaoffice_example_en.json) and authorization
 # file from the package's, mounted under the scope the example constructs
 # its view and controller in (`tom_office_zetaoffice`, at the root).
-project_id: OFCZETAOEX
+project_id: OFZETAEX
 tom-resources:
   languages: [en]
   mounts:
