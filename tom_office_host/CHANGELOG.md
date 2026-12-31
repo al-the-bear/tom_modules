@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The first LibreOfficeKit spike (`tool/spike/`) is removed: the helper
+  replaced it, and its findings stay in the office/PDF idea's
+  `spikes/lok_spike.md`. The build hook compiles only the helper's
+  trampoline.
+
 ## 0.6.0
 
 - `save` with `takeOwnership: false` (protocol 0.7.0) writes a copy and

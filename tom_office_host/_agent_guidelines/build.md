@@ -63,10 +63,7 @@ Then commit the two files in `tom_binaries` with `/tom_push_binaries`.
 `hook/build.dart` compiles `src/lok_trampoline.c` with `native_toolchain_c`
 (as `tom_ai/basics/tom_pqc` does for its vendored C), against the headers in
 `third_party/libreofficekit/`, into the code asset
-`package:tom_office_host/lok_trampoline.dart`. On macOS it also builds the
-first spike's trampoline (`tool/spike/native/`, asset
-`spike/lok_trampoline.dart`) until todo later24 removes the spike; that file
-is not ported.
+`package:tom_office_host/lok_trampoline.dart`.
 
 Per platform:
 
