@@ -297,6 +297,95 @@ void main() {
       expect(TomTodoFile.parse(back).entries.single.id, 'b_ajka');
     });
 
+    group('WONETESTA11-L6: a flow list of todos is written as a block list '
+        'before an edit; every result parses', () {
+      const one =
+          'quest: q\ntodos: [ { id: a1, title: Do a1, status: not-started, '
+          'notes: from a walk } ]\n';
+      const several =
+          'quest: q\ntodos: [ { id: a1, title: Do a1, status: not-started }, '
+          '{ id: a2, title: Two, status: not-started } ] # the list\n';
+      const a1 = '  - id: a1\n    title: Do a1\n    status: not-started\n';
+      const a2 = '  - id: a2\n    title: Two\n    status: not-started\n';
+      String parsed(String text) {
+        TomTodoFile.parse(text);
+        return text;
+      }
+
+      TomTodo completed(TomTodoFile f, int i) =>
+          (f.entries[i].todo!.copy()..status = TomTodoStatus.completed);
+
+      test('one todo: edit, removal, insert, move', () {
+        final f = TomTodoFile.parse(one);
+        expect(
+          parsed(f.withItem(0, completed(f, 0))),
+          'quest: q\ntodos:\n  - id: a1\n    title: Do a1\n    status: completed\n'
+          '    notes: from a walk\n',
+        );
+        expect(parsed(f.withoutTodo(0)), 'quest: q\ntodos: []\n');
+        expect(
+          parsed(f.withInsertedBlock('- id: b3\n  title: Three\n')),
+          'quest: q\ntodos:\n$a1    notes: from a walk\n'
+          '  - id: b3\n    title: Three\n',
+        );
+        expect(f.withMoved(0, 0), one);
+        expect(
+          f.withItem(0, f.entries[0].todo!.copy()),
+          one,
+          reason: 'an edit that changes nothing changes no byte',
+        );
+      });
+
+      test('several todos: edit, removal, insert, move; a comment after '
+          'the list kept', () {
+        final f = TomTodoFile.parse(several);
+        expect(
+          parsed(f.withItem(1, completed(f, 1))),
+          'quest: q\ntodos: # the list\n$a1'
+          '  - id: a2\n    title: Two\n    status: completed\n',
+        );
+        expect(parsed(f.withoutTodo(0)), 'quest: q\ntodos: # the list\n$a2');
+        expect(
+          parsed(f.withInsertedBlock('- id: b3\n  title: Three\n', at: 1)),
+          'quest: q\ntodos: # the list\n$a1  - id: b3\n    title: Three\n$a2',
+        );
+        expect(
+          parsed(f.withMoved(0, 1)),
+          'quest: q\ntodos: # the list\n$a2$a1',
+        );
+        expect(f.blockOf(1), a2);
+        expect(
+          f.blockWith(0, 'archived', '2026-12-31'),
+          '$a1    archived: "2026-12-31"\n',
+        );
+      });
+
+      test('a relocation out of a flow list', () {
+        final plan = tomPlanTodoRelocation(
+          source: TomTodoFile.parse(several),
+          fileName: 'todos.q.todo.yaml',
+          index: 0,
+          kind: TomTodoRelocationKind.delete,
+          now: DateTime.utc(2026, 12, 31),
+        );
+        TomTodoFile.parse(plan.sourceText);
+        TomTodoFile.parse(plan.targetText);
+        expect(plan.sourceText, contains('todos: # the list\n$a2'));
+        expect(
+          plan.targetText,
+          endsWith('todos:\n$a1    deleted: "2026-12-31"\n'),
+        );
+      });
+
+      test('a flow list holding something other than mappings is refused', () {
+        final f = TomTodoFile.parse('quest: q\ntodos: [ { id: a1 }, 3 ]\n');
+        expect(
+          () => f.withoutTodo(0),
+          throwsA(isA<TomTodoFileFormatException>()),
+        );
+      });
+    });
+
     test('WONETESTA11-L4: a file-level key is set in place, or added before '
         'todos below the header comments [1011]', () {
       final file = TomTodoFile.parse(questTodoFile);

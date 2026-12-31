@@ -373,6 +373,64 @@ class TomTodoFile {
 
   // ── Edits. Each returns the new text; the file itself is immutable. ──────
 
+  /// The `todos` list when it is a flow list holding entries
+  /// (`todos: [ {...} ]`), else null.
+  YamlList? get _flowTodos {
+    final value = _root.nodes['todos'];
+    return value is YamlList &&
+            value.style == CollectionStyle.FLOW &&
+            value.nodes.isNotEmpty
+        ? value
+        : null;
+  }
+
+  /// This file with its flow list of todos written as a block list: every
+  /// entry a block mapping (each key as YAML gave it, in its order), the other
+  /// keys of the file and a comment after the list kept; comments inside the
+  /// flow list go. An entry that is no mapping cannot be written so: refused
+  /// with a [TomTodoFileFormatException].
+  TomTodoFile _asBlockList() {
+    final todosKey = _root.nodes.keys.cast<YamlNode>().firstWhere(
+      (k) => k.value == 'todos',
+    );
+    final value = _root.nodes['todos']! as YamlList;
+    for (var i = 0; i < value.nodes.length; i++) {
+      if (value.nodes[i] is! YamlMap) {
+        throw TomTodoFileFormatException(
+          'Entry $i of the flow list "todos" is no mapping; edit the file as '
+          'text.',
+        );
+      }
+    }
+    final keyLine = _lineStart(text, todosKey.span.start.offset);
+    final column = todosKey.span.start.offset - keyLine;
+    final end = _lineEndAfter(text, _contentEnd(text, todosKey, value));
+    final tail = text
+        .substring(value.span.end.offset, end)
+        .replaceFirst(RegExp(r'\r?\n$'), '');
+    final comment = RegExp(r'^\s+#').hasMatch(tail) ? tail.trimRight() : '';
+    final body = StringBuffer();
+    for (final e in entries) {
+      body.write(tomYamlListItem(e.raw, column + 2, newline));
+    }
+    return TomTodoFile.parse(
+      text.replaceRange(
+        keyLine,
+        end,
+        '${' ' * column}todos:$comment$newline$body',
+      ),
+    );
+  }
+
+  /// [edit] applied to this file, a flow list of todos first written as a
+  /// block list (no splice can keep a flow list's text); an edit that changes
+  /// nothing leaves the file as it is.
+  String _onBlockList(String Function(TomTodoFile file) edit) {
+    final block = _asBlockList();
+    final out = edit(block);
+    return out == block.text ? text : out;
+  }
+
   /// The text with item [index] changed to [edited].
   ///
   /// Every field [edited] holds is written under its key (nothing set is
@@ -382,6 +440,9 @@ class TomTodoFile {
   /// item does not hold are dropped with the change — an old file reads as it
   /// is and loses its empty keys on the item's next write.
   String withItem(int index, TomItem edited) {
+    if (_flowTodos != null) {
+      return _onBlockList((f) => f.withItem(index, edited));
+    }
     final entry = entries[index];
     final before = entry.item;
     if (before == null) {
@@ -479,6 +540,9 @@ class TomTodoFile {
   /// The text with an already-written item [block] — its own text, dash
   /// included, at any indentation — inserted at [at] (the end when null).
   String withInsertedBlock(String block, {int? at}) {
+    if (_flowTodos != null) {
+      return _onBlockList((f) => f.withInsertedBlock(block, at: at));
+    }
     final position = at ?? entries.length;
     final todosKey = _root.nodes.keys.cast<YamlNode>().firstWhere(
       (k) => k.value == 'todos',
@@ -501,11 +565,6 @@ class TomTodoFile {
         '${_reindent(block, column + 2)}',
       );
     }
-    if (todosValue is YamlList && todosValue.style == CollectionStyle.FLOW) {
-      throw TomTodoFileFormatException(
-        'This file writes its todos as a flow list; edit it as text.',
-      );
-    }
     final dash = entries.first.dashColumn;
     final body = _reindent(block, dash);
     if (position >= entries.length) {
@@ -524,6 +583,7 @@ class TomTodoFile {
   /// The text with item [index] removed. Comment lines around it stay. The
   /// last todo leaves `todos: []`, so the file still holds a list.
   String withoutTodo(int index) {
+    if (_flowTodos != null) return _onBlockList((f) => f.withoutTodo(index));
     final entry = entries[index];
     final without = text.replaceRange(entry.lineStart, entry.end, '');
     if (entries.length > 1) return without;
@@ -551,6 +611,7 @@ class TomTodoFile {
   /// Item [index]'s own text, dash line to last line.
   @visibleForTesting
   String blockOf(int index) {
+    if (_flowTodos != null) return _asBlockList().blockOf(index);
     final entry = entries[index];
     var block = text.substring(entry.lineStart, entry.end);
     if (!block.endsWith('\n')) block += newline;
@@ -560,6 +621,7 @@ class TomTodoFile {
   /// Item [index]'s text with [key] set to [value] — the archive and delete
   /// stamps, written into the block that moves.
   String blockWith(int index, String key, Object value) {
+    if (_flowTodos != null) return _asBlockList().blockWith(index, key, value);
     final entry = entries[index];
     final rewritten = _rewriteItem(
       entry,
@@ -575,6 +637,7 @@ class TomTodoFile {
   /// afterwards). The moved item keeps its own text.
   String withMoved(int from, int to) {
     if (from == to) return text;
+    if (_flowTodos != null) return _onBlockList((f) => f.withMoved(from, to));
     final block = blockOf(from);
     final without = TomTodoFile.parse(withoutTodo(from));
     return without.withInsertedBlock(block, at: to);

@@ -1,5 +1,18 @@
 # Changelog
 
+## 8.5.0
+
+- **An edit of a file whose `todos` is a flow list no longer corrupts it**
+  (ai_runtime 04a_agkit17): `withItem`, `withoutTodo`, `withInsertedBlock`,
+  `withMoved`, `blockOf` and `blockWith` write the list as a block list
+  first (every entry a block mapping, its keys in their order; the other keys
+  of the file and a comment after the list kept, comments inside the list
+  dropped) and then apply the edit. Before, `withItem` dropped the `todos:` key
+  and left text that does not parse, `blockWith` failed and an insert was
+  refused. An edit that changes nothing leaves the file as it is; a flow list
+  holding something other than mappings is refused
+  (`TomTodoFileFormatException`).
+
 ## 8.4.0
 
 - **A sibling's duplicate copies of an id are reconciled to one**
