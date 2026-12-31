@@ -130,6 +130,42 @@ void main() {
       expect(flattened, TomItem.fields);
     });
 
+    test('ITEM-F6: a group todo\'s leases and ordered are read, written after '
+        'claim_free and kept on an edit; a leases value of neither kind is '
+        'refused', () {
+      const text =
+          'quest: q\ntodos:\n  - id: g1\n    title: Group\n    status: group\n'
+          '    leases: whole-group\n    ordered: true\n';
+      final file = TomTodoFile.parse(text);
+      final item = file.entries.single.item!;
+      expect(item.workflow!.leases, 'whole-group');
+      expect(item.workflow!.ordered, isTrue);
+      final map = item.toMap();
+      expect(map.keys.toList(), containsAllInOrder(['leases', 'ordered']));
+      expect(map['leases'], 'whole-group');
+      expect(map['ordered'], isTrue);
+      expect(
+        TomItem.fields,
+        containsAllInOrder(['claim_free', 'leases', 'ordered']),
+      );
+      // An edit of another field keeps both keys; setting per-member writes it in place.
+      final edited = item.copy()..title = 'Group, renamed';
+      expect(
+        file.withItem(0, edited),
+        text.replaceFirst('Group\n', 'Group, renamed\n'),
+      );
+      final perMember = item.copy()..workflow!.leases = 'per-member';
+      expect(file.withItem(0, perMember), contains('    leases: per-member\n'));
+      final refused = TomTodoFile.parse(
+        text.replaceFirst('whole-group', 'everything'),
+      ).entries.single;
+      expect(refused.item, isNull);
+      expect(
+        refused.error,
+        contains('Todo "leases" must be whole-group or per-member'),
+      );
+    });
+
     test('ITEM-F3: nothing empty is written; status always, resources [] '
         'kept, the lone todo type left out', () {
       final item = TomItem(id: 'a', headline: '');

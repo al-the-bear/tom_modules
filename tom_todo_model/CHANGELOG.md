@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.6.0
+
+- **A group todo's `leases` and `ordered`** (the todo schema's keys of
+  vscode_extension rmcfollow21; ai_runtime 04a_agkit18): `TomItemWorkflow.leases`
+  (`whole-group` or `per-member`, `leasesValues`; any other value is refused)
+  and `TomItemWorkflow.ordered` (a flag, written only when true), read,
+  written after `claim_free` and kept on an edit; both in `TomItem.fields`.
+
 ## 8.5.0
 
 - **An edit of a file whose `todos` is a flow list no longer corrupts it**

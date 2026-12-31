@@ -577,6 +577,8 @@ class TomItemWorkflow {
     List<String>? resources,
     this.claimHold = false,
     this.claimFree = false,
+    this.leases,
+    this.ordered = false,
     this.dueReminded,
     DateTime? archived,
     DateTime? deleted,
@@ -790,6 +792,19 @@ class TomItemWorkflow {
   bool claimHold;
   bool claimFree;
 
+  /// A group todo's leases: `whole-group` holds every member's resources for
+  /// the whole walk; unset (`per-member`, the default) each member claims its
+  /// own while it runs, the group itself only what it names.
+  String? leases;
+
+  /// The values [leases] takes.
+  static const List<String> leasesValues = ['whole-group', 'per-member'];
+
+  /// A group todo whose order matters: its walk never runs a later member
+  /// while an earlier one waits for a lease (the default skips ahead to a
+  /// member whose resources are free and comes back before the group ends).
+  bool ordered;
+
   /// When the one reminder for `due` was sent, `yyyy-MM-ddTHH:MM` with `Z` or
   /// an offset, kept verbatim. Cleared when `due` changes.
   String? dueReminded;
@@ -848,6 +863,8 @@ class TomItemWorkflow {
     'resources',
     'claim_hold',
     'claim_free',
+    'leases',
+    'ordered',
     'due_reminded',
     'archived',
     'deleted',
@@ -998,6 +1015,8 @@ class TomItemWorkflow {
     resources: resources,
     claimHold: claimHold,
     claimFree: claimFree,
+    leases: leases,
+    ordered: ordered,
     dueReminded: dueReminded,
     archived: _archived,
     deleted: _deleted,
@@ -1053,6 +1072,8 @@ class TomItemWorkflow {
     if (resources != null) 'resources': List.of(resources!),
     if (claimHold) 'claim_hold': true,
     if (claimFree) 'claim_free': true,
+    'leases': ?leases,
+    if (ordered) 'ordered': true,
     'due_reminded': ?dueReminded,
     if (_archived != null) 'archived': TomItem.encodeDate(_archived!),
     if (_deleted != null) 'deleted': TomItem.encodeDate(_deleted!),
@@ -1129,9 +1150,20 @@ class TomItemWorkflow {
       resources: map['resources'] == null ? null : _strings(map['resources']),
       claimHold: _flag(map['claim_hold'], 'claim_hold'),
       claimFree: _flag(map['claim_free'], 'claim_free'),
+      leases: _leases(map['leases']),
+      ordered: _flag(map['ordered'], 'ordered'),
       dueReminded: map['due_reminded']?.toString(),
       archived: TomItem._date(map, 'archived'),
       deleted: TomItem._date(map, 'deleted'),
+    );
+  }
+
+  /// A group todo's `leases`: one of [leasesValues], or null when absent.
+  static String? _leases(Object? value) {
+    if (value == null) return null;
+    if (value is String && leasesValues.contains(value)) return value;
+    throw FormatException(
+      'Todo "leases" must be ${leasesValues.join(' or ')}, not "$value"',
     );
   }
 
@@ -2248,6 +2280,8 @@ class TomItem {
     'resources',
     'claim_hold',
     'claim_free',
+    'leases',
+    'ordered',
     'body_type',
     'body',
     'presentation',
