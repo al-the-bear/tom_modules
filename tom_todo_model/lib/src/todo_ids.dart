@@ -104,10 +104,13 @@ String tomNextTodoBase(String previousId, Iterable<String> existing) {
 
 /// The pattern every todo id matches: lower case letters, digits, `_` and
 /// `-` (and the five day-code letters `äñößü`), starting with a letter or a
-/// digit, with at least one letter. The workspace todo schema's `id.pattern`
-/// is this text; `_bin/check_todo_model.py` holds the two equal.
+/// digit, with at least one letter. Written without a lookahead (an id that
+/// starts with a digit has a letter further on), so the SOM runtimes whose
+/// regular expressions have none (Go, Rust, C) check it too. The workspace
+/// todo schema's `id.pattern` is this text; buildkit's rule
+/// `todos.model-schema` holds the two equal.
 const String tomTodoIdPattern =
-    r'^(?=.*[a-zäñößü])[a-z0-9][a-z0-9_äñößü-]*$';
+    r'^(?:[a-z][a-z0-9_äñößü-]*|[0-9][a-z0-9_äñößü-]*[a-zäñößü][a-z0-9_äñößü-]*)$';
 
 final RegExp _todoId = RegExp(tomTodoIdPattern);
 
