@@ -14,13 +14,13 @@ import '../ids.dart';
 /// group, the document's own keys in the meta custom data, and reserved
 /// entries for document-scoped data.
 abstract final class TomKdbxDocumentLayout {
-  /// The part kind of an entry (§6.2).
+  /// The part kind of an entry (D1 §6.2).
   static final keyType = KdbxKey('webwork.type');
 
-  /// The fragment of an item entry (§6.2).
+  /// The fragment of an item entry (D1 §6.2).
   static final keyContent = KdbxKey('webwork.content');
 
-  /// The id of a section whose id is not a UUID (§2.3); absent otherwise.
+  /// The id of a section whose id is not a UUID (D1 §2.3); absent otherwise.
   static final keyId = KdbxKey('webwork.id');
 
   /// `webwork.type` of every item part.
@@ -39,16 +39,16 @@ abstract final class TomKdbxDocumentLayout {
   /// Meta custom data: the document version.
   static const keyVersion = 'webwork.version';
 
-  /// Meta custom data: the unresolved-conflict list (§8.4).
+  /// Meta custom data: the unresolved-conflict list (D1 §8.4).
   static const keyConflicts = 'webwork.conflicts';
 
-  /// The reserved asset-store entry (§6.6, D21).
+  /// The reserved asset-store entry (D1 §6.6, D21).
   static const assetsEntryUuid = '00000000-0000-4000-8000-000000000021';
 
   /// `webwork.type` of the reserved asset-store entry.
   static const assetsEntryType = 'assets';
 
-  /// The reserved preferences entry (§6.7).
+  /// The reserved preferences entry (D1 §6.7).
   static const preferencesEntryUuid = '00000000-0000-4000-8000-000000000032';
 
   /// The reserved preferences entry's Title.
@@ -67,10 +67,10 @@ abstract final class TomKdbxDocumentLayout {
   /// `webwork.type` of the reserved office-passwords entry.
   static const officePasswordsEntryType = 'officePasswords';
 
-  /// The UUIDv5 namespace of §2.3's entry UUID for a non-UUID id.
+  /// The UUIDv5 namespace of D1 §2.3's entry UUID for a non-UUID id.
   static const idNamespace = '3c1e8a47-6d2b-5f90-9e4a-7b1c0d2e3f45';
 
-  /// The entry UUID of section [id] (§2.3): the id when it is a UUID, else
+  /// The entry UUID of section [id] (D1 §2.3): the id when it is a UUID, else
   /// UUIDv5([idNamespace], id) over the id's UTF-8 bytes.
   static String entryUuidOf(String id) => tomDocumentIsUuid(id)
       ? tomDocumentCanonicalId(id)
@@ -124,7 +124,7 @@ abstract final class TomKdbxDocumentLayout {
 /// changed entries' previous state into their KDBX history (`setString`
 /// goes through the entry's `modify()`), moves an item entry whose section
 /// is gone to the recycle bin, and prunes each entry's history to
-/// [historyDepth] versions (the asset entry's is append-only, §6.6).
+/// [historyDepth] versions (the asset entry's is append-only, D1 §6.6).
 class TomKdbxDocumentFormat {
   const TomKdbxDocumentFormat({
     this.historyDepth = tomHistoryDepth,
@@ -223,7 +223,7 @@ class TomKdbxDocumentFormat {
     return version;
   }
 
-  /// Prunes the history and keeps the §8.4 conflict records pointing at the
+  /// Prunes the history and keeps the D1 §8.4 conflict records pointing at the
   /// versions they name: a record of a section that is gone is dropped, the
   /// version a record names is kept, and its index re-pointed where the
   /// prune moved it.

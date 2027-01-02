@@ -195,7 +195,7 @@ String tomMigrationFailureMessage(
   return '$reassurance\n\n$details';
 }
 
-/// What a [notice] about a folder that opened says to the user: a §4.1
+/// What a [notice] about a folder that opened says to the user: a D11 §4.1
 /// discovery finding (both collaboration files present) is worded here from
 /// its scope; any other finding was worded by whoever raised it.
 String tomAnnotationNoticeMessage(TomTexts texts, TomAnnotationNotice notice) {

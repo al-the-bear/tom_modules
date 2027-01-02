@@ -2,6 +2,8 @@
 // widget expands a placeholder-bearing string via an injected `compose` and
 // must render an unsupported-expression error inline rather than crash.
 
+// Section references: TomSpecs Editor specification
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';

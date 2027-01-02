@@ -36,7 +36,7 @@ import 'backend_prose.dart';
 /// has no GitHub token configured is in exactly the position D11 §5 describes,
 /// and must say so rather than hand back a sidecar.
 ///
-/// [FutureOr] because the sidecar backend's §4.2 *form* choice is a storage
+/// [FutureOr] because the sidecar backend's D11 §4.2 *form* choice is a storage
 /// read: whether the folder already holds an encrypted or a plaintext
 /// collaboration file cannot be known without asking. A synchronous signature
 /// would force the composition root to guess the form and then discover it was
@@ -78,10 +78,10 @@ typedef TomCollaborationSyncUnitFactory =
 ///
 /// The store alone is not the whole answer. Deciding which container form a
 /// folder holds means *looking at the folder*, and looking can find something
-/// worth saying — the §4.1 both-present case, where a folder holds an encrypted
-/// and a plaintext collaboration file, the encrypted one wins and the plaintext
-/// one is silently ignored. That is a diagnostic the factory computes and
-/// nothing else can: re-deriving it would mean a second reader of the same
+/// worth saying — the D11 §4.1 both-present case, where a folder holds an
+/// encrypted and a plaintext collaboration file, the encrypted one wins and the
+/// plaintext one is silently ignored. That is a diagnostic the factory computes
+/// and nothing else can: re-deriving it would mean a second reader of the same
 /// folder, and a second reader is a second answer.
 ///
 /// [warnings] are D3 §7.1 warnings, not errors: the store *opened*. They are
@@ -94,7 +94,7 @@ class TomAnnotationStoreResult {
   /// What the folder's collaboration file turned out to be (D11 §4.1/§4.2), or
   /// null for a backend that has none — the GitHub-Issues one.
   ///
-  /// Carried rather than re-derived because the §4.2 form is the axis the
+  /// Carried rather than re-derived because the D11 §4.2 form is the axis the
   /// conversion action moves along, and the controller has no other way to
   /// learn it: naming a concrete store to ask it would cross seam D11-5, and
   /// reading the folder again would be a second reader of the one thing §4.1
@@ -178,7 +178,7 @@ typedef TomCollaborationConverter =
       TomCollaborationForm target,
     );
 
-/// What a completed §4.2 conversion did.
+/// What a completed D11 §4.2 conversion did.
 ///
 /// Reported rather than returned as a bare form because the interesting part is
 /// what is *no longer there*: the source file was removed, which is the one
@@ -225,8 +225,8 @@ class TomAnnotationError {
 
 /// A backend that still holds annotations for a folder it no longer serves.
 ///
-/// §5 makes retirement a deliberate, unhurried second act, and the handle that
-/// performs it — [TomBackendMigration] — lives in an in-memory map. Close
+/// D11 §5 makes retirement a deliberate, unhurried second act, and the handle
+/// that performs it — [TomBackendMigration] — lives in an in-memory map. Close
 /// the app between the report and the verdict and the handle is gone: the pin
 /// says the folder is on the target, the source still holds a full copy, and no
 /// surface anywhere can retire it. Nothing is lost, because an un-retired
@@ -281,7 +281,7 @@ class TomOrphanedSource {
   @visibleForTesting
   bool get isRetired => _retired;
 
-  /// Retire it — the same observable as the §5 second act: a freshly
+  /// Retire it — the same observable as the D11 §5 second act: a freshly
   /// constructed store on this backend afterwards loads **zero** buckets, and
   /// no annotation content is destroyed.
   ///
@@ -342,12 +342,12 @@ class TomSourceProbe {
 
 /// A copy that has happened and a source that has not yet been judged (D11 §5).
 ///
-/// §5 splits a backend switch into two acts on purpose: the copy is **reported**,
-/// and retiring the source is **separate**, because the report is what makes the
-/// retirement verifiable. So there has to be a gap the operator reads across —
-/// and this object is that gap, held by the controller so that a rebuild, a pane
-/// move or a closed dialog cannot lose the handle and strand a source nobody can
-/// retire any more.
+/// D11 §5 splits a backend switch into two acts on purpose: the copy is
+/// **reported**, and retiring the source is **separate**, because the report is
+/// what makes the retirement verifiable. So there has to be a gap the operator
+/// reads across — and this object is that gap, held by the controller so that a
+/// rebuild, a pane move or a closed dialog cannot lose the handle and strand a
+/// source nobody can retire any more.
 ///
 /// The folder has **already switched** by the time this exists. That is forced:
 /// annotations are live, and anything written into the gap has to land in the
@@ -356,15 +356,16 @@ class TomSourceProbe {
 /// would swallow.
 ///
 /// The un-retired source is inert in the meantime, because the backend a folder
-/// resolves to comes from the §5 settings pin and not from §4.1 discovery.
-/// Nothing reads it; that is what makes [abandon] safe and retirement unhurried.
+/// resolves to comes from the D11 §5 settings pin and not from D11 §4.1
+/// discovery. Nothing reads it; that is what makes [abandon] safe and
+/// retirement unhurried.
 class TomBackendMigration {
   final TomAnnotationScope scope;
   final TomAnnotationBackend from;
   final TomAnnotationBackend to;
   final TomAnnotationMigrationReport report;
 
-  /// Whether the §5 backend pin reached the settings container.
+  /// Whether the D11 §5 backend pin reached the settings container.
   ///
   /// A plain `bool`, not `bool?`, although there are two ways to fail: there was
   /// no settings binding at all, or the write was refused. The two differ in
@@ -400,10 +401,10 @@ class TomBackendMigration {
   /// a *failed* retirement permanent: the flag said the verdict was
   /// taken, so every later attempt returned early and the source could never be
   /// retired — while the migration stayed in the registry, because the settle
-  /// callback had not run either. A retirement is the one act §5 says cannot be
-  /// re-run, and that is a statement about a retirement that HAPPENED; one the
-  /// transport refused has not happened, and the surface now tells an operator
-  /// they can try again, which has to be true.
+  /// callback had not run either. A retirement is the one act D11 §5 says
+  /// cannot be re-run, and that is a statement about a retirement that
+  /// HAPPENED; one the transport refused has not happened, and the surface now
+  /// tells an operator they can try again, which has to be true.
   ///
   /// The window this opens — two concurrent callers both retiring — is not one
   /// the flag was closing anyway, since it was never held across the await, and
@@ -465,9 +466,9 @@ class TomAnnotationController extends ChangeNotifier {
   ///
   /// Separate from [_folders] because a store only enters that map once it has
   /// loaded, and the window between the two is real: the factory may read
-  /// storage to choose the §4.2 container form, and the GitHub backend loads
-  /// over the network. A second `retain` in that window has to find *something*
-  /// to join, or it will build a second store for the same folder.
+  /// storage to choose the D11 §4.2 container form, and the GitHub backend
+  /// loads over the network. A second `retain` in that window has to find
+  /// *something* to join, or it will build a second store for the same folder.
   final Map<TomAnnotationScope, _Opening> _openings = {};
 
   /// Retain count per **document locator**, so two panes on one document
@@ -517,14 +518,14 @@ class TomAnnotationController extends ChangeNotifier {
   /// answering whether the write landed.
   ///
   /// This controller has exactly one reason to *edit* settings — [beginMigration]
-  /// moves the §5 backend pin — and it is not optional bookkeeping. The pin is
-  /// what `tomResolveAnnotationBackend` reads, so a switch that does not write it
-  /// is undone by the next launch, which would then re-resolve the folder to a
-  /// backend whose store had just been retired. It reports whether the write
-  /// landed because it legitimately may not (D3 §1.3 allows no plaintext
-  /// settings copy, so before a P8 key exists there is nowhere to put one), and
-  /// a switch that is live but will not survive a restart is a different promise
-  /// from a saved one.
+  /// moves the D11 §5 backend pin — and it is not optional bookkeeping. The pin
+  /// is what `tomResolveAnnotationBackend` reads, so a switch that does not
+  /// write it is undone by the next launch, which would then re-resolve the
+  /// folder to a backend whose store had just been retired. It reports whether
+  /// the write landed because it legitimately may not (D3 §1.3 allows no
+  /// plaintext settings copy, so before a P8 key exists there is nowhere to put
+  /// one), and a switch that is live but will not survive a restart is a
+  /// different promise from a saved one.
   final Future<bool> Function(TomCollaborationSettings settings)?
   persistSettings;
 
@@ -532,8 +533,8 @@ class TomAnnotationController extends ChangeNotifier {
   ///
   /// A second callback rather than a wider one, because the two groups are
   /// written for unrelated reasons and by unrelated gestures: the
-  /// `collaboration` pin is moved by a completed §5 migration and never by a
-  /// toggle, while the identity is edited by a person in the settings panel.
+  /// `collaboration` pin is moved by a completed D11 §5 migration and never by
+  /// a toggle, while the identity is edited by a person in the settings panel.
   /// One callback taking a union would make each caller state a group it is not
   /// touching.
   ///
@@ -608,11 +609,11 @@ class TomAnnotationController extends ChangeNotifier {
   /// build can.
   ///
   /// The whole of the sidecar's membership, and the reason it is a method
-  /// rather than three lines in `_open`: a folder's store is replaced by a §5
-  /// migration and by a §4.2 conversion as well as created by an open, and a
-  /// unit left pointing at a store nobody holds — or at the locator of a
-  /// container that no longer exists — is worse than no unit. The locator is
-  /// remembered on the entry so the untrack cannot be a second derivation of
+  /// rather than three lines in `_open`: a folder's store is replaced by a
+  /// D11 §5 migration and by a D11 §4.2 conversion as well as created by an
+  /// open, and a unit left pointing at a store nobody holds — or at the locator
+  /// of a container that no longer exists — is worse than no unit. The locator
+  /// is remembered on the entry so the untrack cannot be a second derivation of
   /// something that may since have changed form.
   ///
   /// A folder with no container (the Issues backend) has no CAS object and no
@@ -662,8 +663,8 @@ class TomAnnotationController extends ChangeNotifier {
     if (_errors.remove(error)) notifyListeners();
   }
 
-  /// Warnings about folders that opened fine — the §4.1 both-present case and
-  /// anything else a factory decided was worth passing on.
+  /// Warnings about folders that opened fine — the D11 §4.1 both-present case
+  /// and anything else a factory decided was worth passing on.
   ///
   /// Unlike [errors] these are *consumed*: the shell shows them once and
   /// [takeNotices] them, the way the D13 §8 AI notice is consumed on display.
@@ -700,7 +701,7 @@ class TomAnnotationController extends ChangeNotifier {
   /// delivered (D11 §7.3).
   ///
   /// Public because both halves of one rule need it and they live in different
-  /// places: the §8.1 panel performs the write, and the host's history
+  /// places: the D11 §8.1 panel performs the write, and the host's history
   /// performs its reversal. Routing both here is what keeps a user from being
   /// told a comment could not be filed and not told the same of its undo.
   ///
@@ -976,8 +977,9 @@ class TomAnnotationController extends ChangeNotifier {
   void adoptSettings(TomCollaborationSettings next) {
     settings = next;
     // The user changed the thing the open failed on, so the next document in a
-    // failed folder tries again. Clearing rather than re-opening keeps the §5
-    // rule intact: a folder that is already serving a store is left alone.
+    // failed folder tries again. Clearing rather than re-opening keeps the
+    // D11 §5 rule intact: a folder that is already serving a store is left
+    // alone.
     _failed.clear();
     notifyListeners();
   }
@@ -992,8 +994,8 @@ class TomAnnotationController extends ChangeNotifier {
   ///
   /// The one place the active backend is *named*. Every other consumer takes the
   /// [TomAnnotationStore] interface and never learns which backend is behind
-  /// it (D2 §4.2); the §5 switch is the sole surface that has to, because it is
-  /// the surface that changes it.
+  /// it (D2 §4.2); the D11 §5 switch is the sole surface that has to, because
+  /// it is the surface that changes it.
   TomAnnotationBackend? backendOf(TomAnnotationScope scope) =>
       _folders[scope]?.backend;
 
@@ -1027,8 +1029,8 @@ class TomAnnotationController extends ChangeNotifier {
   ///
   /// Each probe **builds and disposes its own store**. Holding one open for as
   /// long as the offer stands would put a second live store on a folder that
-  /// §5 says has exactly one, for a button that is usually never pressed; the
-  /// retirement builds its own when the time comes.
+  /// D11 §5 says has exactly one, for a button that is usually never pressed;
+  /// the retirement builds its own when the time comes.
   Future<TomSourceProbe> probeSources(TomAnnotationScope scope) async {
     final entry = _folders[scope];
     if (entry == null) {
@@ -1098,9 +1100,9 @@ class TomAnnotationController extends ChangeNotifier {
   /// migration report and refuses without one, which is exactly the check this
   /// path cannot satisfy — the report died with the session. What stands in for
   /// it is narrower and checkable: the backend is not the one serving the
-  /// folder, and §5 makes every retirement recoverable (undiscoverable, never
-  /// destroyed), so the worst outcome of being wrong is a store that has to be
-  /// un-retired by hand rather than annotations that are gone.
+  /// folder, and D11 §5 makes every retirement recoverable (undiscoverable,
+  /// never destroyed), so the worst outcome of being wrong is a store that has
+  /// to be un-retired by hand rather than annotations that are gone.
   ///
   /// The re-probe afterwards is what withdraws the offer, and it is a fresh
   /// read rather than a local edit of the memo: the retirement is the thing
@@ -1143,7 +1145,7 @@ class TomAnnotationController extends ChangeNotifier {
   /// Copies [scope]'s annotations onto [to] and makes it the folder's live
   /// store, returning the report (D11 §5, first half).
   ///
-  /// Retires nothing — that is [TomBackendMigration.retireSource], and §5
+  /// Retires nothing — that is [TomBackendMigration.retireSource], and D11 §5
   /// requires the report to have been readable in between.
   ///
   /// Refuses a second pending migration for one folder rather than queueing it:
@@ -1186,7 +1188,7 @@ class TomAnnotationController extends ChangeNotifier {
       );
     }
 
-    // The target's own §4.1 warnings are logged but **not displayed**: a
+    // The target's own D11 §4.1 warnings are logged but **not displayed**: a
     // migration is a deliberate act with a report of its own and the operator
     // is looking at it, so a folder-shaped notice in the middle of one says
     // nothing the report does not. Declining to interrupt is not the same as
@@ -1265,7 +1267,7 @@ class TomAnnotationController extends ChangeNotifier {
   TomCollaborationForm? collaborationFormOf(TomAnnotationScope scope) =>
       _folders[scope]?.container?.form;
 
-  /// Whether [scope] holds both collaboration files (§4.1).
+  /// Whether [scope] holds both collaboration files (D11 §4.1).
   ///
   /// Read from the discovery the factory already ran, never from the rendered
   /// warning — deriving a branch by matching on a sentence is how a diagnostic
@@ -1275,7 +1277,8 @@ class TomAnnotationController extends ChangeNotifier {
 
   /// Converts [scope]'s collaboration file to [target] (D11 §4.2).
   ///
-  /// §4.2 fixes a folder's form at creation and allows exactly one way out: an
+  /// D11 §4.2 fixes a folder's form at creation and allows exactly one way out:
+  /// an
   /// **explicit** action. This is it, and the sequence is forced by the fact
   /// that the live store holds the file the conversion is about to delete:
   ///
@@ -1399,7 +1402,8 @@ class TomAnnotationController extends ChangeNotifier {
       // Whatever happened, the folder gets a live store back. On the failure
       // path this re-discovers the untouched source; on the success path it
       // discovers the new form — which is also how the settings pin and the
-      // §4.1 warning stay honest, since both are re-read rather than assumed.
+      // D11 §4.1 warning stay honest, since both are re-read rather than
+      // assumed.
       await _reopen(scope, holders);
       notifyListeners();
     }
@@ -1474,9 +1478,9 @@ class TomAnnotationController extends ChangeNotifier {
 
   /// Journalled-but-undelivered writes per folder.
   ///
-  /// Aggregated here because §7.3 lets `flush()` **succeed** once a write is
-  /// journalled — the work is durable, it simply has not been delivered — so the
-  /// status line is the only place the user can find out.
+  /// Aggregated here because D11 §7.3 lets `flush()` **succeed** once a write
+  /// is journalled — the work is durable, it simply has not been delivered — so
+  /// the status line is the only place the user can find out.
   Map<TomAnnotationScope, Map<String, Object>> get offlineFailures => {
     for (final entry in _folders.entries)
       if (entry.value.store.offlineFailures.isNotEmpty)
@@ -1504,7 +1508,7 @@ class TomAnnotationController extends ChangeNotifier {
     (sum, entry) => sum + entry.store.offlineFailures.length,
   );
 
-  /// Asks every folder with undelivered writes to try again (§7.3).
+  /// Asks every folder with undelivered writes to try again (D11 §7.3).
   ///
   /// The retry lives here rather than on the indicator, because the unit is a
   /// *folder* and the indicator counts sections across all of them. It is also
@@ -1512,7 +1516,7 @@ class TomAnnotationController extends ChangeNotifier {
   /// dirty, so a user with a queue and no new work to do would otherwise wait
   /// for a write they have no reason to make.
   ///
-  /// A folder whose retry raises is a backend **refusal** (§7.3 keeps those
+  /// A folder whose retry raises is a backend **refusal** (D11 §7.3 keeps those
   /// separate from being offline) and is reported the way every other store
   /// failure is. A folder that is merely still unreachable leaves its queue
   /// where it is and says so through the count, which is unchanged.
@@ -1611,12 +1615,12 @@ class _FolderEntry {
 
   /// The D28 §9 unit's locator while this folder is on the loop, else null.
   ///
-  /// Remembered rather than re-derived: a §4.2 conversion changes the form,
+  /// Remembered rather than re-derived: a D11 §4.2 conversion changes the form,
   /// and a locator computed at untrack time would name the container the
   /// folder holds *now* rather than the one the unit was tracked under.
   String? syncLocator;
 
-  /// The key this folder's §7.3 queue is on the loop under, else null.
+  /// The key this folder's D11 §7.3 queue is on the loop under, else null.
   String? retryKey;
 
   StreamSubscription<TomAnnotationChange>? subscription;

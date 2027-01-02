@@ -2,6 +2,8 @@
 // stream into observable UI state, and the §7.2 session refresh, all over a
 // faked SDK transport so the whole pipeline runs without a socket.
 
+// Section references: TomSpecs Editor specification
+
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -14,7 +14,7 @@
 /// * the swap to the target happens only **after** `tomMigrateAnnotations`
 ///   returns, so a throw leaves the folder on its old backend with a disposed
 ///   target;
-/// * the §5 pin is written after the swap, so it is not written either;
+/// * the D11 §5 pin is written after the swap, so it is not written either;
 /// * `tomMigrateAnnotations` skips an item whose id the target already holds, so
 ///   the re-run reports the partial copy as already-present rather than
 ///   duplicating it.
@@ -168,8 +168,8 @@ void main() {
       expect(controller.pendingMigration(_scope), isNull,
           reason: 'nothing to retire — there is no verified copy');
       expect(written, isEmpty,
-          reason: 'the §5 pin is written after the swap, so a restart must not '
-              'resolve to the half-filled target');
+          reason: 'the D11 §5 pin is written after the swap, so a restart '
+              'must not resolve to the half-filled target');
       expect(controller.settings.backendFor(_folder), isNull);
       expect(targetOf(0).disposals, 1,
           reason: 'the abandoned target holds a broadcast controller and is in '
@@ -371,7 +371,7 @@ void main() {
     testWidgets(
         'C74-08: a retirement the transport refuses can be retried, and its '
         'message goes when it succeeds [0921]', (tester) async {
-      // Two things at once, because they are one behaviour. §5 calls
+      // Two things at once, because they are one behaviour. D11 §5 calls
       // retirement the act that cannot be re-run — which is a statement about
       // a retirement that HAPPENED. One the transport refused has not
       // happened, and the panel now tells the operator so; that sentence has

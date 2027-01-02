@@ -1,4 +1,4 @@
-/// woneprpc14 — a §4.1 finding is a payload *and* a sentence, from one
+/// woneprpc14 — a D11 §4.1 finding is a payload *and* a sentence, from one
 /// producer.
 ///
 /// D3 §7.1's redaction rule is structural: secrets cannot reach a log because
@@ -51,9 +51,9 @@ void main() {
       'ignored': ['yaml'],
     });
 
-    // The half that actually enforces §7.1: a reader of the log gets the facts
-    // and never the sentence, so nothing a producer interpolated can arrive
-    // here disguised as a field.
+    // The half that actually enforces D3 §7.1: a reader of the log gets the
+    // facts and never the sentence, so nothing a producer interpolated can
+    // arrive here disguised as a field.
     expect(finding.event.fields.values, isNot(contains(finding.message)));
     expect(
       finding.event.toMap()['operation'],

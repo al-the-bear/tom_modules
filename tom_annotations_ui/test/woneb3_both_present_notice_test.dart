@@ -1,4 +1,4 @@
-/// WONEB3 — the §4.1 both-present finding reaches the user in this module's
+/// WONEB3 — the D11 §4.1 both-present finding reaches the user in this module's
 /// words, from the folder the finding names; the log keeps its own sentence.
 library;
 

@@ -1,11 +1,11 @@
 /// woneprpc14 — D11 §4.2's "explicit folder action", as the controller
 /// performs it.
 ///
-/// §4.2 fixes a folder's container form at creation and allows exactly one way
-/// out: an explicit act. The act is awkward for a reason that is not incidental
-/// — the live store holds the very file the conversion deletes — so the
-/// controller has to tear its own store down, convert, and put a store back.
-/// Every test here is about one of the three moments that sequence can go
+/// D11 §4.2 fixes a folder's container form at creation and allows exactly one
+/// way out: an explicit act. The act is awkward for a reason that is not
+/// incidental — the live store holds the very file the conversion deletes — so
+/// the controller has to tear its own store down, convert, and put a store
+/// back. Every test here is about one of the three moments that sequence can go
 /// wrong:
 ///
 ///  * **before** — an unflushed write is in memory and the converter reads

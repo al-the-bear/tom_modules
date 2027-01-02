@@ -137,7 +137,7 @@ enum TomAnnotationQueue {
   /// D11 §7.3: requests of the Issues backend that never landed.
   undelivered('annotation-journal'),
 
-  /// D11 §7.4: mutations made while a sync unit owns the container, which
+  /// D11 §7.1.1: mutations made while a sync unit owns the container, which
   /// its next push will carry.
   unpushed('annotation-pending');
 
@@ -296,10 +296,10 @@ final class TomMediumAnnotationJournal implements TomAnnotationJournal {
   /// inexact there, its literals do not compile at all. Each step stays under
   /// 2^35 and is therefore exact on both platforms, and the pair gives 60 bits.
   ///
-  /// [queue] tells two queues of one folder apart: the §7.3 queue of requests
-  /// that never landed, and the §7.4 queue of mutations a sync unit has not
-  /// pushed. A folder has one backend at a time, but it may change backend,
-  /// and the queue of the one it left is not the other's to replay.
+  /// [queue] tells two queues of one folder apart: the D11 §7.3 queue of
+  /// requests that never landed, and the D11 §7.1.1 queue of mutations a sync
+  /// unit has not pushed. A folder has one backend at a time, but it may change
+  /// backend, and the queue of the one it left is not the other's to replay.
   static String pathFor(
     TomAnnotationScope scope, {
     TomAnnotationQueue queue = TomAnnotationQueue.undelivered,

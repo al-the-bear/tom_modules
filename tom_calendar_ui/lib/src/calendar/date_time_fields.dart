@@ -9,19 +9,19 @@
 /// stores, so typing it is exact and lossless; a picker as the source of truth
 /// would make the field a mirror that has to be reconciled.
 ///
-/// **This is the timezone boundary (D9 §3.2).** §3 makes UTC at second
+/// **This is the timezone boundary (D9 §3 rule 2).** §3 makes UTC at second
 /// precision the *canonical storage* form and local the *display* form: "the
 /// editor converts to the device's local timezone for rendering and converts
 /// user input back to UTC on save". These two fields are where that happens,
-/// and they are the only place it happens — the model, the codec and the §4.2
-/// expander stay UTC-only, which is what keeps a sync job and an agent
+/// and they are the only place it happens — the model, the codec and the
+/// D9 §4.2 expander stay UTC-only, which is what keeps a sync job and an agent
 /// deterministic. Before `woneprpc11` both fields worked entirely in UTC, so a
 /// user in UTC+8 who typed 17:00 stored 17:00Z and the event landed eight hours
 /// away.
 ///
 /// Both are told the frame they show a value in ([CalendarTimeFrame]): the
 /// app passes its clock's, which is the device's zone. An **all-day** value is
-/// the exception §3.3 requires — it is timezone-free and is shown in
+/// the exception D9 §3 rule 3 requires — it is timezone-free and is shown in
 /// [CalendarTimeFrame.utc], exactly as stored, because converting a date-only
 /// instant through an offset moves it a day at either end of the world.
 library;
@@ -58,12 +58,13 @@ class TomDateField extends TomStatefulWidget {
   /// **always in UTC**, whatever [frame] is.
   final ValueChanged<DateTime> onChanged;
 
-  /// The frame [value] is shown in: the reader's for a point in time (D9
-  /// §3.2), [CalendarTimeFrame.utc] for a **timezone-free date** (§3.3).
+  /// The frame [value] is shown in: the reader's for a point in time
+  /// (D9 §3 rule 2), [CalendarTimeFrame.utc] for a **timezone-free date**
+  /// (D9 §3 rule 3).
   ///
   /// All-day values pass `utc`. A date-only instant is not a moment that
   /// happens somewhere — shifting it by an offset moves the day itself, which
-  /// is the one conversion §3.3 exists to forbid.
+  /// is the one conversion D9 §3 rule 3 exists to forbid.
   final CalendarTimeFrame frame;
 
   /// Additional validation on the composed instant, run after the format check.
@@ -109,7 +110,7 @@ class _TomDateFieldState extends TomState<TomDateField> {
   /// inside the owning `Form`'s build — so writing there marks the form dirty
   /// mid-build and throws. Latent until `woneprpc11`: the guard above only
   /// fires when the same text now means a different instant, which before the
-  /// §3.2 conversion needed the *value* to change under a parked field.
+  /// D9 §3 rule 2 conversion needed the *value* to change under a parked field.
   /// Toggling all-day changes the frame instead, and the same text starts
   /// meaning something else.
   void _syncText() {
@@ -209,10 +210,11 @@ class TomTimeField extends TomStatefulWidget {
   final String tomId;
   final DateTime value;
 
-  /// Receives [value] at the typed/picked time of day, **in UTC** (D9 §3.2).
+  /// Receives [value] at the typed/picked time of day, **in UTC**
+  /// (D9 §3 rule 2).
   final ValueChanged<DateTime> onChanged;
 
-  /// The frame the time of day is read in — the reader's (D9 §3.2).
+  /// The frame the time of day is read in — the reader's (D9 §3 rule 2).
   final CalendarTimeFrame frame;
   final String? Function(DateTime?)? validator;
 
@@ -232,8 +234,8 @@ class _TomTimeFieldState extends TomState<TomTimeField> {
   }
 
   /// A time of day is always a point in time: an all-day appointment has no
-  /// time field at all (§3.3), which is why the `utc` exception is the date
-  /// field's alone.
+  /// time field at all (D9 §3 rule 3), which is why the `utc` exception is the
+  /// date field's alone.
   DateTime get _shown => widget.frame.wall(widget.value);
 
   String get _text {

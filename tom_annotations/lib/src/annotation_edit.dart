@@ -125,7 +125,7 @@ abstract base class _Edit<T extends Object> extends TomAnnotationEdit {
   }
 }
 
-/// A comment written, edited, resolved or deleted from the §8.1 panel.
+/// A comment written, edited, resolved or deleted from the D11 §8.1 panel.
 final class TomCommentEdit extends _Edit<TomComment> {
   TomCommentEdit({
     required super.store,
@@ -255,7 +255,7 @@ final class TomCommentEdit extends _Edit<TomComment> {
       .firstOrNull;
 }
 
-/// An anchored todo written, edited or deleted from the §8.1 panel.
+/// An anchored todo written, edited or deleted from the D11 §8.1 panel.
 final class TomTodoAnnotationEdit extends _Edit<TomAnnotatedTodo> {
   TomTodoAnnotationEdit({
     required super.store,
@@ -370,7 +370,7 @@ final class TomTodoAnnotationEdit extends _Edit<TomAnnotatedTodo> {
   ) => store.annotationsFor(anchor).todos.where((t) => t.id == id).firstOrNull;
 }
 
-/// A sidecar appointment written, edited or deleted from the §8.1 panel.
+/// A sidecar appointment written, edited or deleted from the D11 §8.1 panel.
 final class TomAppointmentAnnotationEdit extends _Edit<CalendarAppointment> {
   TomAppointmentAnnotationEdit({
     required super.store,

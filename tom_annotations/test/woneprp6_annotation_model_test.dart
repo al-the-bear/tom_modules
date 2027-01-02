@@ -101,7 +101,7 @@ void main() async {
   // ── The model and its codec (D11 §1) ─────────────────────────────────────
 
   group('woneprp6 annotation model (D11 §1)', () {
-    test('WONEPRP6-01: a comment round-trips through its map with the §1.5 '
+    test('WONEPRP6-01: a comment round-trips through its map with the D11 §1.5 '
         'field order, and omits absent optionals [0727]', () {
       final c = comment(
         updated: t1,

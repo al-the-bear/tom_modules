@@ -46,8 +46,8 @@ class TomCollaborationNames {
   /// content actually changed, and §5 **retirement** — which is the one path
   /// the encrypted form uses too, storing the container's bytes under a
   /// `.kdbx` name. The encrypted form has no *per-save* counterpart, because
-  /// KDBX keeps a bucket's prior versions inside the entry (§2.2); the D28 sync
-  /// push has none either, because a synced container is versioned by the
+  /// KDBX keeps a bucket's prior versions inside the entry (D11 §2.2); the D28
+  /// sync push has none either, because a synced container is versioned by the
   /// backend it syncs to.
   static const historyDir = '.history/collaboration';
 
@@ -55,13 +55,13 @@ class TomCollaborationNames {
   /// in `<stamp>.retired.<namespace>.yaml`.
   ///
   /// A retirement snapshot is what a mis-targeted migration is recovered
-  /// from, so the §2.1 retention rule never removes one. The name is how the
-  /// rule knows which it is looking at.
+  /// from, so the D11 §2.1 retention rule never removes one. The name is how
+  /// the rule knows which it is looking at.
   static const retiredMarker = '.retired';
 
-  /// The suffix that marks an encrypted **document** of the host — what §4.2
-  /// looks for when it decides the default form for a folder that has no
-  /// collaboration file yet.
+  /// The suffix that marks an encrypted **document** of the host — what
+  /// D11 §4.2 looks for when it decides the default form for a folder that has
+  /// no collaboration file yet.
   String get encryptedDocumentSuffix => '.$namespace.kdbx';
 
   /// The dot-prefixed directory a journal keeps its queues under.
@@ -100,12 +100,12 @@ class TomCollaborationNames {
   String toString() => 'TomCollaborationNames($namespace)';
 }
 
-/// The operation name a §4.1 discovery finding is logged under.
+/// The operation name a D11 §4.1 discovery finding is logged under.
 const tomCollaborationDiscoveryOperation = 'collaboration.discover';
 
 /// Which container form a folder's collaboration file takes (D11 §2).
 ///
-/// **Declaration order is the §4.1 precedence**, so `values` *is* the rule
+/// **Declaration order is the D11 §4.1 precedence**, so `values` *is* the rule
 /// rather than a list that has to be kept in step with one.
 enum TomCollaborationForm {
   kdbx,
@@ -117,7 +117,7 @@ enum TomCollaborationForm {
     yaml => names.yaml,
   };
 
-  /// Whether the form encrypts at rest (§2.2 only).
+  /// Whether the form encrypts at rest (D11 §2.2 only).
   bool get isEncrypted => this == TomCollaborationForm.kdbx;
 
   /// The locator of this form's file in [scope]'s folder.
@@ -125,7 +125,7 @@ enum TomCollaborationForm {
       joinLocator(scope.folder, fileNameIn(scope.names));
 }
 
-/// What §4.1 found in one folder.
+/// What D11 §4.1 found in one folder.
 ///
 /// [bothPresent] is carried as a flag rather than left implicit in [warnings]
 /// because the two have different jobs: a caller branches on the flag, a person
@@ -142,7 +142,7 @@ class TomCollaborationDiscovery {
     required Set<TomCollaborationForm> present,
   }) : present = Set.unmodifiable(present);
 
-  /// The form that wins §4.1 precedence, or null when the folder has none.
+  /// The form that wins D11 §4.1 precedence, or null when the folder has none.
   TomCollaborationForm? get form {
     for (final candidate in TomCollaborationForm.values) {
       if (present.contains(candidate)) return candidate;
@@ -153,7 +153,7 @@ class TomCollaborationDiscovery {
   bool get exists => form != null;
 
   /// Both canonical files exist — a D3 §7.1 diagnostic warning. The KDBX file
-  /// wins and the two are **never** merged (§4.1).
+  /// wins and the two are **never** merged (D11 §4.1).
   bool get bothPresent => present.length > 1;
 
   /// The locator of the winning file, or null when the folder has none.
@@ -164,7 +164,7 @@ class TomCollaborationDiscovery {
   /// Both halves, because this is read by two things that must not disagree: a
   /// snack bar shows [TomDiagnosticNotice.message] and a diagnostics sink
   /// keeps [TomDiagnosticNotice.fields]. Handing the sink the sentence
-  /// instead would put a rendered string where §7.1 requires data.
+  /// instead would put a rendered string where D3 §7.1 requires data.
   List<TomDiagnosticNotice> get warnings => bothPresent
       ? [
           TomDiagnosticNotice(
@@ -225,11 +225,11 @@ Future<TomCollaborationDiscovery> tomDiscoverCollaboration({
 /// encryption.
 /// Returns the [TomCollaborationDiscovery] alongside the chosen form, not
 /// just the form. The discovery is computed here either way, and it carries the
-/// §4.1 **both-present** warning — a folder holding two collaboration files has
-/// annotations split across them with one silently ignored, which is precisely
-/// the kind of thing a caller must be able to pass on. Returning only the form
-/// made that warning uncomputable at every call site and unreachable from this
-/// one (`woneprpc13`).
+/// D11 §4.1 **both-present** warning — a folder holding two collaboration files
+/// has annotations split across them with one silently ignored, which is
+/// precisely the kind of thing a caller must be able to pass on. Returning only
+/// the form made that warning uncomputable at every call site and unreachable
+/// from this one (`woneprpc13`).
 Future<TomCollaborationChoice> tomCollaborationFormFor({
   required TomStorage storage,
   required TomAnnotationScope scope,
@@ -251,7 +251,7 @@ Future<TomCollaborationChoice> tomCollaborationFormFor({
   );
 }
 
-/// The §4.2 form choice plus the §4.1 discovery it was made from.
+/// The D11 §4.2 form choice plus the D11 §4.1 discovery it was made from.
 ///
 /// Two fields rather than one because they answer different questions: [form]
 /// is what to build, [discovery] is what the folder actually holds. A caller
@@ -275,7 +275,7 @@ class TomCollaborationChoice {
 /// ([TomCollaborationNames.encryptedDocumentSuffix]).
 ///
 /// A folder that does not exist yet holds nothing — that is not an error, it is
-/// the first-annotation-in-a-new-folder case §4.2 is written for.
+/// the first-annotation-in-a-new-folder case D11 §4.2 is written for.
 Future<bool> tomFolderHoldsEncryptedDocument({
   required TomStorage storage,
   required TomAnnotationScope scope,

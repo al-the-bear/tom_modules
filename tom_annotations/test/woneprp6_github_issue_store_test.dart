@@ -1069,9 +1069,9 @@ void main() {
     });
   });
 
-  // ── Requirement 5: limits and scale (D11 §6.4) ───────────────────────────
+  // ── Requirement 5: limits and scale (D11 §6.1.1, §6.1.2) ─────────────────
 
-  group('woneprp6 pagination and rate limits (D11 §6.4)', () {
+  group('woneprp6 pagination and rate limits (D11 §6.1.1, §6.1.2)', () {
     test('WONEPRP6-49: a folder loads through one paginated family query, not '
         'one query per section [0727]', () async {
       final server = serverWithRepos();
@@ -1282,7 +1282,7 @@ void main() {
 
       // The asymmetry with a comment is the point, and it is not a gap: an
       // issue **comment** has a GitHub author, and a todo inside the issue
-      // *body* does not — GitHub offers no per-item author there. So §6's
+      // *body* does not — GitHub offers no per-item author there. So D11 §6's
       // two-source rule makes the fenced block authoritative and the provenance
       // keeps the D3 §1.2 identity. Attributing it to the account instead
       // would credit whoever last edited the issue with everything in it.
@@ -1293,7 +1293,7 @@ void main() {
     });
   });
 
-  group('woneprpc61 delivering what §7.3 queued', () {
+  group('woneprpc61 delivering what D11 §7.3 queued', () {
     test('WONEPRPC61-13: the next flush delivers the queue first, without '
         'anyone asking [0921]', () async {
       final server = serverWithRepos();
@@ -1393,7 +1393,7 @@ void main() {
       await store.addComment(idTasks, comment());
       await store.flush();
 
-      // Back on the network, and GitHub says no. §7.3 draws the line here:
+      // Back on the network, and GitHub says no. D11 §7.3 draws the line here:
       // a refusal refuses identically on every replay, so journalling it
       // would hide a permanent error behind an "offline" label.
       http.offline = false;
@@ -1426,7 +1426,7 @@ void main() {
       await before.flush();
       await before.dispose();
 
-      // The process restarted. This is the property §7.3 exists for and the
+      // The process restarted. This is the property D11 §7.3 exists for and the
       // one an in-memory queue cannot even be asked about.
       http.offline = false;
       final after = storeOn(server, httpClient: http, journal: durable());
@@ -1476,7 +1476,7 @@ void main() {
         isEmpty,
         reason:
             'reported, not delivered: draining here would have to decide '
-            'what opening a folder does about a GitHub refusal, and §7.3 '
+            'what opening a folder does about a GitHub refusal, and D11 §7.3 '
             'has already answered that (woneprpd75)',
       );
 

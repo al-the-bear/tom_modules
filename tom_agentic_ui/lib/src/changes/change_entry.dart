@@ -1,3 +1,5 @@
+// Section references: TomSpecs Editor specification
+
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
     show TomScope, TomTexts;
 

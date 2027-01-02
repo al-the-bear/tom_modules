@@ -1,7 +1,7 @@
 /// woneprpc75 — retiring a migrated source after the session that copied it
 /// is gone (D11 §5).
 ///
-/// §5 makes retirement a deliberate, unhurried second act, and woneprpb21
+/// D11 §5 makes retirement a deliberate, unhurried second act, and woneprpb21
 /// honoured that by keeping the source alive until the operator rules on the
 /// report. But the handle that can retire it lives in an in-memory map. Close
 /// the app between the report and the verdict and the handle is gone for good:
@@ -9,12 +9,12 @@
 /// of every annotation, and no surface anywhere can retire it.
 ///
 /// Nothing is *lost* — an un-retired source is inert, because a folder's
-/// backend comes from the §5 pin and not from §4.1 discovery — which is what
-/// makes this quietly worse than a data bug. The operator is told to take their
-/// time verifying, and taking their time is exactly what removes the button:
-/// the most cautious user is the one who gets stranded. The only way back was
-/// to migrate BACK to the old backend and then forward again, purely to re-mint
-/// a handle.
+/// backend comes from the D11 §5 pin and not from D11 §4.1 discovery — which is
+/// what makes this quietly worse than a data bug. The operator is told to take
+/// their time verifying, and taking their time is exactly what removes the
+/// button: the most cautious user is the one who gets stranded. The only way
+/// back was to migrate BACK to the old backend and then forward again, purely
+/// to re-mint a handle.
 ///
 /// So the offer is rebuilt from **durable state**. Two properties decide the
 /// shape and both are pinned below:
@@ -112,7 +112,7 @@ void main() {
   late Map<String, Map<String, TomAnchorAnnotations>> durable;
   late void Function(FakeDurableAnnotationStore store) arm;
 
-  /// Settings, kept across "restarts" so the §5 pin survives one — which is
+  /// Settings, kept across "restarts" so the D11 §5 pin survives one — which is
   /// what makes the folder reopen on the target and the source an orphan.
   late TomCollaborationSettings settings;
 
@@ -247,9 +247,9 @@ void main() {
     test(
         'C75-04: retiring by this path gives the SAME observable as the fresh '
         'one [0921]', () async {
-      // §5 states retirement as an observable rather than a mechanism, so this
-      // is the assertion that the two routes agree: a freshly constructed store
-      // on that backend loads zero buckets.
+      // D11 §5 states retirement as an observable rather than a mechanism, so
+      // this is the assertion that the two routes agree: a freshly constructed
+      // store on that backend loads zero buckets.
       await migrateThenRestart();
       final second = controllerFor();
       await second.retain(_doc);
@@ -257,11 +257,11 @@ void main() {
       await probe.orphans.single
           .retireSource(heldSections: const {_idIntro, _idTasks});
 
-      // Asserted as the OBSERVABLE §5 states, not as the fixture's bookkeeping:
-      // the map key is recreated on sight by the very next `load`, so
-      // `containsKey` answers a question about the fake rather than about the
-      // retirement. What §5 asks is that a freshly constructed store loads
-      // zero buckets.
+      // Asserted as the OBSERVABLE D11 §5 states, not as the fixture's
+      // bookkeeping: the map key is recreated on sight by the very next `load`,
+      // so `containsKey` answers a question about the fake rather than about
+      // the retirement. What D11 §5 asks is that a freshly constructed store
+      // loads zero buckets.
       expect(durable['$_folder|github-issues'] ?? const {}, isEmpty);
       final check = FakeDurableAnnotationStore(
         _scope,

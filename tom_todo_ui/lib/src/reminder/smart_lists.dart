@@ -248,7 +248,7 @@ class TomSmartListFilters {
     );
   }
 
-  /// The filters as a smart list's body writes them, in §7.11's order;
+  /// The filters as a smart list's body writes them, in D1 §7.11's order;
   /// empty keys left out.
   Map<String, Object?> toMap() => {
     if (types.isNotEmpty) 'types': types,
@@ -273,7 +273,7 @@ class TomSmartListFilters {
     _ => throw ArgumentError.value(key, 'key'),
   };
 
-  /// Every value as a chip, in §7.11's order.
+  /// Every value as a chip, in D1 §7.11's order.
   List<TomSmartListChip> get chips => [
     for (final key in keys)
       for (final value in _valuesOf(key)) TomSmartListChip(key, value),

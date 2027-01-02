@@ -312,10 +312,10 @@ void main() {
     });
   });
 
-  // The factory is `FutureOr`-returning because the §4.2 container form is a
-  // storage read and the GitHub backend needs a client: neither can be decided
-  // synchronously. That opens a window between "a folder was asked for" and "a
-  // folder has a store", and the window is not hypothetical — a restored
+  // The factory is `FutureOr`-returning because the D11 §4.2 container form is
+  // a storage read and the GitHub backend needs a client: neither can be
+  // decided synchronously. That opens a window between "a folder was asked for"
+  // and "a folder has a store", and the window is not hypothetical — a restored
   // workspace re-opens every document in one tick.
   group('woneprpb18 an open in flight is joined, not duplicated', () {
     /// A factory that hands back its store only when [release] is called, so a

@@ -52,14 +52,14 @@ abstract interface class TomAnnotationStore {
   /// Deliberately a different question from [allAnchors], which reports what
   /// is *in memory*. A backend may know a section exists long before it knows
   /// what is on it: the Issues backend learns the whole folder from one
-  /// label query but fetches each native comment thread on demand (§6), so a
-  /// section whose only annotations are comments is known and absent from
+  /// label query but fetches each native comment thread on demand (D11 §6), so
+  /// a section whose only annotations are comments is known and absent from
   /// [allAnchors] at the same time.
   ///
   /// Aggregators want [allAnchors] — listing a section with nothing to show is
   /// worse than not listing it. The one caller that must not miss a section is
-  /// the §5 migration, because the source is retired straight afterwards and a
-  /// section it skipped is a section whose annotations are gone.
+  /// the D11 §5 migration, because the source is retired straight afterwards
+  /// and a section it skipped is a section whose annotations are gone.
   Iterable<String> knownAnchors();
 
   Future<void> addComment(String anchor, TomComment c);
@@ -92,7 +92,7 @@ abstract interface class TomAnnotationStore {
   /// locally and therefore have no "never landed" failure mode.
   Map<String, Object> get offlineFailures;
 
-  /// Try again to deliver what [offlineFailures] reports — §7.3's "on
+  /// Try again to deliver what [offlineFailures] reports — D11 §7.3's "on
   /// reconnect they replay".
   ///
   /// On the interface for the same reason [offlineFailures] is: the status
@@ -107,7 +107,7 @@ abstract interface class TomAnnotationStore {
 
   /// The rate limit this store is waiting out, or null when it is not waiting.
   ///
-  /// A refusal that says "slower" is not a delivery failure, and §7.3's
+  /// A refusal that says "slower" is not a delivery failure, and D11 §7.3's
   /// undelivered count used to present it as one — the same words as a dead
   /// network, with a "retry" that met the same refusal a minute later. While a
   /// pause is in force the store sends nothing on its own: its writes go to
@@ -128,16 +128,16 @@ abstract interface class TomAnnotationStore {
   /// Retire this store as the folder's annotation source (D11 §5).
   ///
   /// The second half of a backend migration, and deliberately a separate act
-  /// from the copy: §5 requires the report to be read *before* anything is
+  /// from the copy: D11 §5 requires the report to be read *before* anything is
   /// retired, so the copy cannot perform it.
   ///
   /// The contract is one sentence, and every backend answers it its own way:
   /// **make the durable state undiscoverable as this folder's annotation
   /// source, without destroying it.** A folder that is retired must look, to
-  /// §4.1 discovery and to a freshly constructed store, exactly like a folder
-  /// that never had annotations — while the content itself survives somewhere
-  /// a human can still reach (a `.history/collaboration/` snapshot; an issue
-  /// thread that keeps its prose and its comments).
+  /// D11 §4.1 discovery and to a freshly constructed store, exactly like a
+  /// folder that never had annotations — while the content itself survives
+  /// somewhere a human can still reach (a `.history/collaboration/` snapshot;
+  /// an issue thread that keeps its prose and its comments).
   ///
   /// Destroying is not an option: a migration that deleted the source would
   /// make the report unverifiable in the one direction that matters, and a
@@ -210,18 +210,18 @@ abstract base class TomAnnotationStoreBase implements TomAnnotationStore {
   final Map<String, Object> offlineFailures = {};
 
   /// Where a mutation is kept while a sync unit owns the container and has
-  /// not yet pushed it (D11 §7.4), or null for a store that keeps none.
+  /// not yet pushed it (D11 §7.1.1), or null for a store that keeps none.
   ///
   /// A store that persists its own container needs no queue: `flush` has
   /// written the file by the time it returns. While a unit owns the container
   /// the store writes nothing, and a mutation is in memory until the unit's
   /// next push. This is the durable copy for that interval. It holds
-  /// **operations**, as the §7.3 queue does and for its reason: replayed, an
-  /// operation goes through what somebody else wrote meanwhile and not over
+  /// **operations**, as the D11 §7.3 queue does and for its reason: replayed,
+  /// an operation goes through what somebody else wrote meanwhile and not over
   /// it.
   ///
-  /// Not the §7.3 queue of the Issues backend, which is that store's own and
-  /// holds requests that never landed.
+  /// Not the D11 §7.3 queue of the Issues backend, which is that store's own
+  /// and holds requests that never landed.
   final TomAnnotationJournal? pendingJournal;
 
   TomAnnotationStoreBase({this.pendingJournal});
@@ -304,7 +304,7 @@ abstract base class TomAnnotationStoreBase implements TomAnnotationStore {
   /// caller reaching it directly gets a store that is fully populated and not
   /// marked loaded, so the very next mutation walks the whole scope again —
   /// and the walk is the expensive thing this class exists to do once
-  /// (§6.1.1: two paginated walks, one of them a search). That is not a
+  /// (D11 §6.1.1: two paginated walks, one of them a search). That is not a
   /// hypothetical: the first run of the annotation scale suite primed its
   /// store this way and reported a cold store and a warm store costing the
   /// same. The measurement was telling the truth about a setup that was
@@ -322,7 +322,7 @@ abstract base class TomAnnotationStoreBase implements TomAnnotationStore {
   /// a failed flush retryable.
   ///
   /// `@protected` on the same rule as [loadAll]: [flush] is the entry, and it
-  /// owns the bookkeeping — the §9 container claim, the dirty set, and the
+  /// owns the bookkeeping — the D11 §9 container claim, the dirty set, and the
   /// clearing of it only for what was actually written. A caller reaching
   /// here writes the sections and leaves them dirty for ever.
   @protected
@@ -334,9 +334,9 @@ abstract base class TomAnnotationStoreBase implements TomAnnotationStore {
   /// Abstract rather than a no-op default. A default here would be inherited
   /// silently by the next backend somebody adds, and the failure mode of an
   /// inherited "retirement" that retires nothing is a folder that still
-  /// answers §4.1 discovery after a migration — two live sources, which §5
-  /// exists to forbid. Every backend states its answer, including the answer
-  /// "nothing, I have no durable source".
+  /// answers D11 §4.1 discovery after a migration — two live sources, which
+  /// D11 §5 exists to forbid. Every backend states its answer, including the
+  /// answer "nothing, I have no durable source".
   ///
   /// `@protected` on the same rule as [loadAll]: [retire] is the entry.
   @protected
@@ -559,9 +559,10 @@ abstract base class TomAnnotationStoreBase implements TomAnnotationStore {
   /// duplicated comment. Sharing the first future would be wrong in the other
   /// direction: a second flush is not asking for the same work, since a
   /// section may have been dirtied after the first one snapshotted, and a
-  /// waiter that took the first result would silently drop it — the loss §7.3
-  /// forbids. So a waiter waits for the flush in flight and then flushes what
-  /// is dirty *then*: nothing is written twice, nothing is dropped.
+  /// waiter that took the first result would silently drop it — the loss
+  /// D11 §7.3 forbids. So a waiter waits for the flush in flight and then
+  /// flushes what is dirty *then*: nothing is written twice, nothing is
+  /// dropped.
   ///
   /// A waiter behind a flush that **failed** tries at once. The failure left
   /// its sections dirty (that is what makes a failed flush retryable), so the
@@ -590,12 +591,13 @@ abstract base class TomAnnotationStoreBase implements TomAnnotationStore {
   }
 
   Future<void> _flushOnce() async {
-    // The unit owns the container while one exists (§9 criterion 17), so this
-    // writes nothing and — just as important — clears nothing: the work stays
-    // in `dirtyAnchors`, which is what `hasLocalChanges` reads and what the
-    // unit's push clears once the bytes have actually landed. Returning early
-    // rather than refusing, because every caller of `flush` is right to call
-    // it; what changes is who performs the write, not whether one is wanted.
+    // The unit owns the container while one exists (D11 §9 criterion 17), so
+    // this writes nothing and — just as important — clears nothing: the work
+    // stays in `dirtyAnchors`, which is what `hasLocalChanges` reads and what
+    // the unit's push clears once the bytes have actually landed. Returning
+    // early rather than refusing, because every caller of `flush` is right to
+    // call it; what changes is who performs the write, not whether one is
+    // wanted.
     if (containerIsSynced) return;
     if (dirtyAnchors.isEmpty) return;
     final pending = Set.of(dirtyAnchors);

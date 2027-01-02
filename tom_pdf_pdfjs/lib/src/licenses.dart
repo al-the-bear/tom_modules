@@ -8,7 +8,8 @@ import 'assets.dart';
 
 /// Each licence file of the vendored pdf.js (below [kPdfJsAssets]) and what
 /// it covers, as Flutter's licence page lists it. pdf.js ships no `NOTICE`
-/// file (Apache-2.0 §4(d) asks for one only when the work has one).
+/// file (section 4(d) of the Apache-2.0 licence asks for one only when the work
+/// has one).
 const kPdfJsLicenses = <String, List<String>>{
   'LICENSE': ['pdf.js'],
   'components/LICENSE': ['pdf.js viewer components'],

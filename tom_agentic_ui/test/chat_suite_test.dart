@@ -3,6 +3,8 @@
 // exchange. Queue dispatch runs over a faked SDK transport (mirroring
 // send_test.dart) so the whole pipeline runs without a socket.
 
+// Section references: TomSpecs Editor specification
+
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_agentic/tom_core_agentic.dart';

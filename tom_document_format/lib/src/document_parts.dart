@@ -186,7 +186,7 @@ class TomSingleSectionDocument {
   Object? get body => section['body'];
 
   /// The section's `children`: reference slots (`{$ref: ...}`) and the
-  /// light items at home in it (§3.7), each an item's flat mapping.
+  /// light items at home in it (D1 §3.7), each an item's flat mapping.
   List<Object?> get children => switch (section['children']) {
     final List<Object?> list => List.unmodifiable(list),
     _ => const [],

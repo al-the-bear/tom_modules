@@ -1,7 +1,7 @@
 /// How a collaboration container's bytes become state and back (D11 §2).
 ///
-/// The D28 §9 sync unit's job is pull → §7.2 merge → CAS commit, and **none of
-/// those three depend on the container's form**. Only two things do: turning
+/// The D28 §9 sync unit's job is pull → D11 §7.2 merge → CAS commit, and **none
+/// of those three depend on the container's form**. Only two things do: turning
 /// bytes into a [TomCollaboration] and turning one back into bytes. So they
 /// are the seam, and everything else in the unit is written once.
 ///
@@ -41,7 +41,7 @@ import 'collaboration_container.dart';
 
 /// One container form's serialization (D11 §2).
 abstract interface class TomCollaborationContainerCodec {
-  /// Which §4.1 form this codec reads and writes.
+  /// Which D11 §4.1 form this codec reads and writes.
   ///
   /// Carried rather than assumed so a unit can derive its own locator from it:
   /// a codec and a locator that disagree would decode one form's bytes with the

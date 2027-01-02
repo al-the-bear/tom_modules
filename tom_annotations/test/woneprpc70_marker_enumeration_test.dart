@@ -3,20 +3,20 @@
 /// woneprpb20 measured the three flush shapes and found the binding constraint
 /// is not the 5000/hour core quota but the **30-requests-per-minute search
 /// budget**, which a create-flush spends at exactly 2.0 searches per new
-/// section: §6.1's flush resolves each new section twice, and each pass ends
-/// in a marker search. That is 15 new sections a minute. At n=50 the flush
+/// section: D11 §6.1's flush resolves each new section twice, and each pass
+/// ends in a marker search. That is 15 new sections a minute. At n=50 the flush
 /// drew four throttles and issued 145 searches for 50 sections.
 ///
-/// The search is the last step of the §6.1 resolution order, and §6.1.1 says
-/// an implementation MAY skip it when its index is warm — but MUST NOT when
-/// cold, because the marker search is the transfer-recovery path.
+/// The search is the last step of the D11 §6.1 resolution order, and D11 §6.1.1
+/// says an implementation MAY skip it when its index is warm — but MUST NOT
+/// when cold, because the marker search is the transfer-recovery path.
 ///
 /// **The warm index had to be built from the marker, not from the family
 /// label.** That is the decision this file pins, and the reason is measured
 /// rather than argued: `WONEPRP6-30` shows an issue arriving by transfer with
 /// its labels *dropped*. A label-built index therefore cannot see it, so
 /// trusting one would turn "the label found nothing" into "no issue exists"
-/// and create a duplicate — losing §6.1's guarantee silently, in the normal
+/// and create a duplicate — losing D11 §6.1's guarantee silently, in the normal
 /// case of a store that has loaded. Enumerating the marker once, at load,
 /// answers the same question the per-section search asks, for every section at
 /// once, and keeps the guarantee.
@@ -100,9 +100,9 @@ void main() {
     });
 
     test('C70-04: no section acquires a second issue [0921]', () async {
-      // §6.1.1's own guarantee, restated against the cheaper path: the whole
-      // point of the searches being skipped is that the question was already
-      // answered, not that it stopped being asked.
+      // D11 §6.1.1's own guarantee, restated against the cheaper path: the
+      // whole point of the searches being skipped is that the question was
+      // already answered, not that it stopped being asked.
       final server = h.serverWithRepos();
       final store = h.storeOn(server);
       addTearDown(store.dispose);
@@ -174,9 +174,9 @@ void main() {
         'not when it is found [0921]', () async {
       // Re-labelling everything the enumeration finds would turn a read-only
       // load into a burst of mutative writes against the ~80/minute
-      // content-creation limit (§6.1.2) — on exactly the path whose cheapness
-      // is the point. So the heal is lazy: it happens when the section is
-      // actually resolved.
+      // content-creation limit (D11 §6.1.2) — on exactly the path whose
+      // cheapness is the point. So the heal is lazy: it happens when the
+      // section is actually resolved.
       final server = h.serverWithRepos([h.slug, h.archiveSlug]);
       final origin = h.storeOn(server);
       await origin.addTodo(h.idTasks, h.fullTodo());

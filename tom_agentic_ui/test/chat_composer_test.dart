@@ -3,6 +3,8 @@
 // pipeline itself is covered by send_test.dart; here we only need a controller
 // to construct the panel, never to send.
 
+// Section references: TomSpecs Editor specification
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_agentic/tom_core_agentic.dart';

@@ -48,7 +48,7 @@ class TomBundleManifest {
   /// Asset id → its metadata (D21 §3).
   final Map<String, Map<String, Object?>> assets;
 
-  /// The document's preferences (§5.7) as the file holds them; empty when
+  /// The document's preferences (D1 §5.7) as the file holds them; empty when
   /// there are none.
   final Map<String, Object?> preferences;
 
@@ -64,7 +64,7 @@ class TomBundleManifest {
   /// mapping, no root; then [checkFormatVersion] runs on the stored version
   /// (a reader refuses a newer major before it judges the rest), then a field
   /// of the wrong shape. Every refusal is a [TomDocumentFormatException].
-  /// Section ids are canonical (§2.3).
+  /// Section ids are canonical (D1 §2.3).
   static TomBundleManifest parse(
     String text, {
     void Function(String formatVersion)? checkFormatVersion,
@@ -129,7 +129,7 @@ class TomBundleManifest {
         for (final id in sections.keys.toList()..sort()) id: sections[id],
       },
       if (assets.isNotEmpty) 'assets': assets,
-      // §5.7: an empty mapping is an absent key, so a document that never
+      // D1 §5.7: an empty mapping is an absent key, so a document that never
       // touches preferences stays byte-identical to one written before the
       // key existed.
       if (preferences.isNotEmpty) 'preferences': preferences,

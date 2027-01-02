@@ -121,12 +121,13 @@ final class TomSidecarAnnotationStore extends TomAnnotationStoreBase {
   /// D11 §5 retirement: snapshot the file into `.history/collaboration/`, then
   /// delete it.
   ///
-  /// Deleting rather than emptying, because §4.1 discovery asks whether the
+  /// Deleting rather than emptying, because D11 §4.1 discovery asks whether the
   /// file *exists*: an emptied sidecar would still claim the folder, and a
-  /// folder that claims two backends is the one state §5 forbids. Snapshotting
-  /// first is what makes the deletion safe — the content lands in exactly the
-  /// place the sidecar's own version history already lives, so recovering a
-  /// mis-targeted migration is reading a file, not restoring a backup.
+  /// folder that claims two backends is the one state D11 §5 forbids.
+  /// Snapshotting first is what makes the deletion safe — the content lands in
+  /// exactly the place the sidecar's own version history already lives, so
+  /// recovering a mis-targeted migration is reading a file, not restoring a
+  /// backup.
   ///
   /// Retiring a folder that has no sidecar is a no-op, not an error: that is
   /// the state retirement is trying to reach.

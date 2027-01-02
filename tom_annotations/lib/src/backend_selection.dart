@@ -325,8 +325,8 @@ Future<TomAnnotationMigrationReport> tomMigrateAnnotations({
     // `load()` is not enough on the source. A backend may load a section's
     // annotations in more than one act — the Issues backend gets todos and
     // appointments from the issue *body*, which the family query already
-    // returned, but comments from the native thread, which §6 fetches lazily
-    // per section so that opening a 300-section folder does not cost 300
+    // returned, but comments from the native thread, which D11 §6 fetches
+    // lazily per section so that opening a 300-section folder does not cost 300
     // requests. Reading the bucket after `load()` alone therefore carries every
     // todo across and silently drops every comment, and the source is retired
     // straight afterwards.
@@ -398,11 +398,12 @@ Future<TomAnnotationMigrationReport> tomMigrateAnnotations({
 /// Retires the source of a completed migration (D11 §5, second half).
 ///
 /// Takes the [report] it is retiring against, and refuses when that report did
-/// not come from [source]. The parameter is not ceremony: §5 makes the report
-/// "what makes it verifiable", and an API that let you retire a store without
-/// one lets you retire a store you never copied. The likeliest form of that
-/// mistake — running the migration one way and then retiring the *other* end,
-/// the store now holding the only copy — is exactly what the check catches.
+/// not come from [source]. The parameter is not ceremony: D11 §5 makes the
+/// report "what makes it verifiable", and an API that let you retire a store
+/// without one lets you retire a store you never copied. The likeliest form of
+/// that mistake — running the migration one way and then retiring the *other*
+/// end, the store now holding the only copy — is exactly what the check
+/// catches.
 ///
 /// [heldAnchors] is the section ids the folder's **open** documents hold. A
 /// migration out of GitHub Issues that carried a section outside it is

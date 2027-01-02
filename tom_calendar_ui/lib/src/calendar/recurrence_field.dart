@@ -22,7 +22,7 @@ enum _EndMode { never, count, until }
 /// makes "what you built is what reopens" true rather than hoped for.
 ///
 /// A rule outside the subset is shown **read-only** with a custom-recurrence
-/// badge (§4.3, degrade never delete). It is not silently rewritten into the
+/// badge (D9 §4.3, degrade never delete). It is not silently rewritten into the
 /// nearest supported rule, and not offered for editing through controls that
 /// could not express it — either would lose the user's `BYSETPOS` the first
 /// time they changed the title.
@@ -55,7 +55,8 @@ class TomRecurrenceField extends TomStatefulWidget {
 
   /// Whose day the controls show. A timed series is stored against its UTC
   /// start, so the days its rule names are UTC days; the user reads the
-  /// device's. An all-day series is timezone-free and has no frame (§3.3).
+  /// device's. An all-day series is timezone-free and has no frame
+  /// (D9 §3 rule 3).
   final CalendarTimeFrame frame;
 
   @override

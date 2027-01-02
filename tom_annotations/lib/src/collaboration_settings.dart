@@ -60,7 +60,7 @@ class TomCollaborationSettings {
   );
 
   /// What a workspace with no settings container does: state nothing, and let
-  /// §4.2's "KDBX when the folder holds a KDBX document" default decide.
+  /// D11 §4.2's "KDBX when the folder holds a KDBX document" default decide.
   static final defaults = TomCollaborationSettings();
 
   /// The configured form for [folder], or null when no location covers it.
@@ -237,7 +237,7 @@ class TomCollaborationSettings {
       },
   };
 
-  /// The canonical fragment (§3.4, sorted keys). All-defaults encodes to the
+  /// The canonical fragment (D1 §3.4, sorted keys). All-defaults encodes to the
   /// empty string, which the store writes as "no entry".
   String encode() {
     final map = toMap();

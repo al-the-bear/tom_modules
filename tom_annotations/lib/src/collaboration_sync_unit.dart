@@ -46,7 +46,7 @@ import 'container_codec.dart';
 /// both: two writers over one file keep two independent merge ancestors, so
 /// each would classify the other's writes against a stale base.
 ///
-/// **Either §4.1 form.** The container's serialization is a
+/// **Either D11 §4.1 form.** The container's serialization is a
 /// [TomCollaborationContainerCodec], so the plaintext and the encrypted
 /// sidecar are the same unit with a different codec rather than two units —
 /// which is what puts an encrypted folder on the D28 §4 scheduler at all.

@@ -1,11 +1,11 @@
 /// woneprpb40 — D11 §9 criterion 17: which paths own a `.history/collaboration/`
 /// snapshot, and which deliberately do not.
 ///
-/// §2.1 used to read as though the whole-file snapshot were unconditional. It is
-/// not, and until the woneprpb40 amendment the qualification lived only in a
-/// class comment on [TomCollaborationSyncUnit] — which is exactly the defect
-/// the amendment closes. A criterion with no test behind it is the same defect
-/// wearing a different hat, so this suite is the criterion's evidence.
+/// D11 §2.1 used to read as though the whole-file snapshot were unconditional.
+/// It is not, and until the woneprpb40 amendment the qualification lived only
+/// in a class comment on [TomCollaborationSyncUnit] — which is exactly the
+/// defect the amendment closes. A criterion with no test behind it is the same
+/// defect wearing a different hat, so this suite is the criterion's evidence.
 ///
 /// Three claims, one per test:
 ///
@@ -144,7 +144,7 @@ void main() {
       );
     });
 
-    test('WONEPRPB40-2: §5 retirement snapshots on the medium-backed path, '
+    test('WONEPRPB40-2: D11 §5 retirement snapshots on the medium-backed path, '
         'because retirement is not a save [0906]', () async {
       await store.addComment(idIntro, comment('c1', 'first note'));
       await store.flush();
@@ -155,7 +155,7 @@ void main() {
       expect(
         await medium.exists(testNames.yaml),
         isFalse,
-        reason: '§4.1 discovery asks whether the file exists',
+        reason: 'D11 §4.1 discovery asks whether the file exists',
       );
       final retained = await store.historyFiles();
       expect(retained, hasLength(1));

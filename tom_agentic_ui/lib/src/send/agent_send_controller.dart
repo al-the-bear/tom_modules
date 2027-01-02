@@ -1,3 +1,5 @@
+// Section references: TomSpecs Editor specification
+
 import 'package:flutter/foundation.dart';
 import 'package:tom_basics/utilities.dart' show TomCancellationSource;
 import 'package:tom_core_agentic/tom_core_agentic.dart';

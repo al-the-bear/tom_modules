@@ -16,7 +16,7 @@ import 'ids.dart';
 /// It reads and writes [TomDocumentParts]. A write goes into what the
 /// container already holds: a part whose fragment and file name are
 /// unchanged is not written; a changed or removed part's old version is
-/// retained in `.history/<id>/<stamp>.webwork.yaml` first (§5.4), the
+/// retained in `.history/<id>/<stamp>.webwork.yaml` first (D1 §5.5), the
 /// history pruned to [historyDepth] versions per section; and what the
 /// manifest says besides the sections — assets, preferences, warnings,
 /// conflict records — and the files it names are kept.
@@ -178,7 +178,7 @@ class TomBundleDocumentFormat {
     return medium.toZip();
   }
 
-  /// Each section's file name (§5.2), from its `title`.
+  /// Each section's file name (D1 §5.2), from its `title`.
   Map<String, String> _fileNames(TomDocumentParts parts) {
     final names = <String, String>{};
     final owners = <String, String>{};

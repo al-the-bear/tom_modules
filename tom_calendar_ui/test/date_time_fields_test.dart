@@ -1,4 +1,4 @@
-/// The D9 §3.2 timezone boundary, in the two fields that are it.
+/// The D9 §3 rule 2 timezone boundary, in the two fields that are it.
 ///
 /// UTC is the *canonical storage* form and local the *display* form: the field
 /// converts to the device's local timezone for rendering and converts input
@@ -137,7 +137,7 @@ void main() {
     });
   });
 
-  group('WONEPRPC11 — the date field, and the §3.3 exemption', () {
+  group('WONEPRPC11 — the date field, and the D9 §3 rule 3 exemption', () {
     testWidgets('WONEPRPC11-14: a timed value renders its LOCAL date', (
       t,
     ) async {
@@ -166,12 +166,12 @@ void main() {
       );
     });
 
-    testWidgets('WONEPRPC11-16: an ALL-DAY date does not move (§3.3)', (
+    testWidgets('WONEPRPC11-16: an ALL-DAY date does not move (D9 §3 rule 3)', (
       t,
     ) async {
       // Timezone-free. The stored value is a date-only UTC midnight, and
       // converting it through local time moves the day at either end of the
-      // world — which is the one conversion §3.3 forbids.
+      // world — which is the one conversion D9 §3 rule 3 forbids.
       await t.pumpWidget(dateHost(DateTime.utc(2026, 7, 22), local: false));
 
       expect(textOf(t), '2026-07-22');

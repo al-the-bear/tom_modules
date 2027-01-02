@@ -10,7 +10,7 @@ import 'item_fields.dart';
 /// A section's fragment at the level of plain maps (D1 §3, format 2.0): the
 /// YAML text ↔ its mapping, the canonical emission (§3.4: key order, the
 /// designated block scalars), and the canonical form of a body per type
-/// (§7). It is the codec of record every writer of a fragment goes through —
+/// (D1 §7). It is the codec of record every writer of a fragment goes through —
 /// Webwork's section codec builds its sections on it, and a Forge adapter
 /// writes a body with it — so two writers of the same body write the same
 /// bytes.
@@ -21,7 +21,7 @@ import 'item_fields.dart';
 class TomFragmentCodec {
   const TomFragmentCodec();
 
-  /// The body types [canonicalBody] has a canonical form for (§7); a body of
+  /// The body types [canonicalBody] has a canonical form for (D1 §7); a body of
   /// any other type is kept as it is.
   static const Set<String> canonicalBodyTypes = {
     TomDocumentBodyTypes.dataset,
@@ -45,7 +45,7 @@ class TomFragmentCodec {
   /// Lenient, as D33 §2.3 rule 5 requires: any representation that decodes
   /// to the string is accepted. A fragment the parser rejects because a tab
   /// sits in a block scalar's indentation is a
-  /// [TomDocumentBlockScalarTabException] naming the line (§2.5); any other
+  /// [TomDocumentBlockScalarTabException] naming the line (D33 §2.5); any other
   /// parse failure, or a fragment that is no mapping, a
   /// [TomDocumentFormatException].
   Map<String, Object?> decodeMap(String yamlText) {
@@ -72,8 +72,8 @@ class TomFragmentCodec {
   }
 
   /// [record] — a fragment's mapping, keys already in their canonical order —
-  /// as YAML, with the designated block-scalar keys of §3.4 rule 4 written as
-  /// literal blocks: `description` and `notes` of the record and of every
+  /// as YAML, with the designated block-scalar keys of D1 §3.4 rule 4 written
+  /// as literal blocks: `description` and `notes` of the record and of every
   /// light item inline in it, when they hold a line break; a text body, when
   /// it holds one; and the `script` body's `source` whenever it is not empty.
   String emit(Map<String, Object?> record) {
@@ -151,19 +151,19 @@ class TomFragmentCodec {
     );
   }
 
-  /// A body of a vendor type [bodyType] in its canonical form (§7), or null
+  /// A body of a vendor type [bodyType] in its canonical form (D1 §7), or null
   /// when there is none.
   ///
-  /// Each body-bearing type has its §7 list: known keys in the listed order,
-  /// then anything the list does not name **sorted by code point** (§3.4's
+  /// Each body-bearing type has its D1 §7 list: known keys in the listed order,
+  /// then anything the list does not name **sorted by code point** (D1 §3.4's
   /// rule — a reader that does not know a key must still preserve it). The
-  /// same rule orders the item mappings §7 lists beneath a body and sorts the
-  /// open mappings (`cells`, a mindmap's `layout`, a column's `match`).
+  /// same rule orders the item mappings D1 §7 lists beneath a body and sorts
+  /// the open mappings (`cells`, a mindmap's `layout`, a column's `match`).
   /// `richtext.blocks` is the dialect's own list and is left opaque.
   ///
   /// Total by construction: a value that is not the shape its schema
   /// describes is passed through untouched. An empty mapping is no body
-  /// (§3.1 field 20); a type that holds none (a container, a password
+  /// (D1 §3.1 field 26); a type that holds none (a container, a password
   /// section, a text type, a type this build has no list for) answers null.
   Map<String, Object?>? canonicalBody(
     String bodyType,
@@ -351,11 +351,11 @@ int? tomDocumentBlockScalarTabLine(String text) {
   return null;
 }
 
-/// A membership's keys (§3.8), as a journal's or a mindmap's `members`
+/// A membership's keys (D1 §3.8), as a journal's or a mindmap's `members`
 /// list them.
 const _membershipKeys = [r'$ref', 'order'];
 
-/// §7.11's filter keys, in order.
+/// D1 §7.11's filter keys, in order.
 const _smartlistFilterKeys = [
   'types',
   'lists',
@@ -366,7 +366,7 @@ const _smartlistFilterKeys = [
   'flagged',
 ];
 
-/// §7.5's appointment keys, in the order the three examples list them.
+/// D1 §7.5's appointment keys, in the order the three examples list them.
 const _appointmentKeys = [
   'id',
   'title',
@@ -379,7 +379,7 @@ const _appointmentKeys = [
   'exceptions',
 ];
 
-/// §7.4's column keys: a condition column is `name, match, sort`, a manual
+/// D1 §7.4's column keys: a condition column is `name, match, sort`, a manual
 /// column `name, manual, order`; one list serves both.
 const _kanbanColumnKeys = ['name', 'match', 'sort', 'manual', 'order'];
 
@@ -396,7 +396,7 @@ Object? _orderedItems(Object? items, List<String> keys) {
   ];
 }
 
-/// An open mapping (§3.4): every key sorted by code point, with
+/// An open mapping (D1 §3.4): every key sorted by code point, with
 /// [nested] applied to each value.
 Object? _sortedMapping(Object? value, {Object? Function(Object?)? nested}) {
   if (value is! Map<Object?, Object?>) return value;
@@ -427,7 +427,7 @@ Object? _canonicalKanbanColumns(Object? columns) {
   ];
 }
 
-/// §7.2: `columns, rows, cells`; a column is `key, width`, a row `key,
+/// D1 §7.2: `columns, rows, cells`; a column is `key, width`, a row `key,
 /// height`; `cells` is keyed by address and so sorts as an open mapping, and
 /// a cell holds exactly one of `value`, `formula`, `$ref`.
 Map<String, Object?> _canonicalSpreadsheetBody(Map<String, Object?> content) =>

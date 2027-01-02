@@ -1,7 +1,7 @@
 import 'package:tom_todo_model/tom_todo_model.dart';
 
 /// The keys a section states itself rather than through its item fields:
-/// its body and how it is shown, and its children (§3.1 fields 19–23).
+/// its body and how it is shown, and its children (D1 §3.1 fields 25–29).
 const Set<String> tomDocumentStatedKeys = {
   'body_type',
   'body',
@@ -11,7 +11,7 @@ const Set<String> tomDocumentStatedKeys = {
 };
 
 /// The todo-file keys a fragment never holds: `blocking` is derived from the
-/// other items' `blocked_by` (§3.1), and `ref` makes an entry a reference to
+/// other items' `blocked_by` (D1 §3.1), and `ref` makes an entry a reference to
 /// a record elsewhere, which a section or a light item never is.
 const Set<String> tomDocumentNeverWrittenKeys = {'blocking', 'ref'};
 

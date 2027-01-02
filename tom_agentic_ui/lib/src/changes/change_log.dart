@@ -1,3 +1,5 @@
+// Section references: TomSpecs Editor specification
+
 import 'package:flutter/foundation.dart';
 
 import 'change_entry.dart';

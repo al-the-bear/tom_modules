@@ -2,7 +2,7 @@
 /// column is written in, the sort keys, and the codec between the body's
 /// mapping and a [Board].
 ///
-/// The body is read and written in the §5.1 key order, byte for byte as it
+/// The body is read and written in the D8 §5.1 key order, byte for byte as it
 /// was read, so every application that edits a board document writes the
 /// same body.
 library;
@@ -13,7 +13,7 @@ import 'package:tom_todo_model/tom_todo_model.dart';
 import 'board.dart';
 import 'board_source.dart';
 
-// ── §5.3 sort keys ────────────────────────────────────────────────────────
+// ── D8 §5.3 sort keys ─────────────────────────────────────────────────────
 
 /// Board sort keys (D8 §5.3), as `tom_query` sort keys. Absent = source order.
 ///
@@ -33,7 +33,7 @@ abstract final class BoardSortKeys {
   static MatchSortKey parse(String name) => MatchSortKey.parse(name, values);
 }
 
-// ── §5.2 `match:` conditions ──────────────────────────────────────────────
+// ── D8 §5.2 `match:` conditions ───────────────────────────────────────────
 
 /// The facet names of the D8 §5.2 `match:` grammar, which are also the
 /// property keys the lowered query reads. A lookup that guessed a key name
@@ -55,11 +55,11 @@ abstract final class BoardMatchKey {
 /// The D8 §5.2 `match:` grammar: the board's facets over `tom_query`'s
 /// [MatchGrammar], which parses, validates, re-encodes and lowers them.
 ///
-/// The table says which facets there are, in the §5.1 order with D19's `tag`
-/// last; that a `type` names an item type and a `status` / `priority` a
+/// The table says which facets there are, in the D8 §5.1 order with D19's
+/// `tag` last; that a `type` names an item type and a `status` / `priority` a
 /// todo's; that `category` matches below a path; that `type`, `status`,
 /// `priority`, `due` and `tag` filter a record's items (what makes a column
-/// an item-card column, §6.2); and that `due: overdue` holds only on items
+/// an item-card column, D8 §6.2); and that `due: overdue` holds only on items
 /// not in the done group — the open statuses, a todo group being no work.
 final MatchGrammar boardMatchGrammar = MatchGrammar([
   MatchValueFacet(
@@ -101,11 +101,11 @@ final MatchGrammar boardMatchGrammar = MatchGrammar([
   ),
 ], label: 'board match');
 
-// ── §5.1 the body ─────────────────────────────────────────────────────────
+// ── D8 §5.1 the body ──────────────────────────────────────────────────────
 
 /// A manual column's pin as format 2.0 writes it (D1 §7.4): `#<id>`
 /// for a record and for an item alike, since an id is unique across a
-/// document's sections and its light items (§3.7). Format 1's
+/// document's sections and its light items (D1 §3.7). Format 1's
 /// `#<section>!<item>` is read as the item and written in the new form.
 String boardEncodeAnchor(BoardAnchor anchor) =>
     '#${anchor.itemId ?? anchor.recordId}';
@@ -121,7 +121,7 @@ bool boardAnchorNamesItem(
     ? anchor.recordId == itemId
     : anchor.recordId == holderId && anchor.itemId == itemId;
 
-/// The codec between a kanban body (§5.1: `sort`, `columns`) and a [Board].
+/// The codec between a kanban body (D8 §5.1: `sort`, `columns`) and a [Board].
 class BoardCodec {
   const BoardCodec();
 
@@ -137,7 +137,7 @@ class BoardCodec {
   ];
 
   /// The board [content] describes. A key the body does not define, a
-  /// column of the wrong shape, or a board pinning one anchor twice (§5.4)
+  /// column of the wrong shape, or a board pinning one anchor twice (D8 §5.4)
   /// is a [FormatException].
   Board boardFromContent(Map<String, Object?> content) {
     for (final key in content.keys) {
@@ -163,8 +163,8 @@ class BoardCodec {
     )..checkAnchorsUnique();
   }
 
-  /// The body for [board]. Refuses a board that pins one anchor twice (§5.4),
-  /// so the invariant holds on the write as well as on the read.
+  /// The body for [board]. Refuses a board that pins one anchor twice
+  /// (D8 §5.4), so the invariant holds on the write as well as on the read.
   Map<String, Object?> contentFromBoard(Board board) {
     board.checkAnchorsUnique();
     return {
@@ -173,7 +173,7 @@ class BoardCodec {
     };
   }
 
-  /// A column as its §5.1 mapping writes it: keys in the fixed order
+  /// A column as its D8 §5.1 mapping writes it: keys in the fixed order
   /// `name, match, manual, milestone, sort, order`.
   static Map<String, Object?> _columnToMap(BoardColumn column) => {
     'name': column.name,
@@ -186,7 +186,7 @@ class BoardCodec {
       'order': [for (final a in column.order) boardEncodeAnchor(a)],
   };
 
-  /// Reads one §5.1 column: exactly one of `match` or `manual: true`; a
+  /// Reads one D8 §5.1 column: exactly one of `match` or `manual: true`; a
   /// manual column takes no `sort` (its order is the order) and may carry a
   /// D19 milestone; a condition column takes no milestone.
   static BoardColumn _columnFromMap(Map<dynamic, dynamic> map) {

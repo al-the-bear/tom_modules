@@ -153,7 +153,7 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
   @visibleForTesting
   static const defaultListConsistencyWindow = Duration(seconds: 15);
 
-  /// anchor → issue number (the D3 §3 cache §6.1 calls for).
+  /// anchor → issue number (the D3 §3 cache D11 §6.1 calls for).
   final Map<String, int> _issueNumbers = {};
 
   /// anchor → prose outside the fenced block, preserved across rewrites so
@@ -169,7 +169,8 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
   /// identity; this is the only place the two id spaces meet.
   final Map<String, Map<String, int>> _commentIds = {};
 
-  /// Sections whose native comment thread has been fetched (§3 `loadAnchor`).
+  /// Sections whose native comment thread has been fetched (D11 §3
+  /// `loadAnchor`).
   final Set<String> _threadsLoaded = {};
 
   /// anchor → the entity tag of the thread as last read, and the thread it
@@ -191,7 +192,7 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
   ///
   /// False until an enumeration completes, and false again whenever one could
   /// not see everything. Only `true` licenses a resolution to read "the label
-  /// found nothing" as "no issue exists" (§6.1.1).
+  /// found nothing" as "no issue exists" (D11 §6.1.1).
   bool _markerIndexComplete = false;
 
   /// Whether the last enumeration indexed **every** marker in the repository.
@@ -221,8 +222,8 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
   /// Healed **lazily**, when the section is actually resolved, rather than in
   /// the enumeration itself. Re-labelling everything it finds would turn a
   /// read-only load into a burst of mutative writes against the ~80/minute
-  /// content-creation limit (§6.1.2) — on exactly the path whose cheapness is
-  /// the point.
+  /// content-creation limit (D11 §6.1.2) — on exactly the path whose cheapness
+  /// is the point.
   final Set<String> _needsLabelRestore = {};
 
   /// anchor → when we last failed to find an issue for it.
@@ -247,10 +248,10 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
   ///
   /// What the store reports here is the one fact it holds at exactly the
   /// moment it matters and that nothing else can see: a marker enumeration
-  /// that could **not** complete (§6.1.1). The fallback is correct and silent
-  /// — every later resolution pays its own two searches — so a repository
-  /// that crosses GitHub's search ceiling gets a create-flush 100× more
-  /// expensive per section with nothing said, and the first sign is a bulk
+  /// that could **not** complete (D11 §6.1.1). The fallback is correct and
+  /// silent — every later resolution pays its own two searches — so a
+  /// repository that crosses GitHub's search ceiling gets a create-flush 100×
+  /// more expensive per section with nothing said, and the first sign is a bulk
   /// import drawing throttles for no visible reason.
   final TomDiagnostics diagnostics;
 
@@ -311,7 +312,7 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
   /// The correspondence cache, not the buckets, is what this backend knows: a
   /// section whose only annotations are comments has an issue and no bucket
   /// until its thread is fetched. Falling back to the inherited
-  /// `state.buckets.keys` would make such a section invisible to the §5
+  /// `state.buckets.keys` would make such a section invisible to the D11 §5
   /// migration — which retires this store immediately afterwards.
   @override
   Iterable<String> knownAnchors() => {
@@ -353,7 +354,7 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
 
     // The label walk cannot see an issue that arrived by transfer into a
     // repository without the family label, because GitHub drops the labels the
-    // target does not define — which is the whole reason §6.1 has a marker
+    // target does not define — which is the whole reason D11 §6.1 has a marker
     // step at all. Enumerating the marker *here*, once, is what
     // lets every later resolution skip its own search.
     await _enumerateByMarker();
@@ -362,19 +363,19 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
   /// Indexes every issue in the repository carrying a section marker, in one
   /// paginated search, and records whether that enumeration was **complete**.
   ///
-  /// This is the warm index §6.1.1 permits a resolution to trust, and it is
+  /// This is the warm index D11 §6.1.1 permits a resolution to trust, and it is
   /// built from the *marker* rather than from the family label deliberately.
   /// A label-built index cannot answer the question the per-section search
   /// asks: a transferred issue arrives with its labels dropped (a live test
   /// measures exactly that), so it is absent from the label walk and present
   /// in the repository. An index that missed it would turn "the label found
-  /// nothing" into "no issue exists" and create a duplicate — losing §6.1's
+  /// nothing" into "no issue exists" and create a duplicate — losing D11 §6.1's
   /// guarantee that a transfer cannot orphan a section, silently, in the
   /// **normal** case of a store that has loaded.
   ///
   /// Cost moves rather than appearing: a create-flush of *n* new sections paid
-  /// 2*n* searches (§6.1.1), and pays this enumeration's pages instead — one
-  /// per 100 annotated sections, once.
+  /// 2*n* searches (D11 §6.1.1), and pays this enumeration's pages instead —
+  /// one per 100 annotated sections, once.
   ///
   /// **Completeness is checked, not assumed.** GitHub's search caps at 1000
   /// results and may answer `incomplete_results` under load, so an enumeration
@@ -502,7 +503,8 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
   static const markerEnumerationPageCeiling = 'page-ceiling';
 
   /// Search's total fell short of the markered issues this load already
-  /// knew of (the §6.1.1 local witness): the index is behind the repository.
+  /// knew of (the D11 §6.1.1 local witness): the index is behind the
+  /// repository.
   @visibleForTesting
   static const markerEnumerationBehindWitness = 'behind-witness';
 
@@ -558,9 +560,9 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
     } catch (error) {
       // The request never landed. Every mutation goes through here, so a
       // strict `loadAnchor` would make "no network" mean "no annotating" —
-      // exactly the case the journal (§7.3) exists to survive. The section is
-      // deliberately left un-loaded, so the thread is fetched for real once the
-      // transport is back.
+      // exactly the case the journal (D11 §7.3) exists to survive. The section
+      // is deliberately left un-loaded, so the thread is fetched for real once
+      // the transport is back.
       offlineFailures[anchor] = error;
       return;
     }
@@ -611,10 +613,10 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
     // Nothing is sent while a rate limit is being waited out: the writes are
     // kept, durably, for the loop to deliver once it is over.
     if (pause != null) return _holdAll(anchors);
-    // The queue goes first (§7.3). A flush is the moment this store next talks
-    // to GitHub, so it is also the moment it finds out the transport came back
-    // — and delivering the new write while last week's is still queued would
-    // publish a thread out of the order it was written in.
+    // The queue goes first (D11 §7.3). A flush is the moment this store next
+    // talks to GitHub, so it is also the moment it finds out the transport came
+    // back — and delivering the new write while last week's is still queued
+    // would publish a thread out of the order it was written in.
     await _drainJournal();
     if (pause != null) return _holdAll(anchors);
     // Sorted so a failure part way through a multi-section flush resumes at a
@@ -817,8 +819,8 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
   /// cannot: the annotations are issue threads a team is reading and GitHub is
   /// the system of record for them, so "without destroying it" here means
   /// **touch nothing but the two things that make the issue ours** — the body
-  /// marker and the labels. Prose, the §6.2 fenced block, the comment thread
-  /// and the open/closed state are left exactly as they are.
+  /// marker and the labels. Prose, the D11 §6.2 fenced block, the comment
+  /// thread and the open/closed state are left exactly as they are.
   ///
   /// **Marker first, labels second**, and the order is load-bearing in one
   /// direction only. Interrupted after the marker, the issue still carries the
@@ -872,11 +874,11 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
     // failed when it had not, and the likely next act is to retire again or
     // migrate back.
     //
-    // Paid **once**, after the last write, exactly as §6.1's create path pays
-    // its wait once per flush rather than once per section — a retirement of
-    // three hundred sections waits one window, not three hundred. The constant
-    // is the same one, so the standing scale check that re-validates it
-    // re-validates this too.
+    // Paid **once**, after the last write, exactly as D11 §6.1's create path
+    // pays its wait once per flush rather than once per section — a retirement
+    // of three hundred sections waits one window, not three hundred. The
+    // constant is the same one, so the standing scale check that re-validates
+    // it re-validates this too.
     //
     // A poll would return a second or two sooner and cost a request per
     // section to find that out; on a large retirement that is hundreds of
@@ -936,7 +938,7 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
     // transferred here — in which case GitHub dropped the labels the target
     // repository did not already have, and the marker is all that is left.
     //
-    // Unless the markers have already been enumerated whole (§6.1.1). That
+    // Unless the markers have already been enumerated whole (D11 §6.1.1). That
     // index was built from the same query this search would run, so a section
     // missing from it is a section with no issue, and searching again asks a
     // question already answered — 2 searches per new section, which is what
@@ -964,7 +966,7 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
   ///
   /// Self-healing, so the next lookup is a cheap label query instead of a
   /// search — and so the issue rejoins the family-label walk, which is the
-  /// O(pages) index §6.1 credits. An issue rescued only by the marker and
+  /// O(pages) index D11 §6.1 credits. An issue rescued only by the marker and
   /// never re-labelled would depend on the search enumeration forever.
   Future<void> _restoreLabels(String anchor, int number) async {
     _needsLabelRestore.remove(anchor);
@@ -1260,10 +1262,10 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
   /// Posts [comment] and returns it **as GitHub now holds it**.
   ///
   /// The returned form matters: GitHub owns `author`, `created` and `updated`
-  /// (§6.2), so the comment we sent and the comment that exists differ in three
-  /// fields. Recording the sent form as the merge ancestor would make the very
-  /// next reconcile see a phantom remote edit — and, because GitHub's clock is
-  /// the later one, resolve it against us and discard the local edit.
+  /// (D11 §6.2), so the comment we sent and the comment that exists differ in
+  /// three fields. Recording the sent form as the merge ancestor would make the
+  /// very next reconcile see a phantom remote edit — and, because GitHub's
+  /// clock is the later one, resolve it against us and discard the local edit.
   Future<TomComment> _createComment(
     String anchor,
     int number,
@@ -1553,7 +1555,7 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
     _recorded.removeWhere((m) => m.anchor == anchor);
   }
 
-  /// §7.3's retry: deliver the queue, and stay quiet when the transport is
+  /// D11 §7.3's retry: deliver the queue, and stay quiet when the transport is
   /// still down.
   ///
   /// The distinction [_push] draws is drawn again here, and it has to be: a
@@ -1579,8 +1581,8 @@ final class TomGitHubIssueAnnotationStore extends TomAnnotationStoreBase {
   ///
   /// It **reports** rather than delivering, which is the deliberate half. A
   /// drain here would have to decide what opening a folder should do about a
-  /// GitHub *refusal*, and §7.3 has already answered that — a refusal is the
-  /// user's to see, not the open path's to absorb into "annotations are
+  /// GitHub *refusal*, and D11 §7.3 has already answered that — a refusal is
+  /// the user's to see, not the open path's to absorb into "annotations are
   /// unavailable for this folder". So the indicator appears, and the retry it
   /// offers is the path that already tells the two failure shapes apart.
   @override
@@ -1841,9 +1843,9 @@ class TomIssueFormat {
 
   /// [body] with its live section marker replaced by the retired one.
   ///
-  /// Only the marker line is touched: the prose, the §6.2 fenced block and the
-  /// comment thread are the annotations themselves, and retirement is required
-  /// not to destroy them.
+  /// Only the marker line is touched: the prose, the D11 §6.2 fenced block and
+  /// the comment thread are the annotations themselves, and retirement is
+  /// required not to destroy them.
   String retireIssueBody(String body, String anchor) {
     final lines = body.split('\n');
     for (var i = 0; i < lines.length; i++) {
@@ -1858,8 +1860,8 @@ class TomIssueFormat {
   }
 
   /// The issue body for [anchor]: the marker line, whatever prose a human
-  /// put outside the fence, and the §6.2 fenced block holding the structured
-  /// half of [bucket].
+  /// put outside the fence, and the D11 §6.2 fenced block holding the
+  /// structured half of [bucket].
   ///
   /// Public because it is the canonical section-bucket → issue-body encoding,
   /// and a caller that has to *produce* one without driving a whole flush —

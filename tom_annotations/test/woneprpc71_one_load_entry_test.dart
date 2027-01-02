@@ -76,8 +76,8 @@ final class _CountingStore extends TomAnnotationStoreBase {
 /// Family-label walks only.
 ///
 /// Matched on the **exact** list path, because `GET /repos/o/r/issues/1/comments`
-/// is a §6 thread fetch and shares the prefix — counting that as a walk is how
-/// a case about re-walking ends up measuring something a load never did.
+/// is a D11 §6 thread fetch and shares the prefix — counting that as a walk is
+/// how a case about re-walking ends up measuring something a load never did.
 int walksIn(FakeGitHubServer server, int from) => server.requestLog
     .skip(from)
     .where((r) => r.startsWith('GET /repos/') && r.endsWith('/issues'))
@@ -196,7 +196,7 @@ void main() {
         hasLength(1),
         reason:
             "what it does spend is the section's own thread, once — which "
-            'is §6 fetching on demand, not a scope being re-walked',
+            'is D11 §6 fetching on demand, not a scope being re-walked',
       );
     });
 

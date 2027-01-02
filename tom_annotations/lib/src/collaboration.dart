@@ -11,7 +11,7 @@ import 'comment.dart';
 ///
 /// This models the *content* of the folder's one collaboration file
 /// (`collaboration.<namespace>.yaml` / `.kdbx`); the container wiring reuses the
-/// bundle/KDBX stores, and the GitHub-Issues backend (§6) produces the same
+/// bundle/KDBX stores, and the GitHub-Issues backend (D11 §6) produces the same
 /// shape from a different transport. Buckets are keyed by section UUID
 /// **only** — never by document — so a bucket resolves across every document in
 /// the folder regardless of that document's own storage format.
@@ -79,9 +79,10 @@ class TomAnchorAnnotations {
     appointments: List.unmodifiable(appointments),
   );
 
-  /// The bucket's own map, in the §1.5 order. Reused verbatim by the KDBX
-  /// per-bucket entry form (§2.2) and by the GitHub fenced block (§6.2), which
-  /// is why it is a bucket method and not inlined in the codec.
+  /// The bucket's own map, in the D11 §1.5 order. Reused verbatim by the KDBX
+  /// per-bucket entry form (D11 §2.2) and by the GitHub fenced block
+  /// (D11 §6.2), which is why it is a bucket method and not inlined in the
+  /// codec.
   Map<String, Object?> toMap() => {
     if (comments.isNotEmpty)
       'comments': [for (final c in TomComment.sorted(comments)) c.toMap()],
@@ -150,11 +151,11 @@ class TomCollaborationCodec {
   }
 
   /// One bucket's YAML fragment — what a KDBX entry holds
-  /// (§2.2), and what §6.2's fenced block carries.
+  /// (D11 §2.2), and what D11 §6.2's fenced block carries.
   ///
   /// Deliberately **not** `tomEmitCanonicalFragment`: that sorts keys, which would
-  /// give `appointments, comments, todos` and break the §1.5 field order. The
-  /// order comes from [TomAnchorAnnotations.toMap], so a bucket's bytes
+  /// give `appointments, comments, todos` and break the D11 §1.5 field order.
+  /// The order comes from [TomAnchorAnnotations.toMap], so a bucket's bytes
   /// here are the same bytes the plaintext sidecar writes under that section's
   /// key — which is what makes the yaml↔kdbx conversion a re-container rather
   /// than a re-serialization.

@@ -1,3 +1,5 @@
+// Section references: TomSpecs Editor specification
+
 import '../send/agent_send_controller.dart';
 import '../trail/prompt_trail_controller.dart';
 import 'placeholder_preview.dart';

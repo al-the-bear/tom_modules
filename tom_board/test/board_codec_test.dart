@@ -2,7 +2,7 @@
 /// 07_woneb25: moved here from Webwork's core so every application reads a
 /// board alike).
 ///
-/// - BC-1: a body reads into a board and writes back in the §5.1 key order,
+/// - BC-1: a body reads into a board and writes back in the D8 §5.1 key order,
 ///   the same mapping;
 /// - BC-2: the refusals: an unknown key, a column with both or neither of
 ///   `match` and `manual`, `sort` on a manual column, a pin twice;
@@ -20,7 +20,7 @@ import 'package:tom_todo_model/tom_todo_model.dart';
 void main() {
   const codec = BoardCodec();
 
-  test('BC-1: a body round-trips in the §5.1 order [1229]', () {
+  test('BC-1: a body round-trips in the D8 §5.1 order [1229]', () {
     final body = <String, Object?>{
       'sort': 'priority',
       'columns': [
